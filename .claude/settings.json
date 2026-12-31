@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(//**/chatRPG/config.toml)",
+      "Edit(//**/chatRPG/config.toml)",
+      "Read(**/config.toml)",
+      "Read(**/.env)",
+      "Read(**/.env.*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && uv run --no-sync python scripts/check.py --hook",
+            "timeout": 300,
+            "statusMessage": "Running lint, types and fast tests"
+          }
+        ]
+      }
+    ]
+  }
+}
