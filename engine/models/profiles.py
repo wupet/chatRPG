@@ -41,7 +41,7 @@ PROFILES: dict[str, Profile] = {
         Profile(
             id="deepseek-v4.1-flash",
             label="DeepSeek V4.1 Flash",
-            about="Fast and cheap. About a tenth of a cent for an early turn.",
+            about="Fast and cheap, at well under a cent a turn.",
             client="openrouter",
             model="deepseek/deepseek-v4.1-flash",
             host="deepinfra/fp8",
@@ -61,7 +61,7 @@ PROFILES: dict[str, Profile] = {
         Profile(
             id="glm-5.3",
             label="GLM-5.3",
-            about="The strongest writer of the three, and the most expensive. It thinks before it "
+            about="The strongest of the three, at up to a few cents a turn. It thinks before it "
             "writes, so the first word takes longer.",
             client="openrouter",
             model="z-ai/glm-5.3",

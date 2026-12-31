@@ -1,6 +1,7 @@
 """`uv run play`: build the page if needed, start the server and open the browser."""
 
 import argparse
+import logging
 import shutil
 import socket
 import subprocess
@@ -34,6 +35,7 @@ def main() -> None:
     if page_is_stale():
         build_page()
 
+    logging.getLogger("asyncio").addFilter(not_a_closed_tab)
     data = default_data_folder()
     app = create_app(data)
     print(f"\n  Playing at    {url}")
@@ -43,6 +45,11 @@ def main() -> None:
     if not options.no_browser:
         threading.Timer(1.0, webbrowser.open, [url]).start()
     uvicorn.run(app, host=HOST, port=options.port, log_level="warning", timeout_graceful_shutdown=2)
+
+
+def not_a_closed_tab(record: logging.LogRecord) -> bool:
+    """On Windows, asyncio reports every page that closes mid-reply as an error. It isn't one."""
+    return not (record.exc_info and isinstance(record.exc_info[1], ConnectionResetError))
 
 
 def page_is_stale() -> bool:
