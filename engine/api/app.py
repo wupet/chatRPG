@@ -112,7 +112,7 @@ class Decision(Step):
 
 class SettingsChange(BaseModel):
     default_model: str | None = None
-    job_models: dict[str, str | None] = {}
+    job_models: dict[str, str | None] | None = None
     monthly_limit_usd: Annotated[float, Field(ge=0, le=1000, allow_inf_nan=False)] | None = None
 
 

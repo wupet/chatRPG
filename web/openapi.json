@@ -2128,19 +2128,25 @@
             "title": "Default Model"
           },
           "job_models": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "object",
-            "title": "Job Models",
-            "default": {}
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Models"
           },
           "monthly_limit_usd": {
             "anyOf": [

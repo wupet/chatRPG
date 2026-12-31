@@ -740,13 +740,10 @@ export interface components {
         SettingsChange: {
             /** Default Model */
             default_model?: string | null;
-            /**
-             * Job Models
-             * @default {}
-             */
-            job_models: {
+            /** Job Models */
+            job_models?: {
                 [key: string]: string | null;
-            };
+            } | null;
             /** Monthly Limit Usd */
             monthly_limit_usd?: number | null;
         };

@@ -54,7 +54,7 @@ def test_a_lookup_sees_the_story_up_to_there_and_never_enters_it(
     chat.say("I wait.")
     before = chat.now
     paid.say("ZQX a wall of stone.")
-    body = {"turn_id": turn, "words": "door"}
+    body: dict[str, Any] = {"turn_id": turn, "words": "door"}
     assert ask(chat, "lookup", **body)["text"] == "ZQX a wall of stone."
     assert "become a bird" not in everything_sent(paid, 2)
     assert chat.now["turns"] == before["turns"]
@@ -177,7 +177,7 @@ def test_a_refusal_is_named_and_never_saved(chat: Chat, paid: ScriptedClient) ->
 
 def test_beside_the_story_refusals_are_named_too(chat: Chat, paid: ScriptedClient) -> None:
     paid.say(REFUSAL)
-    body = {"turn_id": chat.now["turns"][-1]["id"], "words": "door"}
+    body: dict[str, Any] = {"turn_id": chat.now["turns"][-1]["id"], "words": "door"}
     assert ask(chat, "lookup", 502, **body)["code"] == "refused"
     assert ask(chat, "drafts", 502)["code"] == "refused"
     assert ask(chat, "asides", 502, text="Hm?")["code"] == "refused"

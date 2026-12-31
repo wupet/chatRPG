@@ -6,14 +6,14 @@
   default: expand
   options:
     - id: strict
-      name: Only what I write
+      name: Strict
       about: The story shows what your move leads to and adds nothing to it.
       narrator: >-
         The player's character does and says exactly what the player wrote, and nothing more. Show
         what comes of it. Do not perform the move at greater length, and never write their speech,
         thoughts, feelings, decisions or any further action, not even a small gesture.
     - id: expand
-      name: Expand what I write
+      name: Expand what I wrote
       about: The story can describe your stated actions in detail and connect them to your last move. It never invents what you say, feel, decide or do next.
       narrator: >-
         You may show the player's stated actions as they play out, in detail: how they are done, how
@@ -23,7 +23,7 @@
         they said something without giving the words, keep it as short as they did. When the scene
         needs an answer from them, stop there and let them give it.
     - id: free
-      name: Play along freely
+      name: Free
       about: The story may also add small actions, words and reactions for you, and leaves the big decisions to you.
       narrator: >-
         You may write small actions, reactions and lines of dialogue for the player's character, in

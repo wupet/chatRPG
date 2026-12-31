@@ -187,7 +187,7 @@ def test_changing_settings_is_a_step_that_undo_covers(client: TestClient) -> Non
     chat = Chat(client)
     chat.say("One.")
     before = chat.now
-    settings = {**before["settings"], "length": "shorter", "tags": []}
+    settings: dict[str, Any] = {**before["settings"], "length": "shorter", "tags": []}
     changed = chat.do("settings", settings=settings)
     assert (changed["settings"], changed["undo"]) == (settings, "settings")
     assert changed["turns"] == before["turns"]
