@@ -83,6 +83,14 @@ def test_words_for_something_the_player_said_without_any_are_left_to_the_model()
     assert fix(reply, move_text="I set it down.")[0].endswith("you can. It blinks at you.")
 
 
+def test_a_repair_never_repeats_a_sentence_of_the_reply() -> None:
+    reply = "You decide to stay the night after all. The bed is short for you. The lamp goes out."
+    found = Taken(
+        quote="You decide to stay the night after all.", instead="The bed is short for you."
+    )
+    assert fix(reply, found)[0] == "The bed is short for you. The lamp goes out."
+
+
 def test_what_the_move_covers_stays() -> None:
     reply = "You nod, slowly, and look at the thing on the counter. She waits for more than that."
     quote = "You nod, slowly, and look at the thing on the counter."

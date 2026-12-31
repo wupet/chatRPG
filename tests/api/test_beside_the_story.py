@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from engine.paths import PROMPTS
+from engine.turn.aside import wrong_speech
 
 from ..conftest import ScriptedClient
 from .test_controls import Chat
@@ -75,6 +76,19 @@ def test_what_was_typed_is_written_out_with_its_spoken_lines_intact(
     assert len(paid.requests) == calls + 2
     assert "word for word" in paid.requests[-1].messages[-1].content
     assert chat.now["turns"] == before["turns"]
+
+
+@pytest.mark.parametrize(
+    ("mine", "fuller", "fine"),
+    [
+        ('I nod. "Fine."', '*nods slowly* "Fine. And I know what you did."', False),
+        ('I nod. "Fine."', '*nods slowly, watching the door* "Fine."', True),
+        ('I thank her. "Fine."', '*nods* "Thank you," I say. "Fine."', True),
+        ("i say im tired", '*leans on the wall* "I\'m tired."', True),
+    ],
+)
+def test_writing_help_adds_no_speech_to_the_players_own(mine: str, fuller: str, fine: bool) -> None:
+    assert (wrong_speech(mine, fuller) is None) is fine
 
 
 def test_writing_help_knows_the_character_and_nothing_the_player_cant(

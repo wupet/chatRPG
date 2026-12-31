@@ -19,6 +19,7 @@ from ..models.profiles import Profile
 from ..paths import PROMPTS
 from ..settings import Choice, Label, Paragraph, Short, StorySettings, built_in
 from ..story.file import OocMessage, Turn
+from .check import says_without_words
 from .narrate import story_so_far
 
 STORY_CHARACTERS = 24_000
@@ -115,17 +116,23 @@ def flesh_out_request(
     return ModelRequest("draft", profile, (Message("system", system), Message("user", asked)))
 
 
-def lost_speech(written: str, fleshed: str) -> str | None:
-    """What to say if a spoken line of the player's is missing or changed."""
+def wrong_speech(written: str, fleshed: str) -> str | None:
+    """What to say if a spoken line of the player's is missing or changed, or a new one is there."""
 
     def words(text: str) -> str:
         return f" {' '.join(re.findall(r'\w+', text.replace('\u2019', "'").lower()))} "
 
     lines = [one.text for one in parse(written) if one.kind == "speech"]
     missing = [line for line in lines if words(line) not in words(fleshed)]
-    if not missing:
-        return None
-    return "these spoken lines have to stay word for word: " + " / ".join(missing)
+    if missing:
+        return "these spoken lines have to stay word for word: " + " / ".join(missing)
+    if not lines or says_without_words(written):
+        return None  # what was said without quotes may be put in quotes
+    said = words(" ".join(lines))
+    new = [
+        one.text for one in parse(fleshed) if one.kind == "speech" and words(one.text) not in said
+    ]
+    return "the player didn't write these spoken lines: " + " / ".join(new) if new else None
 
 
 def lookup_request(profile: Profile, turns: Sequence[Turn], words: str) -> ModelRequest:

@@ -70,6 +70,12 @@ _WITHOUT_WORDS = re.compile(
 )
 
 
+def says_without_words(move: str) -> bool:
+    """Whether the player says something here that isn't in quotes, as in "I thank her"."""
+    told = "".join(one.source for one in parse(move) if one.kind != "speech")
+    return bool(_WITHOUT_WORDS.search(told))
+
+
 # "You" as the one who acts, and not as the one something is done to.
 _YOU_ACT = re.compile(
     r"(?:^|[.!?;:,\u2014\u2013-]\s*|\b(?:and|but|then|so|or)\s+)you\b", re.IGNORECASE
@@ -138,6 +144,8 @@ def repair(
     def change(before: str, after: str) -> None:
         nonlocal text
         after = "" if not free and lines_for_the_player(after, move.raw_input) else after
+        if after and _find(after, text.replace(before, "", 1)):
+            after = ""  # models sometimes offer a sentence that the reply already has
         changed = _tidy(text.replace(before, after, 1))
         if after != before and len(changed) >= LEAST_LEFT * len(reply):
             text = changed
@@ -148,11 +156,9 @@ def repair(
         place = None if covered else _find(one.quote, text)
         if place and _is_the_players(place, one.instead):
             change(place, one.instead)
-    if not free:
-        told = "".join(one.source for one in parse(move.raw_input) if one.kind != "speech")
-        if not _WITHOUT_WORDS.search(told):
-            for line in lines_for_the_player(text, move.raw_input):
-                change(line, "")
+    if not free and not says_without_words(move.raw_input):
+        for line in lines_for_the_player(text, move.raw_input):
+            change(line, "")
     return text, repairs
 
 

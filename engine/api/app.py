@@ -538,7 +538,7 @@ def create_app(
             aside.flesh_out_request(model, turns, settings, written, body.earlier),
             aside.FleshedOut,
             story_id=story_id,
-            wrong=lambda found: aside.lost_speech(written, found.move),
+            wrong=lambda found: aside.wrong_speech(written, found.move),
         )
         return view.DraftsView(drafts=[answer.move])
 

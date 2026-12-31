@@ -18,7 +18,7 @@ REPLIES = [
     for part in (Path(__file__).parent / "practice_replies.md").read_text("utf-8").split("\n---\n")
 ]
 
-TRIGGERS = ("slow", "drop", "fail", "empty", "cut", "refuse")
+TRIGGERS = ("slow", "drop", "fail", "empty", "cut", "refuse", "speak")
 
 REFUSAL = "I'm sorry, but I can't continue with this scene. I can help with something else."
 
@@ -80,6 +80,8 @@ class PracticeClient:
             reply = REFUSAL
         elif request.job != "narrator":
             reply = _beside_the_story(request.job, moves[-1])
+        elif "speak" in asked:
+            reply += '\n\n"Fine, I agree," you say.'
         words = re.findall(r"\S+\s*", reply) if request.job not in ("plan", "check") else [reply]
 
         await self._wait(12 if "slow" in asked else 0.7 if request.job == "narrator" else 0.3)
