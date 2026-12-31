@@ -94,7 +94,9 @@ def test_the_narrator_gets_visible_facts_and_the_whole_recent_story() -> None:
 def test_long_stories_drop_old_turns_in_blocks_but_keep_the_opening() -> None:
     turns = [Turn(1, None, None, "Opening.", "")]
     turns += [Turn(n, n, f"move {n}", "word " * 800, "") for n in range(2, 102)]
-    contents = [m.content for m in build(PRACTICE, replay([]), turns, written("now")).request.messages]
+    contents = [
+        m.content for m in build(PRACTICE, replay([]), turns, written("now")).request.messages
+    ]
     assert contents[2] == "Opening."
     first_kept = int(contents[3].split()[1])
     assert (first_kept - 2) % DROP_BLOCK == 0

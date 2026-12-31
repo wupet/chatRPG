@@ -50,11 +50,29 @@ def test_hidden_facts_and_keys_stay_inside(
         play(client, story_id, "I look around.")
         paid.script = [ModelError("host_failed")]
         play(client, story_id, "I look again.")
+        # Every job beside the story, and every way of moving around in it.
+        story = client.get(f"/api/stories/{story_id}").json()
+        client.delete(f"/api/stories/{story_id}/moves/{story['open_move']['id']}")
+        turn = story["turns"][-1]["id"]
+        for answer, path, body in (
+            ('{"drafts": ["a", "b"]}', "drafts", {}),
+            ("A case.", "lookup", {"turn_id": turn, "words": "case"}),
+            ('{"reply": "Yes.", "change": {"length": "longer"}}', "asides", {"text": "Who?"}),
+        ):
+            paid.say(answer)
+            assert client.post(f"/api/stories/{story_id}/{path}", json=body).status_code == 200
+        for path in ("undo", "redo"):
+            head = client.get(f"/api/stories/{story_id}").json()["head"]
+            step = {"expected_turn": head}
+            assert client.post(f"/api/stories/{story_id}/{path}", json=step).status_code == 200
+        for path in (f"stories/{story_id}/asides", "story-options"):
+            assert client.get(f"/api/{path}").status_code == 200
         for path in ("worlds", "worlds/mystery", "stories", f"stories/{story_id}", "settings"):
             assert client.get(f"/api/{path}").status_code == 200
 
     # The marker really was in the story, so this test would notice it getting out.
     assert MARKER.encode() in (data.stories / f"{story_id}.story").read_bytes()
+    assert len(paid.requests) == 5
     prompts = "".join(m.content for request in paid.requests for m in request.messages)
     everything = "".join([*seen, prompts, caplog.text])
     assert len(seen) > 8
