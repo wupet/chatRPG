@@ -160,7 +160,10 @@ class AppDb:
     ) -> None:
         """Without a real cost, the reserved worst case stands."""
         self._db.execute(
-            "UPDATE calls SET status = ?, reply = ?, duration_ms = ?, tokens_in = ?, "
+            "UPDATE calls SET status = ?, "
+            # A chat may be deleted while a call for it is still running.
+            "reply = CASE story_id WHEN 'deleted' THEN '' ELSE ? END, "
+            "duration_ms = ?, tokens_in = ?, "
             "tokens_out = ?, host = ?, error = ?, cost_usd = COALESCE(?, cost_usd), "
             "cost_is_estimate = ? WHERE id = ?",
             (

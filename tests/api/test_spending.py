@@ -130,4 +130,6 @@ def test_spending_survives_a_restart_and_every_call_is_logged(
     [(job, model, host, tokens_in, tokens_out, prompt, reply, saw_hidden)] = rows(data, sql)
     assert (job, model, host) == ("narrator", "deepseek/deepseek-v4.1-flash", "test-host")
     assert (tokens_in, tokens_out, reply, saw_hidden) == (100, 10, "The door opens.", 0)
-    assert json.loads(prompt)[-1] == {"role": "user", "content": "Go."}
+    last = json.loads(prompt)[-1]
+    assert last["role"] == "user"
+    assert last["content"].startswith("Go.\n\n[For the narrator: ")

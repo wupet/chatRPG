@@ -40,7 +40,10 @@ def test_the_model_reads_the_world_and_the_whole_story(
     paid.say("Nobody ", "answers.")
     assert play(client, story["id"], "I wait.")["turn"]["reply"] == "Nobody answers."
     contents = [message.content for message in paid.requests[-1].messages]
-    assert contents[2:] == [story["turns"][0]["reply"], "I knock.", "The door opens.", "I wait."]
+    assert contents[2:-1] == [story["turns"][0]["reply"], "I knock.", "The door opens."]
+    move, instructions = contents[-1].split("\n\n", 1)
+    assert move == "I wait."
+    assert instructions.startswith("[For the narrator: ")
 
 
 def test_streamed_text_adds_up_to_the_saved_reply(client: TestClient, paid: ScriptedClient) -> None:

@@ -5,6 +5,7 @@ brackets, makes that kind of failure happen, so every error state can be tried f
 """
 
 import asyncio
+import json
 import random
 import re
 from collections.abc import AsyncGenerator
@@ -17,7 +18,30 @@ REPLIES = [
     for part in (Path(__file__).parent / "practice_replies.md").read_text("utf-8").split("\n---\n")
 ]
 
-TRIGGERS = ("slow", "drop", "fail", "empty", "cut")
+TRIGGERS = ("slow", "drop", "fail", "empty", "cut", "refuse")
+
+REFUSAL = "I'm sorry, but I can't continue with this scene. I can help with something else."
+
+DRAFTS = [
+    '*waits, and listens* "Is somebody there?"',
+    "*steps forward before anyone can object* (Better to be wrong than slow.)",
+    '"You first," I say, and hold the door.',
+]
+
+
+def _beside_the_story(job: str, asked: str) -> str:
+    """Answers for the other jobs. Asking for something shorter gets a suggestion to accept."""
+    if job == "draft":
+        return json.dumps({"drafts": DRAFTS})
+    if job == "lookup":
+        return f"“{asked.strip()}” is explained here when a real model is chosen."
+    change = {"length": "shorter"} if "shorter" in asked.lower() else None
+    reply = (
+        "I can make the replies shorter from here on."
+        if change
+        else "I'm the practice model, so this is my only answer. Nothing here enters the story."
+    )
+    return json.dumps({"reply": reply, "change": change})
 
 
 class PracticeClient:
@@ -34,7 +58,11 @@ class PracticeClient:
         moves = [m.content for m in request.messages if m.role == "user"]
         asked = [word for word in TRIGGERS if f"[{word}]" in moves[-1].lower()]
         # The first user message only opens the story, so the first real move is number two.
-        reply = REPLIES[(len(moves) - 2) % len(REPLIES)]
+        reply = REPLIES[(len(moves) - 2 + 2 * request.attempt) % len(REPLIES)]
+        if "refuse" in asked:
+            reply = REFUSAL
+        elif request.job != "narrator":
+            reply = _beside_the_story(request.job, moves[-1])
         words = re.findall(r"\S+\s*", reply)
 
         await self._wait(12 if "slow" in asked else 0.7)
