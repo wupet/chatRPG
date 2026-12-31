@@ -1,18 +1,49 @@
 # Progress
 
-Checkpoints 1, 1b and 2 are merged. Checkpoint 2b (writing) has an open pull request. Checkpoint 3 must not start before Peter has done the blind comparison. `features.json` holds the status of each goal check, and `docs/evidence/` holds the output behind it.
+Checkpoints 1, 1b and 2 are merged. Checkpoint 2b (writing) has an open pull request. Checkpoint 3 must not start before Peter has done the second blind comparison. `features.json` holds the status of each goal check, and `docs/evidence/` holds the output behind it.
 
 ## Checkpoint 2b: writing
 
 **Works, with tests**
 
-- A scene plan before each reply and a check after it. Each can be switched off per model. If one fails, the turn goes on without it.
-- Character profile, inner voice, and Help me write.
+- A check after each reply, and a scene plan before it that is off by default. Each can be switched per model. If one fails, the turn goes on without it.
+- My characters: a library with an optional default, characters offered by worlds, and a copy in each story. Inner voice, and Help me write.
+- Tags with a type, and notes for the storyteller that start with the author's.
+- The rule on minors: a few terms block outright, and other matches are judged by a model. Failing or unsure blocks.
+- What differs between models is in data files, and a model without one works.
+- Deleting a chat clears its unsent text in every open tab.
 - The plan behind a reply shows only with spoilers on, and the server refuses to send it otherwise. A repaired reply shows what was changed.
 - `scripts/compare.py` opens the blind comparison, and `--results` counts the answers.
-- Chats from checkpoints 1, 1b and 2 open, play on, undo and branch.
+- Chats from checkpoints 1, 1b, 2 and the first version of 2b open, play on, undo and branch. An old answer to how strong the hero is became a line in the notes.
 
-**Measured on DeepSeek V4.1 Flash, medians of 8 replies each**
+**After the first blind comparison** (Peter's picks: new style 5 wins, 3 ties, 0 losses; scene plan 2 wins, 2 ties, 4 losses)
+
+How often a reply tells the player's move again, counted by a model that didn't know which version it read:
+
+| Times per reply | Earlier style | Universal instructions now | Replies counted now |
+| --- | --- | --- | --- |
+| DeepSeek V4.1 Flash | 0.44 | 0.00 | 20 |
+| Gemma 4 31B | 1.79 | 0.33 | 12 |
+| GLM-5.3 | 0.50 | 0.00, and 0.33 in an earlier round | 4 |
+
+On detailed moves alone, Gemma still did it 0.56 times a reply, and 0.11 times with the extra line in its profile (9 replies each).
+
+- The rule not to repeat the move, and to add what it left out, made the biggest difference. Leaving out the examples raised DeepSeek's count from about 0.1 to 0.18, and leaving out the reminder to 0.23.
+- Temperatures of 0.3, 0.6 and the default were hard to tell apart on DeepSeek, and so were 0.6 and the default on Gemma and GLM. Min-p at the values tried showed no gain.
+- The judge couldn't use some of its own answers, so the counts cover fewer replies than were written. GLM has the smallest sample, because it costs the most.
+- The reply check caught 10 of 10 planted lines on each of the three models. It changed one line in 32 ordinary replies.
+- The check of the rule on minors was right in 28 of 30 cases on DeepSeek. It blocked everything it should. The two mistakes were too strict.
+
+**Tuned to one model, and where it is now**
+
+- In DeepSeek's profile: temperature 0.6, and judging the rule on minors, which used to be fixed in code.
+- In Gemma's profile: its extra line of wording.
+- In GLM's profile: always reasons, a larger output limit, and a helper model for small jobs.
+- In every profile: temperature 0, JSON mode and reasoning off for small jobs. They used to be the same for all models in code.
+- Still open: the instructions for the plan, the check, Help me write, talk outside the story and word lookup were tuned on DeepSeek only. Only the check has been tried on the others.
+- Still open: a model without a profile can be set through the API, and the settings page has no field for it yet.
+
+**Measured earlier on DeepSeek V4.1 Flash, medians of 8 replies each**
 
 | | Without | With |
 | --- | --- | --- |
@@ -27,9 +58,10 @@ The check caught 18 of 20 planted lines, and changed nothing in 32 ordinary repl
 
 - Replies still contradict earlier turns now and then, with and without a plan. Recorded facts in checkpoint 3 address that.
 - Plans sometimes state something the story never said, and sometimes add more events than a short move needs.
-- Clever asides and comparisons are rarer and not gone.
+- Comparisons such as "the way you'd hold an egg" remain, about one in every second reply.
+- Now and then a reply invents something that doesn't fit what came before.
 - Samples are small, so the numbers are impressions.
-- The check's code half knows English only. Gemma hasn't been tried.
+- The word matches behind the check and the rule on minors know English only.
 
 ## Checkpoint 2: story controls
 
@@ -76,11 +108,12 @@ The check caught 18 of 20 planted lines, and changed nothing in 32 ordinary repl
 
 ## For the next checkpoint
 
-- Story file: `engine/story/schema.py` holds the migrations, and `engine/appdb.py` those of `app.db`. Add a new one and never edit an old one. Test it on the fixtures of checkpoints 1, 1b and 2, and make a fixture with this version first.
+- Story file: `engine/story/schema.py` holds the migrations, and `engine/appdb.py` those of `app.db`. Add a new one and never edit an old one. Test it on the fixtures of checkpoints 1, 1b, 2 and 2b, and make a fixture with this version first.
 - A version copies its move (decision 48), so the ruling and the draw have to be copied too.
 - `expected_turn` in the API is the ID of the current step, which can be a settings change and not a turn.
 - `CharacterAdded` events hold notes only for the narrator. `view.py` has no field for them, and character cards must not add one.
 - The loader, its checks and the leak test for `secrets.yaml` are ready. An earlier attempt to have the files written out of Peter's sight was stopped by a safety filter.
 - Practice model: `[slow]`, `[drop]`, `[fail]`, `[empty]`, `[cut]` or `[refuse]` in a move causes that problem, and `[speak]` makes the reply speak for the player. "shorter" in a question outside the story gets a suggestion to accept.
 - `scripts/play_moves.py` plays a list of moves on a real model, with its own database and spending limit.
+- `design.md`, "Agreed for later", holds the rule for player claims and ages as facts, which belong to checkpoint 3.
 - GLM-5.3 always reasons, so watch its time to the first word and its cost.

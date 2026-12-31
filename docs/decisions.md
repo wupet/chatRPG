@@ -114,6 +114,24 @@ Departures from the original design, with the reason for each. Add new ones at t
 | 61 | GLM's replies are planned and checked by DeepSeek unless the player chooses otherwise | The chat's model does every job | GLM always reasons, which makes small jobs slow and dear |
 | 62 | Blind comparisons live in the player's data folder, with the key in a file that the page never sends | Samples in `docs/samples` | They use real chats, and this repository is public |
 
+## Made after the first blind comparison
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 63 | Replies no longer tell the player's move again. They add what it left out, or go on from after it. The setting for control over the character is gone. | Decision 43 | Peter's notes. In our samples this rule made the biggest difference. The narrator still never decides or speaks for the player, and the check stays. |
+| 64 | The scene plan is off by default for every model, and its code stays. It gets another try when tracked facts and threads exist. | Decision 55 | In Peter's blind comparison it won 2, tied 2 and lost 4 |
+| 65 | Three layers: universal rules, optional help and model profiles. No model names in engine logic, and a model without a profile works with safe defaults. | A profile per model, in code | The engine must not become tuned to one model by accident. The rule for what may become universal is in `design.md`. |
+| 66 | DeepSeek writes at temperature 0.6. Gemma and GLM use their own defaults. Small jobs run at temperature 0 for all three. Min-p isn't used. | The app sent no sampling settings | Lower temperatures changed little, and 0.6 did no harm on DeepSeek. Min-p showed no gain, one of DeepSeek's two hosts doesn't support it, and neither does GLM's. |
+| 67 | Gemma gets one extra line of wording about how to begin a reply | Not specified | It helped only Gemma, so it is in that profile, with the numbers |
+| 68 | A short reminder right before the newest move says what to do, and two short example exchanges show it | Instructions at the start only | Models follow what is close to the end, and copy what they are shown. Each helped a little. |
+| 69 | Both openings are rewritten as examples of the wanted style. A world's voice notes hold no sample lines. | Openings written to impress | Models copy an opening's style and length, and repeated sample lines word for word |
+| 70 | The player's characters live in `app.db`, and a story copies one in. A character has a name, a description and abilities too. | A profile in each story | Peter wants to reuse them, and the narrator must know who the player is |
+| 71 | How overpowered the hero is comes from the character, world facts and notes. Existing answers became a line in that chat's notes. | A choice in the isekai world | Peter's choice. The choice system stays, because the mystery world uses it for how much the story points out. |
+| 72 | Notes for the storyteller start with the author's notes. The player's own lines win over them, and both win over tags. | A separate author's note | One place for everything a setting doesn't cover |
+| 73 | Word matches no longer block by themselves, except a few unmistakable terms. A model judges who the sexual content involves, and anything but a clear yes blocks. | Decision 52 | Words alone blocked four ordinary scenes. Replies are held back until they are judged, and blocked text isn't logged. |
+| 74 | The rule on minors is judged by the chat's model if its profile says that it was tested at this, and otherwise by one that was. The practice model can't judge, so it blocks. | Not specified | A check that can't run must not let anything through |
+| 75 | Send waits while an undo or another change is on its way | Not specified | A move sent in that moment was refused, and the page blamed another tab |
+
 ## Working rules
 
 These replace the matching lines in `goal-1.md`.

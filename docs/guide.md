@@ -10,13 +10,16 @@ You can have several chats in one world. Each gets a name from its opening scene
 
 A world suggests how its story is told. You can change any of it before you start, under **Make it yours**, or later with the sliders icon at the top of a chat.
 
-- **The world's own choices**, such as how strong you are compared to everyone else.
-- **Genres and tags.** They nudge the story and are never rules. Change what one means, or make up your own.
-- **Your character.** Describe their personality, goals, background and way of speaking, as much or as little as you like. It helps most when your moves are short.
-- **Control over your character.** By default the story describes what you wrote in detail and never decides, speaks or feels for you. **Strict** adds nothing at all, and **Free** lets it add small things.
+- **The world's own choices**, such as how much a mystery points out.
+- **Genres and tags.** They nudge the story and are never rules. Change what one means, or make up your own. A tag can be about anything, such as a trope, a theme or the pacing.
+- **Your character.** Say who they are, what they can do and how they speak, as much or as little as you like. How powerful they are belongs here too. Start from one of your own characters or from one the world offers. The story gets its own copy, so changing it there never changes the original.
 - **Inner voice.** How much the story says about what your character notices, remembers or feels in their body. It never decides or speaks for you.
 - **Reply length and description.** They shift a tendency. Replies still fit the moment.
-- **Notes for the narrator.** Anything else you want, in your own words.
+- **Notes for the storyteller.** Anything else you want, in your own words. They start with the author's notes, and you can change or remove those. Yours count for more than the author's, and more than tags.
+
+Under **My characters** you can keep the characters you like to play, and choose one to start every new story.
+
+The story never decides or speaks for your character, and it doesn't repeat what you wrote. If you describe a move in detail, it goes on from there. If you only name something, such as "I stroll through the park", it fills that in.
 
 ## Write your move
 

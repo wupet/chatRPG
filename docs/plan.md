@@ -165,15 +165,15 @@ The goal 1 check "regenerating 3 times creates no extra facts" is therefore test
 | --- | --- | --- | --- |
 | 1 | Parse | Code | Splits action, dialogue and context |
 | 2 | Referee | Cheap model | One call returns items used, new details, claims made in dialogue, who could notice each part, and whether the outcome is uncertain, with odds and stakes. Sees no secrets. |
-| 3 | Rule | Code | Item approval and world hardness. May pause to ask you something. |
+| 3 | Rule | Code | Player claims and world hardness. May pause to ask you something. |
 | 4 | Draw | Code | Saves odds, stakes and any story adjustment, then draws, then saves the number. Doesn't draw if the referee skipped it. |
 | 5 | Reveal | Cheap model | Only when a clue is eligible. Returns clue IDs only. |
-| 6 | Plan | Cheap model | Since checkpoint 2b. Picks the thread, what changes, what people want and what the player needs to know. The turn goes on without it after 20 seconds or an error. Can be off per model. |
+| 6 | Plan | Cheap model | Since checkpoint 2b, and off by default (decision 64). Picks the thread, what changes, what people want and what the player needs to know. The turn goes on without it after 20 seconds or an error. Can be off per model. |
 | 7 | Narrate | Strong model | Streams. Gets the plan. Gets visible facts, the result and clue text, never a secret. |
 | 8 | Check | Code, then cheap models | See below. Since checkpoint 2b, lines that speak or decide for the player are repaired here. |
 | 9 | Save | Code | Node, events, perceptions and branch pointer in one transaction |
 
-That is five model calls on an ordinary turn, or six when a clue is eligible.
+That is four model calls on an ordinary turn, or five when a clue is eligible. A scene plan adds one.
 
 ### Dialogue is a claim
 
@@ -181,7 +181,7 @@ This covers the player and every other character.
 
 - The referee (for your input) and the extractor (for the reply) save speech as "X said Y", with who heard it.
 - **Code enforces it.** The parser already knows which segments are dialogue. Any fact event that points to a dialogue segment is rejected, and any conflict the checker reports in one is dropped. A cheap model therefore can't turn a lie into a fact or a repair.
-- Facts come only from narration and from player details that were accepted. Saying "I have the key" doesn't give you one, and doesn't trigger item approval.
+- Facts come only from narration and from player details that were accepted. Saying "I have the key" doesn't give you one, and isn't a claim to rule on.
 - A claim that disagrees with a fact, visible or hidden, causes no repair, no mark and no hint. The narrator sees claims labelled as things people said, which may be untrue.
 - Reported speech in narration ("she swore she had never seen it") is also a claim. Only a model can recognise it, so the planted-error set includes it.
 - The check that a speaker is able to act still applies, because it is about who speaks and not what they say.
@@ -262,7 +262,7 @@ If the call fails or times out, the turn continues with no clue. Nothing is show
 ### Player input against the state
 
 - **New details become facts.** Only a real conflict triggers hardness: loose accepts and logs it, firm warns once and then obeys, and hard asks how to reconcile it and then obeys.
-- **Item approval:** using something you don't hold offers three choices: you had it all along, try without it, or change the input.
+- **What you claim:** one rule covers anything you say you have, know, can do or are connected to, instead of a separate item approval. It is in `design.md` under "Agreed for later".
 - **A detail that conflicts with a hidden fact** looks the same in the panel as any other detail you added, so nothing gives the secret away. Internally it is marked as disputed and isn't given to the narrator as truth.
 
 ### Keeping secrets off the page
@@ -281,9 +281,9 @@ class ModelClient(Protocol):
 
 - **Two implementations:** one OpenAI-compatible client written on httpx, and one fake client that plays scripted replies, delays, errors and malformed output. A local server later needs only a different address.
 - **The narrator's model is chosen per chat**, with a default for new chats. It lives in `app.db`, so undo and branches don't change it.
-- **Ten jobs:** narrator, plan, check, draft ("help me write"), out-of-character chat, word lookup, referee, reveal, extractor and setup. The first six exist. The narrator uses the chat's model, and so do the others unless you choose one for them under Advanced in Settings. GLM is slow at small jobs, so its replies are planned and checked by DeepSeek.
-- **The fixed rule goes with every call,** whatever the job, and code also checks the player's text and the model's reply. Players and worlds can't change it, because it isn't a setting.
-- **A profile per model** sets its price, output limit, reasoning setting, structured-output mode (schema, plain JSON or prompt only), pinned host and which optional steps are on.
+- **Eleven jobs:** narrator, plan, check, guard (the rule on minors), draft ("help me write"), out-of-character chat, word lookup, referee, reveal, extractor and setup. The first seven exist. The narrator uses the chat's model, and so do the others unless you choose one for them under Advanced in Settings. GLM is slow at small jobs, so its replies are planned and checked by DeepSeek.
+- **The fixed rule goes with every call,** whatever the job. Code also looks at settings, the player's text and the model's reply, blocks a few unmistakable terms, and asks a model about anything else that matches. Players and worlds can't change it, because it isn't a setting.
+- **A profile per model** is a data file in `engine/models/known/`. It sets the price, output limit, sampling, reasoning, JSON mode, pinned host, special wording and which optional steps are on. A model without one gets safe defaults.
 - **Invalid output:** every reply is validated with Pydantic, even when the host promises a schema, because [OpenRouter says](https://openrouter.ai/docs/guides/routing/provider-selection) its routing doesn't guarantee strict enforcement. One retry includes the validation error, and after that the step counts as failed.
 - **Reasoning is off for structured jobs at first.** It adds cost, and [one outside test](https://dev.to/synthorai/deepseek-v4-flash-api-cost-thinking-mode-corrupts-strict-json-31p8) found it corrupted numbers in an earlier DeepSeek Flash model. The story tests can show whether turning it on helps.
 
@@ -320,7 +320,7 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 ## 7. Settings, presets and setup
 
 - One Pydantic schema in `settings.py` defines each setting's name, type, range, default, description, whether it is basic or advanced, and its scope. The settings page and the setup chat are both generated from it.
-- **Story settings** (hardness, chance, item approval) are events, so they follow branches and undo. **App settings** (models, limits, spoiler level) aren't, because undoing a turn shouldn't change your model or uncover secrets.
+- **Story settings** (hardness, chance) are events, so they follow branches and undo. **App settings** (models, limits, spoiler level) aren't, because undoing a turn shouldn't change your model or uncover secrets.
 - Roleplay and story presets are data files. Settings that only matter in later goals aren't shown.
 - The setup and out-of-character chats can only propose changes. Code validates each one and you confirm it.
 
@@ -372,7 +372,7 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 | 1b. Design pass | Worlds, world details, My chats, chat and Settings pages; model per chat; rename and delete; text and interface size; generated covers; panels; the isekai world | None |
 | 2. Story controls | Parser, undo, redo, branches, edit, continue, regenerate with a note, versions, drafts, out-of-character chat, model per job | Markup; undo and branches at tree level |
 | 2b. Writing pass | Scene plan, plainer style, character profile, inner voice, "help me write", a check for speaking for the player, blind comparison page | None |
-| 3. World state | Character cards, both worlds' secrets, events for facts and claims, referee's item check, extractor, checker, repairs, overruled text, "Check again", hardness, reveal step, state panel, both worlds, small planted-error set on all three models | Branches; undo; rejected replies; new is not wrong; secrets; any genre |
+| 3. World state | Character cards, both worlds' secrets, events for facts and claims, referee's check of player claims, ages as facts, extractor, checker, repairs, overruled text, "Check again", hardness, reveal step, state panel, both worlds, small planted-error set on all three models | Branches; undo; rejected replies; new is not wrong; secrets; any genre |
 | 4. Chance and setup | Odds, shifts, skipped draws and softened stakes, reroll, presets, settings page, session zero | Odds come first |
 | 5. Story tests | Story-test command, larger planted-error set, real-model results, final report | State is respected |
 
