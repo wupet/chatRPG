@@ -12,6 +12,7 @@ from typing import Literal
 from ..appdb import AppDb
 from ..models.adapter import Delta, ModelError
 from ..models.gateway import Gateway
+from ..models.limits import is_refusal, may_become_refusal
 from ..models.profiles import Profile
 from ..story.file import Move, StoryFile, Turn
 from . import narrate
@@ -149,13 +150,24 @@ class TurnRunner:
         started = time.monotonic()
         first_word_ms: int | None = None
         cut_off = False
+        held = ""
 
         def stop(status: Literal["interrupted", "failed"], problem: str) -> None:
-            live.result = _stop(story, move, status, live.text.strip(), problem)
+            # A refusal, or text that breaks the fixed rule, never becomes part of the story.
+            text = "" if problem in ("refused", "fixed_rule") else live.text.strip()
+            live.result = _stop(story, move, status, text, problem)
 
         try:
-            turns = story.turns(move.parent_id)
-            prompt = narrate.build(profile, story.state(move.parent_id), turns, move.raw_input)
+            state, turns = story.before(move)
+            replaced = story.turns(move.replaces)[-1].reply if move.replaces else ""
+            prompt = narrate.build(
+                profile,
+                state,
+                turns,
+                move,
+                earlier_reply=replaced,
+                attempt=len(story.versions()) if move.replaces else 0,
+            )
             last_save = started
             stream = self._gateway.stream(prompt.request, story_id=story_id, move_id=move.id)
             async with aclosing(stream) as items:
@@ -163,8 +175,10 @@ class TurnRunner:
                     if not isinstance(item, Delta):
                         cut_off = item.reason == "length"
                         continue
-                    text = item.text if live.text else item.text.lstrip()
-                    if not text:
+                    text = held + item.text if live.text else (held + item.text).lstrip()
+                    # Nothing shows while the first words could still be a refusal.
+                    held = text if not live.text and may_become_refusal(text) else ""
+                    if held or not text:
                         continue
                     now = time.monotonic()
                     if first_word_ms is None:
@@ -174,7 +188,12 @@ class TurnRunner:
                     if now - last_save > SAVE_PARTIAL_SECONDS:
                         story.save_partial(move.id, live.text)
                         last_save = now
-            reply = live.text.strip()
+            reply = (live.text + held).strip()
+            if is_refusal(reply):
+                raise ModelError("refused", "said so in words")
+            if held:
+                live.text += held
+                live.notify()
             if cut_off:
                 reply = narrate.finish_at_sentence(reply)
             if not reply:
