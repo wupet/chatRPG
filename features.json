@@ -1,0 +1,102 @@
+[
+  {
+    "id": "branches-stay-separate",
+    "check": "Branches stay separate",
+    "proof": "A 20-turn story branched at turn 10 has the right facts on both sides",
+    "checkpoint": 3,
+    "command": null,
+    "status": "failing",
+    "evidence": null,
+    "checked": null
+  },
+  {
+    "id": "undo-is-complete",
+    "check": "Undo is complete",
+    "proof": "After undoing 5 turns, state matches a fresh replay to that point",
+    "checkpoint": 3,
+    "command": null,
+    "status": "failing",
+    "evidence": null,
+    "checked": null
+  },
+  {
+    "id": "rejected-replies-leave-nothing",
+    "check": "Rejected replies leave nothing behind",
+    "proof": "Regenerating 3 times creates no extra facts",
+    "checkpoint": 3,
+    "command": null,
+    "status": "failing",
+    "evidence": null,
+    "checked": null
+  },
+  {
+    "id": "markup-is-parsed-by-code",
+    "check": "Markup is parsed by code",
+    "proof": "Unit tests cover nesting, unclosed marks and quotes inside actions",
+    "checkpoint": 2,
+    "command": null,
+    "status": "failing",
+    "evidence": null,
+    "checked": null
+  },
+  {
+    "id": "state-is-respected",
+    "check": "State is respected",
+    "proof": "In 50 scripted turns, no dead character speaks and no missing item gets used",
+    "checkpoint": 5,
+    "command": null,
+    "status": "failing",
+    "evidence": null,
+    "checked": null
+  },
+  {
+    "id": "new-is-not-wrong",
+    "check": "New is not wrong",
+    "proof": "Player-added details become facts; only real conflicts trigger hardness",
+    "checkpoint": 3,
+    "command": null,
+    "status": "failing",
+    "evidence": null,
+    "checked": null
+  },
+  {
+    "id": "odds-come-first",
+    "check": "Odds come first",
+    "proof": "The log shows odds and stakes saved before every draw",
+    "checkpoint": 4,
+    "command": null,
+    "status": "failing",
+    "evidence": null,
+    "checked": null
+  },
+  {
+    "id": "secrets-stay-hidden",
+    "check": "Secrets stay hidden",
+    "proof": "No hidden fact appears in the page, the network responses or the visible logs with spoilers off",
+    "checkpoint": 3,
+    "command": null,
+    "status": "failing",
+    "evidence": null,
+    "checked": null
+  },
+  {
+    "id": "any-genre-works",
+    "check": "Any genre works",
+    "proof": "Both sample worlds run without changes to engine code",
+    "checkpoint": 3,
+    "command": null,
+    "status": "failing",
+    "evidence": null,
+    "checked": null
+  },
+  {
+    "id": "spending-is-limited",
+    "check": "Spending is limited",
+    "proof": "Runs stop at the configured cost limit",
+    "checkpoint": 1,
+    "command": "uv run pytest -v -p no:cacheprovider tests/api/test_spending.py",
+    "status": "passing",
+    "evidence": "docs/evidence/spending-is-limited.txt",
+    "checked": "2026-12-31T05:32:54+00:00"
+  }
+]

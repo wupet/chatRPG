@@ -1,0 +1,590 @@
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#eff3f4, #1a2229);
+  --raised: light-dark(#fbfcfc, #232d35);
+  --ink: light-dark(#1b2831, #dce2e4);
+  --slate: light-dark(#51636f, #9babb5);
+  --edge: light-dark(#c9d3d8, #3a4852);
+  --voice: light-dark(#7a2e56, #e0a6c4);
+  --on-voice: light-dark(#ffffff, #2c1220);
+  --caution: light-dark(#fbeccb, #40341a);
+
+  --story-face: "Literata Variable", Georgia, serif;
+  --ui-face: "Hanken Grotesk Variable", system-ui, sans-serif;
+
+  --margin: 13rem;
+  --gap: 2.5rem;
+  --measure: 38rem;
+  --bar: 3.5rem;
+  --dock: 7.5rem;
+
+  font-family: var(--ui-face);
+  font-size: 100%;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+ul {
+  list-style: none;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--voice);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Controls */
+
+.button {
+  padding: 0.5rem 1.1rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--voice);
+  color: var(--on-voice);
+  font-weight: 600;
+  cursor: pointer;
+}
+.button.quiet {
+  background: transparent;
+  border-color: var(--slate);
+  color: var(--ink);
+}
+.button:disabled {
+  background: var(--edge);
+  color: var(--slate);
+  cursor: default;
+}
+.link {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration-color: currentColor;
+}
+.hint {
+  font-size: 0.8125rem;
+  color: var(--slate);
+}
+
+.notice {
+  padding: 0.9rem 1.1rem 1rem;
+  border-radius: 6px;
+  background: var(--caution);
+  font-family: var(--ui-face);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.notice-title {
+  font-weight: 650;
+}
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin-top: 0.75rem;
+}
+
+/* Frame */
+
+.page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  align-items: center;
+  gap: 1rem;
+  min-height: var(--bar);
+  padding: 0 1.5rem;
+  background: var(--paper);
+  font-size: 0.9375rem;
+}
+.bar h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: inherit;
+  font-weight: 600;
+}
+.bar > :first-child {
+  justify-self: start;
+}
+.bar > button {
+  grid-column: 3;
+  justify-self: end;
+}
+/* Text fades out as it passes under the bars instead of being cut off. */
+.bar::after,
+.dock::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 1.5rem;
+  pointer-events: none;
+}
+.bar::after {
+  top: 100%;
+  background: linear-gradient(var(--paper), transparent);
+}
+.dock::before {
+  bottom: 100%;
+  background: linear-gradient(transparent, var(--paper));
+}
+.turn-count {
+  margin-left: 0.75rem;
+  font-weight: 400;
+  color: var(--slate);
+}
+.needs-key {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: var(--caution);
+  font-size: 0.8125rem;
+}
+.lone {
+  width: min(100% - 3rem, 32rem);
+  margin: 18vh auto;
+}
+
+/* The story: prose in one column, the player's moves in its margin */
+
+.story,
+.dock {
+  width: 100%;
+  max-width: calc(var(--margin) + var(--gap) + var(--measure) + 3rem);
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+}
+.story {
+  flex: 1;
+  padding-top: 2rem;
+}
+.turn {
+  display: grid;
+  grid-template-columns: var(--margin) minmax(0, var(--measure));
+  column-gap: var(--gap);
+  padding-bottom: 2.75rem;
+  scroll-margin-top: calc(var(--bar) + 1.5rem);
+}
+/* Room below the newest turn, so it can sit at the top while it is written. */
+.turn.latest {
+  min-height: calc(100dvh - var(--bar) - var(--dock) - 1.5rem);
+  align-content: start;
+}
+.reply {
+  grid-column: 2;
+  font-family: var(--story-face);
+  font-size: 1.1875rem;
+  font-optical-sizing: auto;
+  line-height: 1.68;
+  overflow-wrap: break-word;
+  hanging-punctuation: first;
+}
+.reply > p + p,
+.unfinished > p + p {
+  margin-top: 0.95em;
+}
+.opening > p:first-child {
+  font-size: 1.5em;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.move {
+  grid-column: 1;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--voice);
+}
+.move p {
+  position: sticky;
+  top: calc(var(--bar) + 1.5rem);
+  padding-top: 0.3rem;
+  text-align: right;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.word {
+  animation: arrive 0.45s ease-out;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2rem;
+}
+.nib {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--voice);
+  animation: breathe 1.8s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.2;
+  }
+}
+.status {
+  font-family: var(--ui-face);
+  font-size: 0.9375rem;
+  color: var(--slate);
+}
+.reply > .status {
+  margin-top: 1rem;
+}
+.unfinished {
+  margin-bottom: 1.25rem;
+  color: var(--slate);
+}
+.story-end {
+  height: 1px;
+  margin-top: -2.75rem;
+}
+
+/* Writing */
+
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--paper);
+  padding-block: 2px 0.75rem;
+}
+.dock > .notice {
+  margin-bottom: 0.75rem;
+}
+.dock > .notice,
+.composer {
+  margin-left: calc(var(--margin) + var(--gap));
+  max-width: var(--measure);
+}
+.composer-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border: 1px solid var(--slate);
+  border-radius: 10px;
+  background: var(--raised);
+}
+.composer-box:focus-within {
+  border-color: var(--voice);
+  box-shadow: 0 0 0 1px var(--voice);
+}
+.composer textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 38dvh;
+  padding: 0.5rem 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  line-height: 1.5;
+}
+.composer textarea::placeholder {
+  color: var(--slate);
+  opacity: 1;
+}
+.composer .hint {
+  padding: 0.4rem 1rem 0;
+}
+.more {
+  position: absolute;
+  top: 0.75rem;
+  right: calc(100% - 1.5rem - var(--margin));
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  background: var(--raised);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+/* Loading. It stays invisible at first, because most loads finish before anyone would see it. */
+
+.skeleton i {
+  display: block;
+  height: 1rem;
+  margin-bottom: 1.1rem;
+  border-radius: 4px;
+  background: var(--edge);
+}
+.skeleton i:nth-child(3n) {
+  width: 70%;
+}
+.skeleton {
+  animation: arrive 0.4s 0.3s ease-out backwards;
+}
+
+/* The library */
+
+.library {
+  width: 100%;
+  max-width: 62rem;
+  margin-inline: auto;
+  padding: 3rem 1.5rem 5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4rem;
+}
+.library h2 {
+  margin-bottom: 1.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--slate);
+}
+.library a {
+  color: inherit;
+  text-decoration: none;
+}
+.latest-story {
+  display: block;
+}
+.last-line,
+.first-line {
+  font-family: var(--story-face);
+  text-wrap: pretty;
+}
+.last-line {
+  display: block;
+  max-width: 24em;
+  font-size: clamp(1.5rem, 1.1rem + 1.8vw, 2.25rem);
+  line-height: 1.35;
+}
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  color: var(--slate);
+}
+.about strong {
+  font-weight: 600;
+  color: var(--voice);
+}
+.latest-story .about {
+  margin-top: 1rem;
+}
+.library a:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.older {
+  margin-top: 2.5rem;
+}
+.older a {
+  display: block;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--edge);
+}
+.older-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--story-face);
+}
+.broken {
+  padding: 0.9rem 1.1rem;
+  border: 1px dashed var(--slate);
+  border-radius: 6px;
+}
+.worlds li {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1rem 3rem;
+  padding: 1.75rem 0;
+  border-top: 1px solid var(--edge);
+}
+.first-line {
+  font-size: 1.5rem;
+  line-height: 1.4;
+}
+.worlds h3 {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+.worlds .button {
+  margin-top: 1rem;
+}
+
+/* The model menu */
+
+.menu {
+  width: min(100% - 2rem, 30rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--raised);
+  color: inherit;
+}
+.menu::backdrop {
+  background: rgb(12 20 26 / 45%);
+}
+.menu-body {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+  padding: 1.5rem;
+}
+.menu h2 {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+.choice {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+.choice input {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.2rem;
+  accent-color: var(--voice);
+}
+.choice strong {
+  display: block;
+  font-weight: 600;
+}
+.choice-about {
+  font-size: 0.9375rem;
+  color: var(--slate);
+}
+.menu-note {
+  font-size: 0.9375rem;
+}
+.menu-note code {
+  display: block;
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: var(--paper);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.spending {
+  width: 100%;
+  display: grid;
+  gap: 0.4rem;
+}
+.spending meter {
+  width: 100%;
+  height: 0.75rem;
+}
+.spending input {
+  width: 5.5rem;
+  margin-right: 0.4rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--slate);
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+@media (max-width: 56rem) {
+  .more {
+    top: auto;
+    bottom: calc(100% + 0.25rem);
+    right: 1.5rem;
+  }
+  :root {
+    --margin: 0rem;
+    --gap: 0rem;
+  }
+  .turn {
+    display: block;
+    max-width: var(--measure);
+    margin-inline: auto;
+  }
+  .dock > .notice,
+  .composer {
+    margin-inline: auto;
+  }
+  .move {
+    margin-bottom: 1.25rem;
+    padding-left: 1.5rem;
+  }
+  .move p {
+    position: static;
+    text-align: left;
+  }
+  .worlds li {
+    grid-template-columns: 1fr;
+  }
+  .bar {
+    padding: 0 1rem;
+    font-size: 0.875rem;
+  }
+}
+@media (max-width: 30rem) {
+  .reply {
+    font-size: 1.0938rem;
+  }
+  .story,
+  .dock {
+    padding-inline: 1.125rem;
+  }
+  .turn-count {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .word,
+  .skeleton {
+    animation: none;
+  }
+  .nib {
+    animation-duration: 4s;
+  }
+}

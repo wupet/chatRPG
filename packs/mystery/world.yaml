@@ -1,0 +1,21 @@
+id: mystery
+name: The Last Lot
+version: "1"
+summary: An auctioneer dies minutes before the sale. Nobody has left the building, and everyone wanted something in the catalogue.
+facts:
+  - id: place
+    text: Harcourt and Vane is a small auction house on a canal in the city. It is the present day, a wet evening in November.
+  - id: death
+    text: Auctioneer Leonard Vane was found dead in the viewing room at 6.40 pm, twenty minutes before the evening sale.
+    hardness: hard
+  - id: player
+    text: The player's character is an insurance investigator who came to check the catalogue, not a police officer.
+  - id: priya
+    text: Priya Nair is the head porter. She found the body, locked the viewing room and kept the key.
+  - id: weather
+    text: The canal has flooded the road, so the police expect to take about two hours to arrive.
+  - id: doors
+    text: The front door has been locked since 6.30 pm. Eleven people are still in the building.
+  - id: world
+    text: This is the ordinary modern world. Nothing supernatural exists in it.
+    hardness: hard

@@ -1,0 +1,37 @@
+# Storytelling engine
+
+A self-hosted, text-only engine for roleplay and storytelling in any genre. The project has no final name yet.
+
+It is at checkpoint 1 of [goal 1](docs/goal-1.md): you can play a story, close the app and carry on later. See [progress](docs/progress.md) for what works, and [the design](docs/design.md) for where it is going.
+
+## Play
+
+You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org) 22 or later.
+
+```sh
+uv run play
+```
+
+The first start builds the page, then opens it at http://127.0.0.1:8420. Only this computer can reach it.
+
+It starts with a practice model that is free, works offline and gives scripted replies. For a real one, open the model menu at the top right. It shows which file to paste an [OpenRouter](https://openrouter.ai/settings/keys) key into, what you have spent this month and where it stops.
+
+Stories, settings and the key live in your user folder, not here: `%LOCALAPPDATA%\chatRPG` on Windows, `~/Library/Application Support/chatRPG` on macOS and `~/.local/share/chatRPG` on Linux. A `.story` file holds a whole story, so you can copy it to keep a backup. `app.db` holds a log of every prompt and reply.
+
+## Work on it
+
+```sh
+uv sync
+npm ci --prefix web
+git config core.hooksPath .githooks              # scan for keys before each commit
+uv run python scripts/check.py                   # lint, types and fast tests
+uv run python scripts/check.py --full            # everything, including the browser tests
+uv run python scripts/evidence.py --all          # prove the goal checks and update features.json
+uv run python scripts/api_types.py               # after changing the API
+```
+
+The browser tests need `npx playwright install chromium` once, run inside `web`. No test can reach a real model.
+
+## License
+
+[AGPL-3.0](LICENSE)
