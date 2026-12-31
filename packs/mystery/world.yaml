@@ -1,10 +1,13 @@
 id: mystery
 name: The Last Lot
-version: "1"
+version: "2"
 summary: An auctioneer dies minutes before the sale. Nobody has left the building, and everyone wanted something in the catalogue.
 author: The engine's authors
 license: AGPL-3.0
-tags: [Mystery, Modern, Slow burn]
+genre: Mystery
+more_genres: [Drama]
+tags: [Modern, Slow burn, Locked room, Unreliable people]
+blend: The puzzle leads, and it moves through conversation. Let the drama be what people are protecting. The humor is dry and belongs to the characters. This is not a thriller, so nobody is hunted and nobody runs.
 description: |
   Leonard Vane was due to open the evening sale at seven. At twenty to, he was found dead in the viewing room. The road is flooded, the police are two hours away, and eleven people are sitting in the saleroom being very quiet.
 
@@ -14,6 +17,24 @@ description: |
 tone: Cool, observant and dry. A fair puzzle, with more conversation than danger.
 content_notes: [Murder, A body described without gore, Family conflict, Money troubles]
 suggested_settings: { play_style: roleplay, world_rules: hard, chance: true }
+choices:
+  - id: pointers
+    name: How much should the story point things out?
+    about: The evidence is the same either way.
+    default: quiet
+    options:
+      - id: quiet
+        name: Nothing extra
+        about: You notice what you look for.
+        narrator: >-
+          Describe what can be seen in the same even tone, whether it matters or not. Never single a
+          detail out, and never say that something seems important.
+      - id: nudge
+        name: A nudge now and then
+        about: What matters is a little easier to spot.
+        narrator: >-
+          When something in view matters, let the description rest on it a moment longer than on the
+          rest, or let someone in the room glance at it. Never explain what it means.
 chat_names: [Five to seven, Lot 41, The straightened tie, Two hours of rain, Eleven quiet people, Third line from the bottom]
 facts:
   - id: place

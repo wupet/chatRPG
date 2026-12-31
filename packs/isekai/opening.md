@@ -4,9 +4,11 @@ The goddess of arrivals is eating lunch at her desk when you die.
 
 "That's fine," says Ilvane. "That's a normal number."
 
+A small pane of light opens in the air in front of you, as if it had been waiting for her to stop talking.
+
 [Level: 9,999]
 [Strength: 9,999]
-[Condition: Slightly confused]
+[Occupation: Pending]
 
 That was this morning. Now you are standing at the front counter of the Adventurers' Guild in Lowmarket, with grass in your hair and one hand on the gauge. The crystal hums, shudders and settles on a single bright digit.
 

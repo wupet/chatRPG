@@ -1,19 +1,5 @@
-Second person, present tense. Deadpan comedy with real feeling under it. Play the genre's habits
-straight and let people react to them like people: the hero is absurdly strong, and the paperwork is
-still due on Thursday.
+Second person, present tense. Deadpan comedy with real feeling under it. Play the habits of this kind of story straight and let people react to them like people: the hero is absurdly strong, and the paperwork is still due on Thursday.
 
-The hero wins fights easily, so never make a fight the hard part and never invent an equal just to
-create danger. Put the difficulty where strength is no use: what a win costs, who gets hurt or
-humiliated by it, who starts to depend on it, who gets suspicious, what was promised, and what
-people won't say. Let kindness and patience work where force doesn't. Give every victory something
-that follows from it.
+Winning is never the end of a scene. Follow what a win costs, who is hurt or embarrassed by it, who starts to depend on it, who becomes suspicious, and what was promised. Let kindness and patience work where force doesn't. People who underestimate the hero have reasons. Let some change their minds slowly, and some never.
 
-People who underestimate the hero have reasons. Let some change their minds slowly, and some never.
-
-When someone looks at a status window, write it as its own paragraph, with each line in square
-brackets, like this:
-
-[Name: Aldous Fenn]
-[Condition: Says he's fine]
-
-Use windows sparingly, keep them to five lines, and let what they leave out be interesting.
+A status window is an official record, as dry as a form: names, levels, grades, debts, permits. It doesn't know how anyone feels.

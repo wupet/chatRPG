@@ -7,7 +7,23 @@ from typing import Annotated, Any, Literal, Self
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
-from .state.events import DetailAdded, Event, Hardness, SettingChanged, Visibility
+from .settings import (
+    Choice,
+    Label,
+    Paragraph,
+    Short,
+    StorySettings,
+    dump_choices,
+    setting_events,
+)
+from .state.events import (
+    CharacterAdded,
+    DetailAdded,
+    Event,
+    Hardness,
+    SettingChanged,
+    Visibility,
+)
 
 COVER_TYPES = {
     ".svg": "image/svg+xml",
@@ -37,6 +53,13 @@ class SuggestedSettings(_Strict):
     play_style: Literal["roleplay", "story"] | None = None
     world_rules: Hardness | None = None
     chance: bool | None = None
+    player_control: str | None = None
+    length: str | None = None
+    description: str | None = None
+
+
+# A name from genres.yaml or tags.yaml, or the world's own, with its meaning.
+type LabelOrName = Label | Short
 
 
 class PackFile(_Strict):
@@ -46,7 +69,11 @@ class PackFile(_Strict):
     author: str = ""
     license: str = ""
     summary: str
-    tags: list[Annotated[str, Field(min_length=1, max_length=30)]] = []
+    genre: LabelOrName | None = None
+    more_genres: list[LabelOrName] = []
+    tags: list[LabelOrName] = []
+    blend: Paragraph = ""
+    choices: tuple[Choice, ...] = ()
     description: str = ""
     tone: str = ""
     content_notes: list[str] = []
@@ -57,11 +84,19 @@ class PackFile(_Strict):
 
 
 class PackCharacter(_Strict):
-    """Someone a player may read about before starting. Anything private is a secret."""
+    """Someone in the world. A player may read the name and `about` before starting.
+
+    The rest tells the narrator how to play them. It never reaches the page. Anything that would
+    spoil the story is a secret and doesn't belong here, because the narrator sees all of this.
+    """
 
     id: str
     name: str
     about: str
+    voice: str = ""
+    wants: str = ""
+    opinions: str = ""
+    attitude: str = ""
 
 
 class ClueNeeds(_Strict):
@@ -96,18 +131,61 @@ _characters = TypeAdapter(list[PackCharacter])
 _secrets = TypeAdapter(list[PackSecret])
 
 
+_labels = TypeAdapter(list[Label])
+
+
+@dataclass(frozen=True)
+class Catalogue:
+    """The genres and tags that come with the app, with what they mean."""
+
+    genres: list[Label]
+    tags: list[Label]
+
+
+def load_catalogue(folder: Path) -> Catalogue:
+    def read(name: str) -> list[Label]:
+        path = folder / name
+        found: Any = yaml.safe_load(path.read_text("utf-8")) if path.is_file() else []
+        return _labels.validate_python(found)
+
+    return Catalogue(read("genres.yaml"), read("tags.yaml"))
+
+
+def _named(wanted: LabelOrName, known: list[Label]) -> Label:
+    if isinstance(wanted, Label):
+        return wanted
+    return next((one for one in known if one.name == wanted), Label(name=wanted))
+
+
 @dataclass(frozen=True)
 class Pack:
     about: PackFile
+    settings: StorySettings
     style: str
     opening: str
     characters: list[PackCharacter]
     secrets: list[PackSecret]
     cover: Path | None
 
-    def starting_events(self) -> list[Event]:
+    def labels(self) -> list[str]:
+        """What the world's card shows: its genres, then its tags."""
+        chosen = self.settings
+        first = [chosen.genre] if chosen.genre else []
+        return [label.name for label in (*first, *chosen.more_genres, *chosen.tags)]
+
+    def starting_events(self, chosen: StorySettings | None = None) -> list[Event]:
         """Copied into the story, so editing a pack never changes a running one."""
-        events: list[Event] = [SettingChanged(key="style", value=self.style)]
+        chosen = (chosen or self.settings).check_choices(self.about.choices)
+        events: list[Event] = [
+            SettingChanged(key="style", value=self.style),
+            SettingChanged(key="tone", value=self.about.tone),
+            dump_choices(self.about.choices),
+            *setting_events(chosen),
+        ]
+        events += [
+            CharacterAdded(character_id=who.id, **who.model_dump(exclude={"id"}))
+            for who in self.characters
+        ]
         events += [
             DetailAdded(
                 fact_id=fact.id,
@@ -133,14 +211,29 @@ class Pack:
         return f"{names[0]} {number}"
 
 
-def load_pack(folder: Path) -> Pack:
+def _suggested(about: PackFile, catalogue: Catalogue) -> StorySettings:
+    options = about.suggested_settings.model_dump(
+        include={"player_control", "length", "description"}, exclude_none=True
+    )
+    return StorySettings(
+        genre=_named(about.genre, catalogue.genres) if about.genre else None,
+        more_genres=tuple(_named(one, catalogue.genres) for one in about.more_genres),
+        tags=tuple(_named(one, catalogue.tags) for one in about.tags),
+        blend=about.blend,
+        **options,
+    ).check_choices(about.choices)
+
+
+def load_pack(folder: Path, catalogue: Catalogue | None = None) -> Pack:
     def read(name: str) -> Any:
         path = folder / name
         return yaml.safe_load(path.read_text("utf-8")) if path.is_file() else []
 
     covers = [folder / f"cover{suffix}" for suffix in COVER_TYPES]
+    about = PackFile.model_validate(read("world.yaml"))
     return Pack(
-        about=PackFile.model_validate(read("world.yaml")),
+        about=about,
+        settings=_suggested(about, catalogue or load_catalogue(folder.parent)),
         style=(folder / "style.md").read_text("utf-8").strip(),
         opening=(folder / "opening.md").read_text("utf-8").strip(),
         characters=_characters.validate_python(read("characters.yaml")),
@@ -150,5 +243,6 @@ def load_pack(folder: Path) -> Pack:
 
 
 def load_packs(folder: Path) -> dict[str, Pack]:
-    packs = [load_pack(path.parent) for path in sorted(folder.glob("*/world.yaml"))]
+    catalogue = load_catalogue(folder)
+    packs = [load_pack(path.parent, catalogue) for path in sorted(folder.glob("*/world.yaml"))]
     return {pack.about.id: pack for pack in packs}
