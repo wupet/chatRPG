@@ -12,13 +12,13 @@ Checkpoint 1 is built and waiting for Peter to play it. Checkpoint 2 must not st
 - Two tabs can't overwrite each other.
 - The monthly limit is checked before each call, at the call's worst-case price. Every call logs its prompt, model, host, tokens and cost.
 - Time to the first word is logged by the server and by the page.
-- The enforced rules, except the GitHub branch rule: denied key file, key scan before commits, no network in tests, Stop hook, genre word scan. Each was seen to block.
+- The enforced rules: denied key file, key scan before commits, no network in tests, Stop hook, genre word scan, and the GitHub rule for main. All but the genre word scan were seen to block something.
+- CI runs every check on each pull request, and passed on its first run.
 
 **Not proven yet**
 
 - **No real model has been called.** The OpenRouter client is tested only against made-up responses, because there is no key yet. Checkpoint 1 asks for one real model, so this has to be tried before it counts as finished.
 - **No time to the first word for a real model,** for the same reason.
-- **CI has never run,** because there is no GitHub repository yet. The branch rule and the pull request are waiting for it too.
 
 ## For the next checkpoint
 
