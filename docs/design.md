@@ -21,12 +21,12 @@ The story database holds facts, beliefs, secrets and plans, each tied to the tur
 3. **Roll (code).** Apply item approval and world hardness to the player's input, then draw a random number and decide the result.
 4. **Reveal (model, then code).** Only when a clue could surface. The model sees the secrets but can only answer with clue IDs, and code checks each one.
 5. **Characters decide (model).** Each sees only their own beliefs and what they perceived, read from the database, then picks a move.
-6. **Narrate (model).** Gets results, visible moves and clues, but never the secrets behind them. The text streams as it is written.
+6. **Plan the scene, then narrate (models).** A cheap call picks the thread to move forward, what changes because of the move, what each person present wants and what the player needs to know. It prefers what is already open to anything new. The narrator then gets results, visible moves and clues, but never the secrets behind them. The text streams as it is written.
 7. **Extract (model).** List new facts, claims, changed beliefs and time passed, as structured data.
-8. **Check and save (code, then model).** Catch contradictions, fastest checks first, then save the turn to the database. On a conflict, go back to step 6 to repair the text.
+8. **Check and save (code, then model).** Repair lines that speak or decide for the player. Catch contradictions, fastest checks first, then save the turn to the database. On a conflict, go back to step 6 to repair the text.
 9. **World moves (code and model).** When time passes, advance hidden plans, threats and absent characters.
 
-- **Model use:** a simple turn takes 4 model calls: judge, narrate, extract and check. Reveal, each deciding character and world moves add one each when they run. Use a strong model for steps 5 and 6, and a small, cheap one for the rest.
+- **Model use:** a simple turn takes 5 model calls: judge, plan, narrate, extract and check. Reveal, each deciding character and world moves add one each when they run. Use a strong model for steps 5 and 6, and a small, cheap one for the rest.
 - **Limits:** at most 2 or 3 characters decide per turn. Others react in the narration.
 - **Skipping steps:** step 3 draws nothing when nothing is uncertain, step 4 is skipped when no clue is possible, and step 9 when no time has passed.
 - **Models propose, code decides.** Nothing a model returns is saved until code has validated it.
@@ -57,7 +57,7 @@ The markup also decides who can perceive what, so it feeds the belief system dir
 
 **The out-of-character chat** can change settings, edit facts, steer the story or answer questions. It avoids spoilers unless they are switched on, and shows each change before making it.
 
-**Writing controls:** regenerate with a note, switch versions, reroll (story mode), continue, edit, undo, branch, and “write my part”, which offers 3 drafts and puts the chosen one in the input box.
+**Writing controls:** regenerate with a note, switch versions, reroll (story mode), continue, edit, undo, branch, and “help me write”. With an empty box it offers different moves, and with text in the box it writes that out more fully, keeping its meaning, decisions and dialogue. The result goes into the box and is never sent by itself.
 
 **Word lookup.** Select a word or phrase in the story for a short explanation that fits the scene. It runs only when asked, knows only the story up to that turn, and never becomes part of the story.
 
@@ -80,7 +80,7 @@ When a character hears a claim, they accept, doubt or reject it based on trust a
 
 The engine tracks what your character believes too, including what they have wrong.
 
-- **“Write my part” uses only those beliefs.** The model writing your side never receives the truth, so a draft can’t give away a twist.
+- **“Help me write” uses only those beliefs.** The model writing your side never receives the truth, so a draft can’t give away a twist.
 - **Wrong beliefs aren’t marked.** The panel lists what your character believes. That one of them is false shows only with spoilers on.
 - **You stay in charge.** You can edit any belief, and nothing stops you from acting on something your character doesn’t know.
 
@@ -209,6 +209,8 @@ These are story settings, so they follow branches and undo. A world suggests the
 | Your character | Strict: only what I wrote happens. Expand what I wrote (default): my stated actions play out in detail, and nothing else is added. Free: small actions and lines are added, and big decisions stay mine. |
 | Reply length | Shorter, fits the moment (default), longer. It shifts a tendency and never fixes a word count. |
 | Description | Lighter, balanced (default), richer |
+| Inner voice | Off, light (default), rich. What the character notices, remembers or physically feels. Never decisions, opinions, dialogue or major emotions. |
+| Character profile | Optional personality, goals, background and way of speaking. Short moves and “help me write” lean on it. |
 | Genres and tags | See below |
 | The world's own choices | For example, how strong the hero is compared to everyone else |
 | Notes for the narrator | Anything else, in the player's words |

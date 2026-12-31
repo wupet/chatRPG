@@ -1,6 +1,6 @@
 # Goal 1 plan
 
-December 30, 2026 · Status: approved. Checkpoint 1 is merged. Checkpoint 1b (design) and checkpoint 2 (story controls) each have an open pull request.
+December 30, 2026 · Status: approved. Checkpoints 1, 1b and 2 are merged. Checkpoint 2b (writing) has an open pull request.
 
 This plan covers goal 1 only. [Section 10](#10-what-changed-in-the-design) lists what changed in the design, and `decisions.md` records each decision with its reason.
 
@@ -63,7 +63,7 @@ There are two kinds of database. The story file holds the story and nothing abou
 | Table | Holds |
 | --- | --- |
 | `story` | One row: title, pack name and version, schema version |
-| `nodes` | The turn tree: parent, kind (`root`, `turn`, `edit`), move, reply text and segments with their speakers and items used, regenerate note, IDs of the facts the narrator was given, flags (`revised`, `unverified`) |
+| `nodes` | The turn tree: parent, kind (`root`, `turn`, `edit`), move, reply text and segments with their speakers and items used, regenerate note, scene plan, repaired lines, IDs of the facts the narrator was given, flags (`revised`, `unverified`) |
 | `moves` | What the player did: raw input, segments, ruling, clues found, status, partial reply. Kept apart from the reply so a regenerated reply reuses the same move. |
 | `rolls` | At most one per move: base odds, shift, final odds, both stakes, softened failure stakes, result if the draw was skipped, the reason and its source, time saved, then number drawn, result and time drawn |
 | `events` | Every state change: node, order, type, version, JSON payload |
@@ -92,7 +92,7 @@ I tested these in a throwaway script, including versions and rerolls. All 13 kin
 | `calls` | Every model call: job, model, host, prompt, reply, tokens, cost, time, status, and whether it saw hidden facts |
 | `timings` | For each turn: time from Send to the first visible word, time per step, and the models used |
 | `stories` | File location, title, last opened |
-| `app_settings` | Model per job, spending limits, spoiler level |
+| `app_settings` | Model per job, whether each model's replies are planned and checked, spending limits, spoiler level |
 
 ### Events
 
@@ -168,11 +168,12 @@ The goal 1 check "regenerating 3 times creates no extra facts" is therefore test
 | 3 | Rule | Code | Item approval and world hardness. May pause to ask you something. |
 | 4 | Draw | Code | Saves odds, stakes and any story adjustment, then draws, then saves the number. Doesn't draw if the referee skipped it. |
 | 5 | Reveal | Cheap model | Only when a clue is eligible. Returns clue IDs only. |
-| 6 | Narrate | Strong model | Streams. Gets visible facts, the result and clue text, never a secret. |
-| 7 | Check | Code, then cheap models | See below |
-| 8 | Save | Code | Node, events, perceptions and branch pointer in one transaction |
+| 6 | Plan | Cheap model | Since checkpoint 2b. Picks the thread, what changes, what people want and what the player needs to know. The turn goes on without it after 20 seconds or an error. Can be off per model. |
+| 7 | Narrate | Strong model | Streams. Gets the plan. Gets visible facts, the result and clue text, never a secret. |
+| 8 | Check | Code, then cheap models | See below. Since checkpoint 2b, lines that speak or decide for the player are repaired here. |
+| 9 | Save | Code | Node, events, perceptions and branch pointer in one transaction |
 
-That is four model calls on an ordinary turn, or five when a clue is eligible.
+That is five model calls on an ordinary turn, or six when a clue is eligible.
 
 ### Dialogue is a claim
 
@@ -268,7 +269,7 @@ If the call fails or times out, the turn continues with no clue. Nothing is show
 
 - Every response, stream message, error and visible log line goes through `view.py`, whose output types have no field for a hidden fact.
 - Story-adjusted odds, their reasons and the prompts of calls that saw secrets are covered in the same way.
-- The out-of-character chat, "write my part" and session zero never receive hidden facts while spoilers are off. "Write my part" gets only facts your character knows.
+- The out-of-character chat, "help me write" and session zero never receive hidden facts while spoilers are off. "Help me write" gets only facts your character knows.
 
 ## 6. Model adapter
 
@@ -280,7 +281,7 @@ class ModelClient(Protocol):
 
 - **Two implementations:** one OpenAI-compatible client written on httpx, and one fake client that plays scripted replies, delays, errors and malformed output. A local server later needs only a different address.
 - **The narrator's model is chosen per chat**, with a default for new chats. It lives in `app.db`, so undo and branches don't change it.
-- **Nine jobs:** narrator, draft ("write my part"), out-of-character chat, word lookup, referee, reveal, extractor, checker and setup. The first four exist. The narrator uses the chat's model, and so do the others unless you choose one for them under Advanced in Settings.
+- **Ten jobs:** narrator, plan, check, draft ("help me write"), out-of-character chat, word lookup, referee, reveal, extractor and setup. The first six exist. The narrator uses the chat's model, and so do the others unless you choose one for them under Advanced in Settings. GLM is slow at small jobs, so its replies are planned and checked by DeepSeek.
 - **The fixed rule goes with every call,** whatever the job, and code also checks the player's text and the model's reply. Players and worlds can't change it, because it isn't a setting.
 - **A profile per model** sets its price, output limit, reasoning setting, structured-output mode (schema, plain JSON or prompt only), pinned host and which optional steps are on.
 - **Invalid output:** every reply is validated with Pydantic, even when the host promises a schema, because [OpenRouter says](https://openrouter.ai/docs/guides/routing/provider-selection) its routing doesn't guarantee strict enforcement. One retry includes the validation error, and after that the step counts as failed.
@@ -370,6 +371,7 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 | 1. Thin slice | Repository and enforced rules, story file with the tree and events from day one, fake and OpenRouter clients, cost limit, time-to-first-word log, story page with streaming, reopening | Spending is limited |
 | 1b. Design pass | Worlds, world details, My chats, chat and Settings pages; model per chat; rename and delete; text and interface size; generated covers; panels; the isekai world | None |
 | 2. Story controls | Parser, undo, redo, branches, edit, continue, regenerate with a note, versions, drafts, out-of-character chat, model per job | Markup; undo and branches at tree level |
+| 2b. Writing pass | Scene plan, plainer style, character profile, inner voice, "help me write", a check for speaking for the player, blind comparison page | None |
 | 3. World state | Character cards, both worlds' secrets, events for facts and claims, referee's item check, extractor, checker, repairs, overruled text, "Check again", hardness, reveal step, state panel, both worlds, small planted-error set on all three models | Branches; undo; rejected replies; new is not wrong; secrets; any genre |
 | 4. Chance and setup | Odds, shifts, skipped draws and softened stakes, reroll, presets, settings page, session zero | Odds come first |
 | 5. Story tests | Story-test command, larger planted-error set, real-model results, final report | State is respected |
@@ -378,7 +380,7 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 
 - The right of the chat's header: the branch and its list, once there is more than one, then undo, redo, story settings and details.
 - Beside each move: edit. Under the newest reply: versions, a new reply, one with a note, and continue.
-- Below the text box: the model, "Ask outside the story" and "Write my part". On a phone the last two keep one visible word each.
+- Below the text box: the model, "Ask outside the story" and "Help me write". On a phone the last two keep one visible word each.
 - On a world's page: its choices, and its genres, tags and writing settings, all before starting.
 
 ### Checkpoint 3 also builds

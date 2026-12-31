@@ -101,6 +101,19 @@ Departures from the original design, with the reason for each. Add new ones at t
 | 53 | The build targets browsers that know `light-dark()` | The bundler's default targets | The bundler replaced it with variables that follow only the computer's setting, so choosing Light did nothing. The old test read the stored setting, and the screenshots switched the whole browser. The new test measures the painted colors for each setting on a dark and a light computer. |
 | 54 | The three writing samples are one run each, unedited, in random order, with the key in its own file | Not specified | Peter judges them blind |
 
+## Made while building checkpoint 2b
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 55 | A cheap call plans each scene before it is written: the thread, what changes, what people want, what the player needs to know. The open threads go on to the next plan. | The narrator decided while writing | The model writes without reasoning first, so nothing chose what a scene was about |
+| 56 | The narrator's instructions no longer ask for a new hook in most replies. Clarity and existing threads come first. | Every reply opens something new | It was the main cause of new people and loose ends |
+| 57 | A plan or check that fails or takes over 20 seconds is skipped, and the reply is saved without it | Not specified | Help with the writing must never cost the player a turn |
+| 58 | The check may only change sentences about what "you" do, and code refuses a change that would remove someone else's words. A missed line is better than a wrong repair. | The model's findings were applied | In a first trial, 10 of its 11 repairs were wrong |
+| 59 | A repaired reply shows what was changed, before and after | The plain **revised** mark | These repairs hold no hidden facts. Repairs of facts in checkpoint 3 keep the plain mark. |
+| 60 | A plan is stored with its turn, and the server sends it only while spoilers are on | Not specified | It can give away what people want |
+| 61 | GLM's replies are planned and checked by DeepSeek unless the player chooses otherwise | The chat's model does every job | GLM always reasons, which makes small jobs slow and dear |
+| 62 | Blind comparisons live in the player's data folder, with the key in a file that the page never sends | Samples in `docs/samples` | They use real chats, and this repository is public |
+
 ## Working rules
 
 These replace the matching lines in `goal-1.md`.

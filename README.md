@@ -2,7 +2,7 @@
 
 A self-hosted, text-only engine for roleplay and storytelling in any genre. The project has no final name yet.
 
-It is at checkpoint 2 of [goal 1](docs/goal-1.md): you can choose a world and adjust how its story is told, play, undo, branch, edit and rewrite, close the app and carry on later. The [guide](docs/guide.md) explains the controls. See [progress](docs/progress.md) for what works, and [the design](docs/design.md) for where it is going.
+It is at checkpoint 2b of [goal 1](docs/goal-1.md): you can choose a world and adjust how its story is told, play, undo, branch, edit and rewrite, close the app and carry on later. The [guide](docs/guide.md) explains the controls. See [progress](docs/progress.md) for what works, and [the design](docs/design.md) for where it is going.
 
 ## Play
 
@@ -28,6 +28,7 @@ uv run python scripts/check.py                   # lint, types and fast tests
 uv run python scripts/check.py --full            # everything, including the browser tests
 uv run python scripts/evidence.py --all          # prove the goal checks and update features.json
 uv run python scripts/api_types.py               # after changing the API
+uv run python scripts/compare.py                 # blind comparison of replies, if you have pairs
 ```
 
 The browser tests need `npx playwright install chromium` once, run inside `web`. No test can reach a real model.
