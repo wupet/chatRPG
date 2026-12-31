@@ -1,20 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
-import type { Move, Turn } from "../api";
+import type { Move, Part, Story, Turn } from "../api";
 import { to } from "../routes";
 import { IconButton, Icon } from "../ui/icons";
 import { Notice } from "../ui/Notice";
-import { ChatDetails, ChatModel } from "./ChatDetails";
+import { AskOutside } from "./Beside";
+import { ChatDetails, ChatModel, ModelDialog } from "./ChatDetails";
 import { Composer } from "./Composer";
+import { Lookup } from "./Lookup";
 import { GrowingProse, Prose } from "./Prose";
+import { Branches, StorySettingsDialog } from "./StoryTools";
 import { useSmoothText } from "./useSmoothText";
-import { useStory, type Live } from "./useStory";
+import { turnsBefore, useStory, type Live } from "./useStory";
 
 export function StoryPage({ id }: { id: string }) {
   const page = useStory(id);
   const { story, live, blocked, notice, busy } = page;
   const [restored, setRestored] = useState<{ text: string } | null>(null);
-  const [details, setDetails] = useState(false);
+  const [open, setOpen] = useState<"details" | "settings" | "model" | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
+  const main = useRef<HTMLElement>(null);
   const last = useRef<HTMLElement>(null);
   const opened = useRef(false);
 
@@ -26,14 +31,21 @@ export function StoryPage({ id }: { id: string }) {
   // Bring a new turn to the top once, then leave the page still while it fills in.
   const liveMove = live?.move.id;
   const ready = story !== null;
+  const { jumps } = page;
+  const jumped = useRef(jumps);
   useLayoutEffect(() => {
     if (!ready) return;
     const first = !opened.current;
     opened.current = true;
-    if (!first && liveMove === undefined) return;
+    const jump = jumped.current !== jumps;
+    jumped.current = jumps;
+    if (!first && !jump && liveMove === undefined) return;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    last.current?.scrollIntoView({ block: "start", behavior: first || calm ? "instant" : "smooth" });
-  }, [ready, liveMove]);
+    last.current?.scrollIntoView({
+      block: "start",
+      behavior: first || jump || calm ? "instant" : "smooth",
+    });
+  }, [ready, liveMove, jumps]);
 
   if (blocked && !story) {
     return (
@@ -65,18 +77,83 @@ export function StoryPage({ id }: { id: string }) {
   }
 
   const failed = live ? null : story.open_move;
-  const lastIndex = live || failed ? -1 : story.turns.length - 1;
+  const unsettled = live?.move ?? failed;
+  const turns = turnsBefore(story.turns, unsettled?.replaces ?? null);
+  const lastIndex = unsettled ? -1 : turns.length - 1;
   const writing = live !== null && !live.saved;
+  const settled = !writing && !failed && !busy;
+  const jump = (go: () => Promise<boolean>) => {
+    setEditing(null);
+    void go();
+  };
 
   return (
-    <Shell title={story.title} onDetails={() => setDetails(true)}>
+    <Shell
+      title={story.title}
+      page={main}
+      tools={
+        <>
+          <Branches
+            story={story}
+            busy={!settled}
+            onOpen={(branch) => {
+              setEditing(null);
+              return page.openBranch(branch);
+            }}
+            onRename={page.renameBranch}
+          />
+          <IconButton
+            icon="undo"
+            label={story.undo === "settings" ? "Undo the settings change" : "Undo the last turn"}
+            disabled={!settled || !story.undo}
+            onClick={() => jump(() => page.undo(story.undo ?? "turn"))}
+          />
+          <IconButton
+            icon="redo"
+            label={story.redo === "settings" ? "Redo the settings change" : "Redo the next turn"}
+            disabled={!settled || !story.redo}
+            onClick={() => jump(() => page.redo(story.redo ?? "turn"))}
+          />
+          <IconButton
+            icon="adjust"
+            label="Story settings"
+            disabled={!settled}
+            onClick={() => setOpen("settings")}
+          />
+          <IconButton icon="more" label="Chat details" onClick={() => setOpen("details")} />
+        </>
+      }
+    >
       <div className="turns">
-        {story.turns.map((turn, index) => (
-          <SavedTurn key={turn.id} turn={turn} last={index === lastIndex ? last : undefined} />
+        {turns.map((turn, index) => (
+          <SavedTurn
+            key={turn.id}
+            turn={turn}
+            last={index === lastIndex ? last : undefined}
+            editing={editing === turn.id && settled}
+            onEdit={settled ? () => setEditing(turn.id) : undefined}
+            onCancel={() => setEditing(null)}
+            branches={index < turns.length - 1 || live !== null || story.redo === "turn"}
+            onRewrite={async (text) => {
+              if (await page.again(turn.id, { text })) setEditing(null);
+            }}
+          >
+            {index === lastIndex && editing === null && (
+              <NewestTools
+                key={turn.id}
+                story={story}
+                turn={turn}
+                busy={!settled}
+                onVersion={(id) => void page.chooseVersion(id)}
+                onAgain={(note) => void page.again(turn.id, { note })}
+                onContinue={() => void page.continue()}
+              />
+            )}
+          </SavedTurn>
         ))}
         {live && (
           <article className="turn latest" ref={last}>
-            <PlayerMove text={live.move.input} />
+            <PlayerMove parts={live.move.parts} />
             <LiveReply
               key={live.move.id}
               live={live}
@@ -87,19 +164,43 @@ export function StoryPage({ id }: { id: string }) {
         )}
         {failed && (
           <article className="turn latest" ref={last}>
-            <PlayerMove text={failed.input} />
+            <PlayerMove parts={failed.parts} />
             <FailedReply
               move={failed}
               busy={busy}
               onRetry={() => void page.retry(failed)}
+              onModel={() => setOpen("model")}
               onChange={async () => {
-                if (await page.discard(failed)) setRestored({ text: failed.input });
+                if (!(await page.discard(failed))) return;
+                if (failed.replaces === null) setRestored({ text: failed.input });
+                else setEditing(failed.replaces);
               }}
+              onKeep={() => void page.discard(failed)}
             />
           </article>
         )}
       </div>
       <footer className="dock">
+        {page.said && (
+          <div className="said" role="status">
+            <p>{page.said.text}</p>
+            {page.said.branch && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  const branch = page.said?.branch;
+                  if (branch) jump(() => page.openBranch(branch.id));
+                }}
+              >
+                {page.said.branch.label}
+              </button>
+            )}
+            <button type="button" className="link" onClick={page.dismiss}>
+              Dismiss
+            </button>
+          </div>
+        )}
         {notice && (
           <Notice problem={notice}>
             <button type="button" className="link" onClick={page.dismiss}>
@@ -118,15 +219,39 @@ export function StoryPage({ id }: { id: string }) {
           onStop={page.stop}
         >
           <ChatModel model={story.model} onChoose={(model) => void page.change({ model })} />
+          <AskOutside
+            story={story}
+            head={page.head}
+            onChanged={(after) => page.changed(after, "The story settings are changed.")}
+          />
         </Composer>
       </footer>
-      {details && (
+      <Lookup storyId={id} page={main} />
+      {open === "model" && (
+        <ModelDialog
+          model={story.model}
+          onChoose={(model) => void page.change({ model })}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open === "settings" && (
+        <StorySettingsDialog
+          story={story}
+          head={page.head}
+          onClose={() => setOpen(null)}
+          onSaved={(after) => {
+            setOpen(null);
+            page.changed(after, "The story settings are changed, from the next reply on.");
+          }}
+        />
+      )}
+      {open === "details" && (
         <ChatDetails
           story={story}
-          turnCount={story.turns.length - 1 + (live ? 1 : 0)}
+          turnCount={turns.length - 1 + (live ? 1 : 0)}
           refresh={page.refreshDetails}
           onRenamed={page.renamed}
-          onClose={() => setDetails(false)}
+          onClose={() => setOpen(null)}
         />
       )}
     </Shell>
@@ -135,48 +260,226 @@ export function StoryPage({ id }: { id: string }) {
 
 function Shell({
   title,
-  onDetails,
+  tools,
+  page,
   children,
 }: {
   title?: string;
-  onDetails?: () => void;
+  tools?: ReactNode;
+  page?: Ref<HTMLElement>;
   children: ReactNode;
 }) {
   return (
-    <main className="main story">
+    <main className="main story" ref={page}>
       <header className="story-head">
         <a className="icon-button back" href={to.chats} aria-label="My chats">
           <Icon name="back" />
         </a>
         <h1>{title}</h1>
-        <div className="story-tools">
-          {onDetails && <IconButton icon="more" label="Chat details" onClick={onDetails} />}
-        </div>
+        <div className="story-tools">{tools}</div>
       </header>
       {children}
     </main>
   );
 }
 
-function PlayerMove({ text }: { text: string }) {
+function PlayerMove({ parts, onEdit }: { parts: Part[]; onEdit?: () => void }) {
+  if (parts.length === 0) return null; // the story was only asked to go on
   return (
     <div className="move">
+      {onEdit && <IconButton icon="edit" label="Edit this move" tip="top" onClick={onEdit} />}
       <p>
         <span className="visually-hidden">Your move: </span>
-        {text}
+        {parts.map((part, index) => (
+          <span key={index} className={`part-${part.kind}`}>
+            {part.text}
+          </span>
+        ))}
       </p>
     </div>
   );
 }
 
-function SavedTurn({ turn, last }: { turn: Turn; last?: React.RefObject<HTMLElement | null> }) {
+function SavedTurn({
+  turn,
+  last,
+  editing,
+  branches,
+  onEdit,
+  onCancel,
+  onRewrite,
+  children,
+}: {
+  turn: Turn;
+  last?: React.RefObject<HTMLElement | null>;
+  editing: boolean;
+  /** Changing it starts a new branch, because something follows it. */
+  branches: boolean;
+  onEdit?: () => void;
+  onCancel: () => void;
+  onRewrite: (text: string) => Promise<void>;
+  children: ReactNode;
+}) {
   return (
-    <article className={last ? "turn latest" : "turn"} ref={last}>
-      {turn.input !== null && <PlayerMove text={turn.input} />}
+    <article className={last ? "turn latest" : "turn"} ref={last} data-turn={turn.id}>
+      {editing ? (
+        <EditMove
+          text={turn.input ?? ""}
+          branches={branches}
+          onCancel={onCancel}
+          onRewrite={onRewrite}
+        />
+      ) : (
+        <PlayerMove parts={turn.parts} onEdit={onEdit} />
+      )}
+      {turn.unclosed && !editing && (
+        <p className="meta mark-help">
+          A mark in this move was opened and never closed. Edit the move if it reads wrong.
+        </p>
+      )}
       <div className="reply">
         <Prose text={turn.reply} />
       </div>
+      {turn.note && <p className="meta note">Your note: {turn.note}</p>}
+      {children}
     </article>
+  );
+}
+
+function EditMove({
+  text,
+  branches,
+  onCancel,
+  onRewrite,
+}: {
+  text: string;
+  branches: boolean;
+  onCancel: () => void;
+  onRewrite: (text: string) => Promise<void>;
+}) {
+  const [now, setNow] = useState(text);
+  return (
+    <form
+      className="edit-move"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onRewrite(now);
+      }}
+    >
+      <textarea
+        className="field"
+        aria-label="Your move, edited"
+        autoFocus
+        rows={Math.min(8, Math.max(2, Math.ceil(text.length / 60)))}
+        maxLength={20000}
+        value={now}
+        onChange={(event) => setNow(event.target.value)}
+        onKeyDown={(event) => event.key === "Escape" && onCancel()}
+      />
+      <p className="meta">
+        {branches
+          ? "The story goes on from here in a new branch. The original stays as it is."
+          : "This writes a new version of the reply. The one you have is kept."}
+      </p>
+      <div className="dialog-actions">
+        <button type="button" className="button quiet" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="submit" className="button" disabled={!now.trim()}>
+          Write from here
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** What can be done with the newest reply. */
+function NewestTools({
+  story,
+  turn,
+  busy,
+  onVersion,
+  onAgain,
+  onContinue,
+}: {
+  story: Story;
+  turn: Turn;
+  busy: boolean;
+  onVersion: (id: number) => void;
+  onAgain: (note: string) => void;
+  onContinue: () => void;
+}) {
+  const [note, setNote] = useState<string | null>(null);
+  const { versions } = story;
+  const at = versions.indexOf(turn.id);
+  if (note !== null)
+    return (
+      <form
+        className="note-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (note.trim()) onAgain(note);
+        }}
+      >
+        <input
+          className="field"
+          aria-label="What should be different?"
+          placeholder="What should be different?"
+          autoFocus
+          maxLength={2000}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          onKeyDown={(event) => event.key === "Escape" && setNote(null)}
+        />
+        <button type="submit" className="button" disabled={busy || !note.trim()}>
+          New reply
+        </button>
+        <button type="button" className="button quiet" onClick={() => setNote(null)}>
+          Cancel
+        </button>
+      </form>
+    );
+  return (
+    <div className="turn-tools">
+      {versions.length > 1 && (
+        <div className="versions" role="group" aria-label="Versions of this reply">
+          <IconButton
+            icon="previous"
+            label="Earlier version"
+            tip="top"
+            disabled={busy || at <= 0}
+            onClick={() => onVersion(versions[at - 1]!)}
+          />
+          <span aria-live="polite">
+            <span className="visually-hidden">Version </span>
+            {at + 1} of {versions.length}
+          </span>
+          <IconButton
+            icon="next"
+            label="Later version"
+            tip="top"
+            disabled={busy || at >= versions.length - 1}
+            onClick={() => onVersion(versions[at + 1]!)}
+          />
+        </div>
+      )}
+      {turn.move_id !== null && (
+        <>
+          <button type="button" className="chip" disabled={busy} onClick={() => onAgain("")}>
+            <Icon name="again" />
+            New reply
+          </button>
+          <button type="button" className="chip" disabled={busy} onClick={() => setNote("")}>
+            <Icon name="edit" />
+            With a note
+          </button>
+        </>
+      )}
+      <button type="button" className="chip" disabled={busy} onClick={onContinue}>
+        <Icon name="next" />
+        Continue
+      </button>
+    </div>
   );
 }
 
@@ -240,14 +543,19 @@ function FailedReply({
   move,
   busy,
   onRetry,
+  onModel,
   onChange,
+  onKeep,
 }: {
   move: Move;
   busy: boolean;
   onRetry: () => void;
+  onModel: () => void;
   onChange: () => void;
+  onKeep: () => void;
 }) {
   if (!move.problem) return null;
+  const said = move.kind === "say" && move.input !== "";
   return (
     <div className="reply">
       {move.partial && (
@@ -259,9 +567,21 @@ function FailedReply({
         <button type="button" className="button" disabled={busy} onClick={onRetry}>
           Try again
         </button>
-        <button type="button" className="link" disabled={busy} onClick={onChange}>
-          Change my move
-        </button>
+        {move.problem.code === "refused" && (
+          <button type="button" className="button quiet" disabled={busy} onClick={onModel}>
+            Choose another model
+          </button>
+        )}
+        {said && (
+          <button type="button" className="link" disabled={busy} onClick={onChange}>
+            Change my move
+          </button>
+        )}
+        {(move.replaces !== null || !said) && (
+          <button type="button" className="link" disabled={busy} onClick={onKeep}>
+            {move.replaces !== null ? "Keep the original" : "Never mind"}
+          </button>
+        )}
       </Notice>
     </div>
   );

@@ -1,4 +1,5 @@
 const PATHS = {
+  adjust: "M5 4v7M5 15v5M12 4v3M12 11v9M19 4v9M19 17v3M3 13h4M10 9h4M17 15h4",
   back: "M15 5l-7 7 7 7",
   chats: "M4 5h16v11H9l-5 4z",
   close: "M6 6l12 12M18 6L6 18",
@@ -14,13 +15,13 @@ const PATHS = {
   trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   up: "M12 19V5M6 11l6-6 6 6",
   worlds: "M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
-  // Chosen now, used from checkpoint 2.
   again: "M19 8a8 8 0 10.8 6M19 3v5h-5",
   // Someone leaning in from beside the page: talking to the storyteller, not in the story.
   aside: "M10 4H4v16h9M7 8h3M7 12h2M13 5h8v7h-4l-3 3v-3h-1z",
-  branch: "M7 5v14M7 13c6 0 10-1 10-6M7 5h.01M7 19h.01M17 6h.01",
+  branch: "M7 4v16M7 15c0-5 10-3 10-10M13.5 8L17 4.5 20.5 8",
   next: "M10 6l6 6-6 6",
   previous: "M14 6l-6 6 6 6",
+  quill: "M20 4c-8 0-13 5-14 13l-2 3M6 17c6 0 9-2 10-6M11 12h6",
   redo: "M16 5l4 4-4 4M20 9H10a5 5 0 000 10h3",
   undo: "M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-3",
 };

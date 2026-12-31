@@ -1,5 +1,6 @@
 import { Fragment, memo } from "react";
 
+import { emphasis } from "./emphasis";
 import { panelLines } from "./panel";
 
 const paragraphs = (text: string) => text.split(/\n\s*\n/).filter((part) => part.trim());
@@ -15,7 +16,9 @@ const Paragraph = memo(function Paragraph({ text }: { text: string }) {
         .map((line, index) => (
           <Fragment key={index}>
             {index > 0 && <br />}
-            {line}
+            {emphasis(line).map((run, at) =>
+              run.stressed ? <em key={at}>{run.text}</em> : run.text,
+            )}
           </Fragment>
         ))}
     </p>
@@ -42,11 +45,18 @@ function GrowingParagraph({ text, last }: { text: string; last: boolean }) {
   if (panel) return <Panel lines={panel} />;
   return (
     <p>
-      {text.match(/\S+\s*/g)?.map((word, index) => (
-        <span className="word" key={index}>
-          {word}
-        </span>
-      ))}
+      {emphasis(text, last)
+        .flatMap((run) =>
+          (run.text.match(/\s*\S+\s*/g) ?? [run.text]).map((word) => ({
+            ...run,
+            text: word,
+          })),
+        )
+        .map((word, index) => (
+          <span className={word.stressed ? "word stressed" : "word"} key={index}>
+            {word.text}
+          </span>
+        ))}
     </p>
   );
 }

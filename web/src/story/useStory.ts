@@ -22,6 +22,15 @@ export interface Live {
   connected: boolean;
   /** When Send was pressed on this page, for timing. */
   sentAt: number | null;
+  /** The whole story once the reply is in it. Shown when the words have finished appearing. */
+  next: Story | null;
+}
+
+/** Something that changed where it can't be seen, said once below the story. */
+export interface Said {
+  text: string;
+  /** A branch worth going to from here. */
+  branch?: { id: number; label: string };
 }
 
 interface State {
@@ -31,11 +40,16 @@ interface State {
   blocked: Problem | null;
   /** A problem to mention while the story stays readable. */
   notice: Problem | null;
+  said: Said | null;
   busy: boolean;
+  /** Counts the jumps to another place in the story, which bring the newest turn into view. */
+  jumps: number;
 }
 
 type Action =
   | { type: "opened"; story: Story; notice?: Problem }
+  | { type: "moved"; story: Story; said: Said | null; jump: boolean }
+  | { type: "fresh"; moveId: number; story: Story }
   | { type: "blocked"; problem: Problem }
   | { type: "asked" }
   | { type: "refused"; problem: Problem }
@@ -54,13 +68,53 @@ const follow = (move: Move, sentAt: number | null): Live => ({
   saved: null,
   connected: true,
   sentAt,
+  next: null,
 });
+
+/** The turns that stay on the page while one of them is written again. */
+export const turnsBefore = (turns: Turn[], replaces: number | null): Turn[] => {
+  const at = replaces === null ? -1 : turns.findIndex((turn) => turn.id === replaces);
+  return at < 0 ? turns : turns.slice(0, at);
+};
+
+/** What to say when a new reply also changed the branches, because nothing else shows it. */
+export function branchNews(before: Story, after: Story): Said | null {
+  const known = new Set(before.branches.map((branch) => branch.id));
+  if (after.branch_id !== before.branch_id) {
+    const left = after.branches.find((branch) => branch.id === before.branch_id);
+    if (left && !known.has(after.branch_id))
+      return {
+        text: `This is a new branch. The original is kept as “${left.name}”.`,
+        branch: { id: left.id, label: "Go back to it" },
+      };
+  }
+  const kept = after.branches.find((branch) => branch.kept && !known.has(branch.id));
+  return kept
+    ? {
+        text: `What you undid is kept as a branch, “${kept.name}”.`,
+        branch: { id: kept.id, label: "Go back to it" },
+      }
+    : null;
+}
 
 /** Move a saved reply from the live area into the story. */
 function settle(state: State): State {
   const { story, live } = state;
   if (!story || !live?.saved) return state;
-  return { ...state, live: null, story: { ...story, turns: [...story.turns, live.saved] } };
+  if (live.next)
+    return {
+      ...state,
+      live: null,
+      story: live.next,
+      said: branchNews(story, live.next),
+    };
+  // The rest of the story hasn't arrived yet. It replaces this when it does.
+  const turns = [...turnsBefore(story.turns, live.move.replaces), live.saved];
+  return {
+    ...state,
+    live: null,
+    story: { ...story, turns, head: live.saved.id },
+  };
 }
 
 function reduce(state: State, action: Action): State {
@@ -73,13 +127,35 @@ function reduce(state: State, action: Action): State {
         live: running ? follow(running, null) : null,
         blocked: null,
         notice: action.notice ?? null,
+        said: null,
         busy: false,
+        jumps: state.jumps,
       };
+    }
+    case "moved":
+      return {
+        story: action.story,
+        live: null,
+        blocked: null,
+        notice: null,
+        said: action.said,
+        busy: false,
+        jumps: state.jumps + (action.jump ? 1 : 0),
+      };
+    case "fresh": {
+      const { live, story } = state;
+      if (live) {
+        if (live.move.id !== action.moveId) return state;
+        return { ...state, live: { ...live, next: action.story } };
+      }
+      // It took longer than the words did. A newer change on this page wins over it.
+      if (story?.head !== action.story.head) return state;
+      return { ...state, story: action.story };
     }
     case "blocked":
       return { ...state, blocked: action.problem, busy: false };
     case "asked":
-      return { ...state, busy: true, notice: null };
+      return { ...state, busy: true, notice: null, said: null };
     case "refused":
       return { ...state, busy: false, notice: action.problem };
     case "started": {
@@ -108,16 +184,28 @@ function reduce(state: State, action: Action): State {
             },
           };
         case "delta":
-          return { ...state, live: { ...live, connected: true, text: live.text + event.text } };
+          return {
+            ...state,
+            live: { ...live, connected: true, text: live.text + event.text },
+          };
         case "saved":
-          return { ...state, live: { ...live, saved: event.turn, text: event.turn.reply } };
+          return {
+            ...state,
+            live: { ...live, saved: event.turn, text: event.turn.reply },
+          };
         case "stopped":
-          return { ...state, live: null, story: { ...story, open_move: event.move } };
+          return {
+            ...state,
+            live: null,
+            story: { ...story, open_move: event.move },
+          };
       }
       return state;
     }
     case "connection":
-      return state.live ? { ...state, live: { ...state.live, connected: action.connected } } : state;
+      return state.live
+        ? { ...state, live: { ...state.live, connected: action.connected } }
+        : state;
     case "settled":
       return settle(state);
     case "discarded":
@@ -130,13 +218,17 @@ function reduce(state: State, action: Action): State {
       return story ? { ...state, busy: false, story: { ...story, ...action.story } } : state;
     }
     case "dismissed":
-      return { ...state, notice: null };
+      return { ...state, notice: null, said: null };
   }
 }
 
-const details = ({ title, model, spent_usd }: Story) => ({ title, model, spent_usd });
+const details = ({ title, model, spent_usd }: Story) => ({
+  title,
+  model,
+  spent_usd,
+});
 
-const OUT_OF_DATE = ["story_moved_on", "move_unfinished", "move_not_found"];
+const OUT_OF_DATE = ["story_moved_on", "move_unfinished", "move_not_found", "nothing_there"];
 
 export function useStory(id: string) {
   const [state, dispatch] = useReducer(reduce, {
@@ -144,7 +236,9 @@ export function useStory(id: string) {
     live: null,
     blocked: null,
     notice: null,
+    said: null,
     busy: false,
+    jumps: 0,
   });
   const firstWordMs = useRef<number | null>(null);
 
@@ -196,6 +290,16 @@ export function useStory(id: string) {
     };
   }, [id, following, open]);
 
+  // A saved reply can change more than one turn, such as the versions and the branches.
+  const saved = state.live?.saved ? state.live.move.id : null;
+  useEffect(() => {
+    if (saved === null) return;
+    api.story(id).then(
+      (story) => dispatch({ type: "fresh", moveId: saved, story }),
+      () => undefined, // the reply itself is already here
+    );
+  }, [id, saved]);
+
   const savedMove = state.live?.saved?.move_id ?? null;
   const reportTiming = useCallback(() => {
     if (savedMove !== null && firstWordMs.current !== null) {
@@ -218,21 +322,46 @@ export function useStory(id: string) {
     }
   }
 
+  /** Asks for a reply and follows it. */
+  const write = (request: () => Promise<Move>) =>
+    attempt(async () => {
+      const sentAt = performance.now();
+      dispatch({ type: "started", move: await request(), sentAt });
+    });
+  /** Goes to another place in the story. */
+  const move = (request: () => Promise<Story>, said: Said | null = null, jump = true) =>
+    attempt(async () => dispatch({ type: "moved", story: await request(), said, jump }));
+
+  const head = state.live?.next?.head ?? state.live?.saved?.id ?? state.story?.head ?? 0;
+
   return {
     ...state,
+    head,
     open,
-    send: (text: string) =>
-      attempt(async () => {
-        const last = state.live?.saved ?? state.story?.turns.at(-1);
-        if (!last) return;
-        const sentAt = performance.now();
-        dispatch({ type: "started", move: await api.send(id, text, last.id), sentAt });
-      }),
-    retry: (move: Move) =>
-      attempt(async () => {
-        const sentAt = performance.now();
-        dispatch({ type: "started", move: await api.retry(id, move.id), sentAt });
-      }),
+    send: (text: string) => write(() => api.send(id, text, head)),
+    retry: (move: Move) => write(() => api.retry(id, move.id)),
+    continue: () => write(() => api.continue(id, head)),
+    again: (turnId: number, how: { text?: string; note?: string }) =>
+      write(() => api.again(id, turnId, head, how)),
+    undo: (what: string) =>
+      move(
+        () => api.undo(id, head),
+        what === "settings" ? { text: "The change to the story settings is undone." } : null,
+        what !== "settings",
+      ),
+    redo: (what: string) =>
+      move(
+        () => api.redo(id, head),
+        what === "settings" ? { text: "The change to the story settings is back." } : null,
+        what !== "settings",
+      ),
+    chooseVersion: (turnId: number) => move(() => api.chooseVersion(id, turnId, head), null, false),
+    openBranch: (branchId: number) => move(() => api.openBranch(id, branchId)),
+    renameBranch: (branchId: number, name: string) =>
+      move(() => api.renameBranch(id, branchId, name), null, false),
+    /** The story after a change that was made elsewhere, such as in a window. */
+    changed: (story: Story, text: string) =>
+      dispatch({ type: "moved", story, said: { text }, jump: false }),
     stop: () => {
       const { live } = state;
       if (live) void api.stop(id, live.move.id).catch(() => undefined);
@@ -247,7 +376,10 @@ export function useStory(id: string) {
       const before = state.story?.model;
       if (what.model) dispatch({ type: "details", story: { model: what.model } });
       try {
-        dispatch({ type: "details", story: details(await api.changeStory(id, what)) });
+        dispatch({
+          type: "details",
+          story: details(await api.changeStory(id, what)),
+        });
       } catch (error) {
         dispatch({ type: "details", story: { model: before } });
         dispatch({ type: "refused", problem: problemOf(error) });

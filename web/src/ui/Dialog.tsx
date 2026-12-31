@@ -5,10 +5,13 @@ import { createPortal } from "react-dom";
 export function Dialog({
   title,
   onClose,
+  shape = "",
   children,
 }: {
   title: string;
   onClose: () => void;
+  /** "side" leans in from the right and leaves the page visible. "wide" has room for a form. */
+  shape?: "" | "side" | "wide";
   children: ReactNode;
 }) {
   const element = useRef<HTMLDialogElement>(null);
@@ -25,7 +28,7 @@ export function Dialog({
   return createPortal(
     <dialog
       ref={element}
-      className="dialog"
+      className={`dialog ${shape}`}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

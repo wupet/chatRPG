@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { api, problemOf, type Problem, type WorldDetails } from "../api";
+import { api, problemOf, type Options, type Problem, type WorldDetails } from "../api";
 import { ChatList } from "../chats/ChatList";
 import { to } from "../routes";
 import { useShelf } from "../shelf";
+import { WorldChoices, WritingForm } from "../story/StorySettingsForm";
 import { Cover } from "../ui/Cover";
 import { Icon } from "../ui/icons";
 import { Notice } from "../ui/Notice";
@@ -15,12 +16,16 @@ export function WorldPage({ id }: { id: string }) {
   const [world, setWorld] = useState<WorldDetails | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [starting, setStarting] = useState(false);
+  const [options, setOptions] = useState<Options | null>(null);
+  const [value, setValue] = useState<WorldDetails["settings"] | null>(null);
 
   const load = useCallback(
     () =>
-      api.world(id).then(
-        (loaded) => {
+      Promise.all([api.world(id), api.options()]).then(
+        ([loaded, offered]) => {
           setWorld(loaded);
+          setValue(loaded.settings);
+          setOptions(offered);
           setProblem(null);
           document.title = loaded.name;
         },
@@ -31,10 +36,11 @@ export function WorldPage({ id }: { id: string }) {
   useEffect(() => void load(), [load]);
 
   async function start() {
+    if (!value) return;
     setStarting(true);
     setProblem(null);
     try {
-      window.location.assign(to.story((await api.createStory(id)).id));
+      window.location.assign(to.story((await api.createStory(id, value)).id));
     } catch (error) {
       setProblem(problemOf(error));
       setStarting(false);
@@ -69,6 +75,30 @@ export function WorldPage({ id }: { id: string }) {
               {problem && <Notice problem={problem} />}
             </div>
           </header>
+          {value && options && (
+            <section className="before-start" aria-labelledby="before">
+              <h2 id="before">Make it yours</h2>
+              <p className="meta">
+                All of this is optional, and you can change it later in the story’s settings.
+              </p>
+              <div className="world-choices">
+                <WorldChoices value={value} choices={world.choices} onChange={setValue} />
+              </div>
+              <details>
+                <summary>Genres, tags and writing</summary>
+                <WritingForm
+                  value={value}
+                  options={options}
+                  set={(part) => setValue({ ...value, ...part })}
+                />
+              </details>
+              {JSON.stringify(value) !== JSON.stringify(world.settings) && (
+                <button type="button" className="link" onClick={() => setValue(world.settings)}>
+                  Go back to what the world suggests
+                </button>
+              )}
+            </section>
+          )}
           <div className="world-details">
             <div>
               {chats.length > 0 && (
@@ -119,9 +149,7 @@ export function WorldPage({ id }: { id: string }) {
               {world.suggested_settings.length > 0 && (
                 <section aria-labelledby="suggested">
                   <h2 id="suggested">Suggested settings</h2>
-                  <Pairs
-                    pairs={world.suggested_settings.map((item) => [item.name, item.value])}
-                  />
+                  <Pairs pairs={world.suggested_settings.map((item) => [item.name, item.value])} />
                   <p className="meta">For options that arrive in a later version.</p>
                 </section>
               )}

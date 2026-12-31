@@ -50,7 +50,9 @@ export function ChatDetails({
       />
     );
 
-  const started = new Date(story.started).toLocaleDateString("en", { dateStyle: "medium" });
+  const started = new Date(story.started).toLocaleDateString("en", {
+    dateStyle: "medium",
+  });
   const model = settings?.models.find((one) => one.id === story.model)?.label ?? story.model;
   return (
     <Dialog title={story.title} onClose={onClose}>
@@ -120,21 +122,34 @@ export function ChatModel({ model, onChoose }: { model: string; onChoose: (id: s
         {keyNeeded && <span className="needs-key">needs a key</span>}
         <Icon name="down" />
       </button>
-      {open && (
-        <Dialog title="Model for this chat" onClose={() => setOpen(false)}>
-          {settings && (
-            <>
-              <ModelChoice settings={settings} chosen={model} onChoose={onChoose} />
-              <KeyHelp settings={settings} onCheck={() => void reload()} />
-            </>
-          )}
-          <div className="dialog-actions">
-            <button type="button" className="button" onClick={() => setOpen(false)}>
-              Done
-            </button>
-          </div>
-        </Dialog>
-      )}
+      {open && <ModelDialog model={model} onChoose={onChoose} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+export function ModelDialog({
+  model,
+  onChoose,
+  onClose,
+}: {
+  model: string;
+  onChoose: (id: string) => void;
+  onClose: () => void;
+}) {
+  const { settings, reload } = useShelf();
+  return (
+    <Dialog title="Model for this chat" onClose={onClose}>
+      {settings && (
+        <>
+          <ModelChoice settings={settings} chosen={model} onChoose={onChoose} />
+          <KeyHelp settings={settings} onCheck={() => void reload()} />
+        </>
+      )}
+      <div className="dialog-actions">
+        <button type="button" className="button" onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </Dialog>
   );
 }

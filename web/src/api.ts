@@ -12,6 +12,13 @@ export type WorldDetails = Schemas["WorldDetailsView"];
 export type CoverInfo = Schemas["CoverView"];
 export type Settings = Schemas["SettingsView"];
 export type SettingsChange = Schemas["SettingsChange"];
+export type StorySettings = Schemas["StorySettings"];
+export type Label = Schemas["Label"];
+export type Choice = Schemas["ChoiceView"];
+export type Options = Schemas["OptionsView"];
+export type Branch = Schemas["BranchView"];
+export type Part = Schemas["PartView"];
+export type Aside = Schemas["AsideView"];
 export type StreamEvent = Schemas["StreamEvent"];
 
 /** An error whose message is ready to show. */
@@ -65,18 +72,63 @@ export const api = {
   worlds: () => call<World[]>("GET", "/worlds"),
   world: (id: string) => call<WorldDetails>("GET", `/worlds/${encodeURIComponent(id)}`),
   stories: () => call<StorySummary[]>("GET", "/stories"),
-  createStory: (worldId: string) => call<Story>("POST", "/stories", { world_id: worldId }),
+  options: () => call<Options>("GET", "/story-options"),
+  createStory: (worldId: string, settings: StorySettings) =>
+    call<Story>("POST", "/stories", { world_id: worldId, settings }),
   story: (id: string) => call<Story>("GET", story(id)),
   changeStory: (id: string, change: StoryChange) => call<Story>("PATCH", story(id), change),
   deleteStory: (id: string) => call<void>("DELETE", story(id)),
   suggestName: (id: string) => call<{ name: string }>("GET", `${story(id)}/suggested-name`),
   send: (id: string, text: string, expectedTurn: number) =>
-    call<Move>("POST", `${story(id)}/moves`, { text, expected_turn: expectedTurn }),
+    call<Move>("POST", `${story(id)}/moves`, {
+      text,
+      expected_turn: expectedTurn,
+    }),
+  continue: (id: string, head: number) =>
+    call<Move>("POST", `${story(id)}/continue`, { expected_turn: head }),
+  again: (id: string, turnId: number, head: number, how: { text?: string; note?: string }) =>
+    call<Move>("POST", `${story(id)}/turns/${turnId}/again`, {
+      ...how,
+      expected_turn: head,
+    }),
+  undo: (id: string, head: number) =>
+    call<Story>("POST", `${story(id)}/undo`, { expected_turn: head }),
+  redo: (id: string, head: number) =>
+    call<Story>("POST", `${story(id)}/redo`, { expected_turn: head }),
+  chooseVersion: (id: string, turnId: number, head: number) =>
+    call<Story>("POST", `${story(id)}/turns/${turnId}/choose`, {
+      expected_turn: head,
+    }),
+  openBranch: (id: string, branchId: number) =>
+    call<Story>("POST", `${story(id)}/branches/${branchId}/open`),
+  renameBranch: (id: string, branchId: number, name: string) =>
+    call<Story>("PATCH", `${story(id)}/branches/${branchId}`, { name }),
+  changeStorySettings: (id: string, settings: StorySettings, head: number) =>
+    call<Story>("PUT", `${story(id)}/settings`, {
+      settings,
+      expected_turn: head,
+    }),
+  drafts: (id: string, text: string) =>
+    call<{ drafts: string[] }>("POST", `${story(id)}/drafts`, { text }),
+  lookUp: (id: string, turnId: number, words: string) =>
+    call<{ text: string }>("POST", `${story(id)}/lookup`, {
+      turn_id: turnId,
+      words,
+    }),
+  asides: (id: string) => call<Aside[]>("GET", `${story(id)}/asides`),
+  ask: (id: string, text: string) => call<Aside[]>("POST", `${story(id)}/asides`, { text }),
+  decide: (id: string, asideId: number, accept: boolean, head: number) =>
+    call<Story>("POST", `${story(id)}/asides/${asideId}`, {
+      accept,
+      expected_turn: head,
+    }),
   retry: (id: string, moveId: number) => call<Move>("POST", `${move(id, moveId)}/retry`),
   stop: (id: string, moveId: number) => call<void>("POST", `${move(id, moveId)}/stop`),
   discard: (id: string, moveId: number) => call<void>("DELETE", move(id, moveId)),
   timing: (id: string, moveId: number, ms: number) =>
-    call<void>("POST", `${move(id, moveId)}/timing`, { first_word_ms: Math.round(ms) }),
+    call<void>("POST", `${move(id, moveId)}/timing`, {
+      first_word_ms: Math.round(ms),
+    }),
   settings: () => call<Settings>("GET", "/settings"),
   changeSettings: (change: SettingsChange) => call<Settings>("PATCH", "/settings", change),
   streamUrl: (id: string, moveId: number) => `/api${move(id, moveId)}/stream`,
