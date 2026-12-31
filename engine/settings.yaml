@@ -1,7 +1,7 @@
 # Every story setting that is a choice from a list. `about` is for the player and `narrator` is
 # what the narrator is told. The page is built from this file.
 - id: player_control
-  name: Your character
+  name: Control over your character
   about: How far the story may go with what your character says and does.
   default: expand
   options:

@@ -21,7 +21,7 @@ Checkpoints 1, 1b and 2 are merged. Checkpoint 2b (writing) has an open pull req
 | Check: added after the last word | | 1.4 s |
 | Check: added cost | | under $0.0001 |
 
-The check caught 9 of 10 kinds of planted lines in each of two runs, and changed nothing in 32 ordinary replies. The rules were tuned on these same lines, so expect a little less in play.
+The check caught 18 of 20 planted lines, and changed nothing in 32 ordinary replies. The rules were tuned on these same lines, so expect a little less in play.
 
 **Still weak**
 

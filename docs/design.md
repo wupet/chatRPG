@@ -206,7 +206,7 @@ These are story settings, so they follow branches and undo. A world suggests the
 
 | Setting | Choices |
 | --- | --- |
-| Your character | Strict: only what I wrote happens. Expand what I wrote (default): my stated actions play out in detail, and nothing else is added. Free: small actions and lines are added, and big decisions stay mine. |
+| Control over your character | Strict: only what I wrote happens. Expand what I wrote (default): my stated actions play out in detail, and nothing else is added. Free: small actions and lines are added, and big decisions stay mine. |
 | Reply length | Shorter, fits the moment (default), longer. It shifts a tendency and never fixes a word count. |
 | Description | Lighter, balanced (default), richer |
 | Inner voice | Off, light (default), rich. What the character notices, remembers or physically feels. Never decisions, opinions, dialogue or major emotions. |
