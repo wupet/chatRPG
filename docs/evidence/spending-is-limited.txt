@@ -1,5 +1,5 @@
 $ uv run pytest -v -p no:cacheprovider tests/api/test_spending.py
-commit 1845ed8, 2026-12-31T05:32:54+00:00, exit code 0
+commit checkpoint-1-9-g5af7bb9, 2026-12-31T07:11:08+00:00, exit code 0
 
 ============================= test session starts =============================
 platform win32 -- Python 3.13.5, pytest-9.2.0, pluggy-1.7.0
@@ -10,4 +10,4 @@ collected 8 items
 
 tests\api\test_spending.py ........                                      [100%]
 
-============================== 8 passed in 2.69s ==============================
+============================== 8 passed in 3.09s ==============================
