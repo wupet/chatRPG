@@ -27,12 +27,27 @@ DRAFTS = [
     "*steps forward before anyone can object* (Better to be wrong than slow.)",
     '"You first," I say, and hold the door.',
 ]
+PLAN = {
+    "open": ["Who is behind the door"],
+    "thread": "Finding out who is behind the door",
+    "changes": ["The move is heard on the other side", "Somebody answers it"],
+    "people": [{"name": "The stranger", "wants": "To know whether you can be trusted"}],
+    "explain": ["This is the practice model, so its replies don't follow this plan."],
+    "new": "",
+}
 
 
 def _beside_the_story(job: str, asked: str) -> str:
     """Answers for the other jobs. Asking for something shorter gets a suggestion to accept."""
+    if job == "plan":
+        return json.dumps(PLAN)
+    if job == "check":
+        return json.dumps({"problems": []})
     if job == "draft":
-        return json.dumps({"drafts": DRAFTS})
+        written = asked.rsplit("for the next move:\n\n", 1)
+        if len(written) == 1:
+            return json.dumps({"drafts": DRAFTS})
+        return json.dumps({"move": f"*takes a breath, and looks around once more* {written[1]}"})
     if job == "lookup":
         return f"“{asked.strip()}” is explained here when a real model is chosen."
     change = {"length": "shorter"} if "shorter" in asked.lower() else None
@@ -59,13 +74,15 @@ class PracticeClient:
         asked = [word for word in TRIGGERS if f"[{word}]" in moves[-1].lower()]
         # The first user message only opens the story, so the first real move is number two.
         reply = REPLIES[(len(moves) - 2 + 2 * request.attempt) % len(REPLIES)]
+        if request.job in ("plan", "check"):
+            asked = []  # what goes wrong on request goes wrong in the reply itself
         if "refuse" in asked:
             reply = REFUSAL
         elif request.job != "narrator":
             reply = _beside_the_story(request.job, moves[-1])
-        words = re.findall(r"\S+\s*", reply)
+        words = re.findall(r"\S+\s*", reply) if request.job not in ("plan", "check") else [reply]
 
-        await self._wait(12 if "slow" in asked else 0.7)
+        await self._wait(12 if "slow" in asked else 0.7 if request.job == "narrator" else 0.3)
         if "fail" in asked:
             raise ModelError("host_failed", "asked to fail")
         if "empty" in asked:

@@ -12,6 +12,7 @@ from .models.profiles import Profile
 from .packs import Motif, Pack
 from .settings import Choice, Label, StorySettings, built_in, offered_choices
 from .story.file import Branch, Move, MoveKind, OocMessage, StoryFile, Turn
+from .turn.plan import ScenePlan
 from .turn.runner import Progress, TextAdded, TextSoFar, TurnSaved
 
 
@@ -30,6 +31,13 @@ class PartView(BaseModel):
     text: str
 
 
+class RepairView(BaseModel):
+    """Words that spoke or decided for the player, and what stands there now."""
+
+    before: str
+    after: str
+
+
 class TurnView(BaseModel):
     id: int
     move_id: int | None
@@ -40,6 +48,23 @@ class TurnView(BaseModel):
     kind: MoveKind
     note: str
     reply: str
+    repairs: list[RepairView]
+
+
+class PersonView(BaseModel):
+    name: str
+    wants: str
+
+
+class PlanView(BaseModel):
+    """What was planned before a reply. Sent only while spoilers are on."""
+
+    thread: str
+    changes: list[str]
+    people: list[PersonView]
+    explain: list[str]
+    new: str
+    open: list[str]
 
 
 class MoveView(BaseModel):
@@ -164,6 +189,10 @@ class ModelView(BaseModel):
     label: str
     about: str
     needs_key: bool
+    plan: bool
+    """Whether replies are planned before they are written."""
+    check: bool
+    """Whether replies are checked for speaking or deciding for the player."""
 
 
 class OptionsView(BaseModel):
@@ -212,6 +241,7 @@ class SettingsView(BaseModel):
     key_file: str
     spent_usd: float
     monthly_limit_usd: float
+    spoilers: bool
 
 
 class SnapshotEvent(BaseModel):
@@ -281,6 +311,10 @@ _PROBLEMS: dict[str, tuple[str, str]] = {
     "bad_answer": (
         "The model's answer couldn't be used",
         "It came back in the wrong form twice. Try again, or choose another model in Settings.",
+    ),
+    "spoilers_off": (
+        "Spoilers are off",
+        "Turn them on in Settings to see how replies were planned.",
     ),
     "nothing_there": (
         "That isn't there anymore",
@@ -356,6 +390,21 @@ def turn_view(turn: Turn) -> TurnView:
         kind=turn.kind,
         note=turn.note,
         reply=turn.reply,
+        repairs=[RepairView(before=one.before, after=one.after) for one in turn.repairs],
+    )
+
+
+def plan_view(plan: ScenePlan | None) -> PlanView:
+    """Empty for a reply that was written without one."""
+    if plan is None:
+        return PlanView(thread="", changes=[], people=[], explain=[], new="", open=[])
+    return PlanView(
+        thread=plan.thread,
+        changes=plan.changes,
+        people=[PersonView(name=one.name, wants=one.wants) for one in plan.people],
+        explain=plan.explain,
+        new=plan.new,
+        open=plan.open,
     )
 
 
@@ -579,12 +628,14 @@ def world_view(pack: Pack) -> WorldView:
     )
 
 
-def model_view(profile: Profile) -> ModelView:
+def model_view(profile: Profile, plan: bool, check: bool) -> ModelView:
     return ModelView(
         id=profile.id,
         label=profile.label,
         about=profile.about,
         needs_key=profile.client != "practice",
+        plan=plan,
+        check=check,
     )
 
 

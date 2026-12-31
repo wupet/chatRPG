@@ -23,6 +23,8 @@ class Profile:
     precisions: tuple[str, ...] = ()
     # Every model here reasons by default or can be made to. Off unless the model forbids that.
     reasoning: dict[str, Any] = field(default_factory=lambda: {"enabled": False})
+    # The model that plans and checks for this one. Empty means that it does so itself.
+    helper: str = ""
 
 
 PRACTICE = Profile(
@@ -73,6 +75,7 @@ PROFILES: dict[str, Profile] = {
             # not told otherwise. The thinking counts towards the output limit.
             max_output=4000,
             reasoning={"effort": "low"},
+            helper="deepseek-v4.1-flash",
         ),
     )
 }

@@ -288,8 +288,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Write My Part */
-        post: operations["write_my_part_api_stories__story_id__drafts_post"];
+        /** Help Me Write */
+        post: operations["help_me_write_api_stories__story_id__drafts_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -342,6 +342,23 @@ export interface paths {
         put?: never;
         /** Decide Aside */
         post: operations["decide_aside_api_stories__story_id__asides__message_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/turns/{turn_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Scene Plan */
+        get: operations["read_scene_plan_api_stories__story_id__turns__turn_id__plan_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -563,18 +580,33 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** DraftHint */
+        /**
+         * DraftHint
+         * @description What to help with. Without text, it is what to do next.
+         */
         DraftHint: {
             /**
              * Text
              * @default
              */
             text: string;
+            /**
+             * Earlier
+             * @default []
+             */
+            earlier: string[];
         };
         /** DraftsView */
         DraftsView: {
             /** Drafts */
             drafts: string[];
+        };
+        /** HelperChange */
+        HelperChange: {
+            /** Plan */
+            plan?: boolean | null;
+            /** Check */
+            check?: boolean | null;
         };
         /** JobView */
         JobView: {
@@ -615,6 +647,10 @@ export interface components {
             about: string;
             /** Needs Key */
             needs_key: boolean;
+            /** Plan */
+            plan: boolean;
+            /** Check */
+            check: boolean;
         };
         MoveText: string;
         /**
@@ -703,6 +739,57 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** PersonView */
+        PersonView: {
+            /** Name */
+            name: string;
+            /** Wants */
+            wants: string;
+        };
+        /**
+         * PlanView
+         * @description What was planned before a reply. Sent only while spoilers are on.
+         */
+        PlanView: {
+            /** Thread */
+            thread: string;
+            /** Changes */
+            changes: string[];
+            /** People */
+            people: components["schemas"]["PersonView"][];
+            /** Explain */
+            explain: string[];
+            /** New */
+            new: string;
+            /** Open */
+            open: string[];
+        };
+        /**
+         * PlayerCharacter
+         * @description Who the player's character is, in the player's words. All of it is optional.
+         */
+        PlayerCharacter: {
+            /**
+             * Personality
+             * @default
+             */
+            personality: string;
+            /**
+             * Goals
+             * @default
+             */
+            goals: string;
+            /**
+             * Background
+             * @default
+             */
+            background: string;
+            /**
+             * Speech
+             * @default
+             */
+            speech: string;
+        };
         /**
          * Problem
          * @description Something went wrong: what happened, and what to do about it.
@@ -719,6 +806,16 @@ export interface components {
         Question: {
             /** Text */
             text: string;
+        };
+        /**
+         * RepairView
+         * @description Words that spoke or decided for the player, and what stands there now.
+         */
+        RepairView: {
+            /** Before */
+            before: string;
+            /** After */
+            after: string;
         };
         /** SavedEvent */
         SavedEvent: {
@@ -740,6 +837,12 @@ export interface components {
         SettingsChange: {
             /** Default Model */
             default_model?: string | null;
+            /** Helpers */
+            helpers?: {
+                [key: string]: components["schemas"]["HelperChange"];
+            } | null;
+            /** Spoilers */
+            spoilers?: boolean | null;
             /** Job Models */
             job_models?: {
                 [key: string]: string | null;
@@ -766,6 +869,8 @@ export interface components {
             spent_usd: number;
             /** Monthly Limit Usd */
             monthly_limit_usd: number;
+            /** Spoilers */
+            spoilers: boolean;
         };
         /** SnapshotEvent */
         SnapshotEvent: {
@@ -834,6 +939,20 @@ export interface components {
              * @default balanced
              */
             description: string;
+            /**
+             * Inner Voice
+             * @default light
+             */
+            inner_voice: string;
+            /**
+             * @default {
+             *       "personality": "",
+             *       "goals": "",
+             *       "background": "",
+             *       "speech": ""
+             *     }
+             */
+            character: components["schemas"]["PlayerCharacter"];
             /**
              * Guidance
              * @default
@@ -929,6 +1048,8 @@ export interface components {
             note: string;
             /** Reply */
             reply: string;
+            /** Repairs */
+            repairs: components["schemas"]["RepairView"][];
         };
         /** Words */
         Words: {
@@ -1610,7 +1731,7 @@ export interface operations {
             };
         };
     };
-    write_my_part_api_stories__story_id__drafts_post: {
+    help_me_write_api_stories__story_id__drafts_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -1769,6 +1890,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoryView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_scene_plan_api_stories__story_id__turns__turn_id__plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+                turn_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanView"];
                 };
             };
             /** @description Client Error */

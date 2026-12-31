@@ -46,7 +46,8 @@ from ..story.file import (
 )
 from ..story.library import Library
 from ..turn import aside
-from ..turn.runner import TurnRunner
+from ..turn.plan import read_plan
+from ..turn.runner import Helpers, TurnRunner
 
 log = logging.getLogger(__name__)
 
@@ -94,7 +95,11 @@ class BranchChange(BaseModel):
 
 
 class DraftHint(BaseModel):
+    """What to help with. Without text, it is what to do next."""
+
     text: Annotated[str, Field(max_length=20_000)] = ""
+    earlier: Annotated[list[Annotated[str, Field(max_length=4000)]], Field(max_length=12)] = []
+    """What was offered before, so that another try is different."""
 
 
 class Words(BaseModel):
@@ -110,8 +115,16 @@ class Decision(Step):
     accept: bool
 
 
+class HelperChange(BaseModel):
+    plan: bool | None = None
+    check: bool | None = None
+
+
 class SettingsChange(BaseModel):
     default_model: str | None = None
+    helpers: dict[str, HelperChange] | None = None
+    """For each model, whether its replies are planned and checked."""
+    spoilers: bool | None = None
     job_models: dict[str, str | None] | None = None
     monthly_limit_usd: Annotated[float, Field(ge=0, le=1000, allow_inf_nan=False)] | None = None
 
@@ -126,7 +139,9 @@ class PageTiming(BaseModel):
 
 
 JOBS = {
-    "draft": ("Write my part", "Drafts moves for you to choose from."),
+    "plan": ("Scene plan", "Decides what each reply is about, before it is written."),
+    "check": ("Reply check", "Finds and fixes lines that speak or decide for you."),
+    "draft": ("Help me write", "Suggests moves, or writes yours out more fully."),
     "aside": ("Ask outside the story", "Answers questions and suggests changes to settings."),
     "lookup": ("Word lookup", "Explains words you select. A small model is enough."),
 }
@@ -212,7 +227,15 @@ class Services:
 
     def job_model(self, job: str, story_id: str) -> Profile:
         chosen = self.app_db.setting("job_models", {}).get(job)
-        return PROFILES.get(chosen) or self.model(story_id)
+        own = self.model(story_id)
+        if job in ("plan", "check"):
+            own = PROFILES.get(own.helper, own)
+        return PROFILES.get(chosen) or own
+
+    def helped(self, model: Profile) -> tuple[bool, bool]:
+        """Whether this model's replies are planned and checked."""
+        chosen = self.app_db.setting("helpers", {}).get(model.id, {})
+        return chosen.get("plan", True), chosen.get("check", True)
 
     def labels(self) -> tuple[list[Label], list[Label]]:
         """The genres and tags on offer: the app's, every world's, and the player's own."""
@@ -249,7 +272,13 @@ class Services:
 
     def start(self, story_id: str, story: StoryFile, move_id: int) -> view.MoveView:
         move = story.move(move_id)
-        self.runner.start(story_id, story, move, self.model(story_id))
+        model = self.model(story_id)
+        plan, check = self.helped(model)
+        helpers = Helpers(
+            plan=self.job_model("plan", story_id) if plan else None,
+            check=self.job_model("check", story_id) if check else None,
+        )
+        self.runner.start(story_id, story, move, model, helpers)
         return view.move_view(move)
 
 
@@ -493,13 +522,25 @@ def create_app(
     # Beside the story. None of these changes it.
 
     @app.post("/api/stories/{story_id}/drafts")
-    async def write_my_part(story_id: str, body: DraftHint) -> view.DraftsView:
+    async def help_me_write(story_id: str, body: DraftHint) -> view.DraftsView:
         story = services.story(story_id)
-        request = aside.draft_request(
-            services.job_model("draft", story_id), story.turns(), body.text
+        model, turns, settings = (
+            services.job_model("draft", story_id),
+            story.turns(),
+            story.settings(),
         )
-        answer = await services.gateway.structured(request, aside.Drafts, story_id=story_id)
-        return view.DraftsView(drafts=answer.drafts)
+        written = body.text.strip()
+        if not written:
+            request = aside.ideas_request(model, turns, settings, body.earlier)
+            ideas = await services.gateway.structured(request, aside.Ideas, story_id=story_id)
+            return view.DraftsView(drafts=ideas.drafts)
+        answer = await services.gateway.structured(
+            aside.flesh_out_request(model, turns, settings, written, body.earlier),
+            aside.FleshedOut,
+            story_id=story_id,
+            wrong=lambda found: aside.lost_speech(written, found.move),
+        )
+        return view.DraftsView(drafts=[answer.move])
 
     @app.post("/api/stories/{story_id}/lookup")
     async def look_up(story_id: str, body: Words) -> view.LookupView:
@@ -577,6 +618,15 @@ def create_app(
         story.decide_ooc(message_id, body.expected_turn, after)
         return services.story_view(story_id, story)
 
+    @app.get("/api/stories/{story_id}/turns/{turn_id}/plan", response_model=view.PlanView)
+    async def read_scene_plan(story_id: str, turn_id: int) -> view.PlanView | JSONResponse:
+        if not services.app_db.setting("spoilers", False):
+            return _problem_response(403, "spoilers_off")
+        story = services.story(story_id)
+        if turn_id not in story.path_to(story.head()):
+            raise NothingThere("That turn isn't in this branch.")
+        return view.plan_view(read_plan(story.turns(turn_id)[-1].plan))
+
     # A move that is running or unfinished
 
     @app.post("/api/stories/{story_id}/moves/{move_id}/retry", status_code=202)
@@ -625,7 +675,10 @@ def create_app(
                 )
                 for job, (name, about) in JOBS.items()
             ],
-            models=[view.model_view(profile) for profile in PROFILES.values()],
+            models=[
+                view.model_view(profile, *services.helped(profile)) for profile in PROFILES.values()
+            ],
+            spoilers=services.app_db.setting("spoilers", False),
             key_status=read_key(services.data.config)[0],
             key_file=str(services.data.config),
             spent_usd=services.app_db.spent_this_month(),
@@ -649,6 +702,15 @@ def create_app(
             if not set(chosen) <= set(JOBS) or not set(chosen.values()) <= {None, *PROFILES}:
                 return _problem_response(422, "bad_request")
             services.app_db.set_setting("job_models", chosen)
+        if body.helpers:
+            if not set(body.helpers) <= set(PROFILES):
+                return _problem_response(422, "bad_request")
+            helpers = services.app_db.setting("helpers", {})
+            for model, change in body.helpers.items():
+                helpers[model] = {**helpers.get(model, {}), **change.model_dump(exclude_none=True)}
+            services.app_db.set_setting("helpers", helpers)
+        if body.spoilers is not None:
+            services.app_db.set_setting("spoilers", body.spoilers)
         if body.monthly_limit_usd is not None:
             services.app_db.set_setting("monthly_limit_usd", body.monthly_limit_usd)
         return settings_view()

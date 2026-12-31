@@ -51,7 +51,7 @@ def test_a_zero_limit_makes_no_paid_calls_but_practice_still_works(
     story_id = set_up(client, 0)
     ended = play(client, story_id, "Go.")
     assert ended["move"]["problem"]["code"] == "spending_limit"
-    assert paid.requests == []
+    assert paid.requests == paid.behind == []
     client.patch(f"/api/stories/{story_id}", json={"model": "practice"})
     client.post(f"/api/stories/{story_id}/moves/{ended['move']['id']}/retry")
     client.get(f"/api/stories/{story_id}/moves/{ended['move']['id']}/stream")
@@ -85,7 +85,8 @@ def test_a_call_without_a_known_cost_counts_at_its_worst_case(
     story_id = set_up(client, 5)
     paid.script = script
     play(client, story_id, "Go.")
-    [(saved_status, cost)] = rows(data, "SELECT status, cost_usd FROM calls")
+    [plan, (saved_status, cost)] = rows(data, "SELECT status, cost_usd FROM calls")
+    assert plan == ("ok", 0)
     assert saved_status == status
     assert (cost > 0) is counted
 
@@ -98,15 +99,20 @@ def test_the_worst_case_is_on_the_books_before_the_model_is_called(
     original = paid.stream
 
     def spy(request: Any) -> Any:
-        seen.extend(rows(data, "SELECT status, cost_usd, cost_is_estimate FROM calls"))
+        newest = "SELECT status, cost_usd, cost_is_estimate FROM calls ORDER BY id DESC LIMIT 1"
+        seen.extend(rows(data, newest))
         return original(request)
 
     monkeypatch.setattr(paid, "stream", spy)
     play(client, story_id, "Go.")
-    [(status, reserved, estimate)] = seen
-    assert (status, estimate) == ("started", 1)
-    assert reserved == pytest.approx(gateway.worst_case_usd(paid.requests[0]))  # pyright: ignore[reportUnknownMemberType]
-    assert rows(data, "SELECT status, cost_usd, cost_is_estimate FROM calls") == [("ok", 0.001, 0)]
+    [plan, check] = paid.behind
+    for (status, reserved, estimate), request in zip(
+        seen, [plan, paid.requests[0], check], strict=True
+    ):
+        assert (status, estimate) == ("started", 1)
+        assert reserved == pytest.approx(gateway.worst_case_usd(request))  # pyright: ignore[reportUnknownMemberType]
+    settled = rows(data, "SELECT status, cost_usd, cost_is_estimate FROM calls")
+    assert settled == [("ok", 0, 0), ("ok", 0.001, 0), ("ok", 0, 0)]
 
 
 def test_a_model_without_a_price_is_never_called(
@@ -117,7 +123,7 @@ def test_a_model_without_a_price_is_never_called(
     monkeypatch.setitem(PROFILES, MODEL, replace(PROFILES[MODEL], ceiling_out=None))
     ended = play(client, set_up(client, 1000), "Go.")
     assert ended["move"]["problem"]["code"] == "spending_limit"
-    assert paid.requests == []
+    assert paid.requests == paid.behind == []
 
 
 def test_spending_survives_a_restart_and_every_call_is_logged(
@@ -127,7 +133,10 @@ def test_spending_survives_a_restart_and_every_call_is_logged(
     play(client, set_up(client, 5), "Go.")
     assert start_app().get("/api/settings").json()["spent_usd"] == 0.001
     sql = "SELECT job, model, host, tokens_in, tokens_out, prompt, reply, saw_hidden FROM calls"
-    [(job, model, host, tokens_in, tokens_out, prompt, reply, saw_hidden)] = rows(data, sql)
+    logged = rows(data, sql)
+    assert [row[0] for row in logged] == ["plan", "narrator", "check"]
+    assert all(row[5] and row[6] and not row[7] for row in logged)
+    job, model, host, tokens_in, tokens_out, prompt, reply, saw_hidden = logged[1]
     assert (job, model, host) == ("narrator", "deepseek/deepseek-v4.1-flash", "test-host")
     assert (tokens_in, tokens_out, reply, saw_hidden) == (100, 10, "The door opens.", 0)
     last = json.loads(prompt)[-1]

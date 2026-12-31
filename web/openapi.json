@@ -828,8 +828,8 @@
     },
     "/api/stories/{story_id}/drafts": {
       "post": {
-        "summary": "Write My Part",
-        "operationId": "write_my_part_api_stories__story_id__drafts_post",
+        "summary": "Help Me Write",
+        "operationId": "help_me_write_api_stories__story_id__drafts_post",
         "parameters": [
           {
             "name": "story_id",
@@ -1059,6 +1059,54 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StoryView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}/turns/{turn_id}/plan": {
+      "get": {
+        "summary": "Read Scene Plan",
+        "operationId": "read_scene_plan_api_stories__story_id__turns__turn_id__plan_get",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Turn Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanView"
                 }
               }
             }
@@ -1681,10 +1729,21 @@
             "maxLength": 20000,
             "title": "Text",
             "default": ""
+          },
+          "earlier": {
+            "items": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Earlier",
+            "default": []
           }
         },
         "type": "object",
-        "title": "DraftHint"
+        "title": "DraftHint",
+        "description": "What to help with. Without text, it is what to do next."
       },
       "DraftsView": {
         "properties": {
@@ -1701,6 +1760,34 @@
           "drafts"
         ],
         "title": "DraftsView"
+      },
+      "HelperChange": {
+        "properties": {
+          "plan": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan"
+          },
+          "check": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check"
+          }
+        },
+        "type": "object",
+        "title": "HelperChange"
       },
       "JobView": {
         "properties": {
@@ -1790,6 +1877,14 @@
           "needs_key": {
             "type": "boolean",
             "title": "Needs Key"
+          },
+          "plan": {
+            "type": "boolean",
+            "title": "Plan"
+          },
+          "check": {
+            "type": "boolean",
+            "title": "Check"
           }
         },
         "type": "object",
@@ -1797,7 +1892,9 @@
           "id",
           "label",
           "about",
-          "needs_key"
+          "needs_key",
+          "plan",
+          "check"
         ],
         "title": "ModelView"
       },
@@ -2040,6 +2137,107 @@
         "title": "PartView",
         "description": "A piece of what the player wrote, without the marks that only code needs."
       },
+      "PersonView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "wants": {
+            "type": "string",
+            "title": "Wants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "wants"
+        ],
+        "title": "PersonView"
+      },
+      "PlanView": {
+        "properties": {
+          "thread": {
+            "type": "string",
+            "title": "Thread"
+          },
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonView"
+            },
+            "type": "array",
+            "title": "People"
+          },
+          "explain": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Explain"
+          },
+          "new": {
+            "type": "string",
+            "title": "New"
+          },
+          "open": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "thread",
+          "changes",
+          "people",
+          "explain",
+          "new",
+          "open"
+        ],
+        "title": "PlanView",
+        "description": "What was planned before a reply. Sent only while spoilers are on."
+      },
+      "PlayerCharacter": {
+        "properties": {
+          "personality": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "Personality",
+            "default": ""
+          },
+          "goals": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "Goals",
+            "default": ""
+          },
+          "background": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "Background",
+            "default": ""
+          },
+          "speech": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "Speech",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PlayerCharacter",
+        "description": "Who the player's character is, in the player's words. All of it is optional."
+      },
       "Problem": {
         "properties": {
           "code": {
@@ -2077,6 +2275,25 @@
           "text"
         ],
         "title": "Question"
+      },
+      "RepairView": {
+        "properties": {
+          "before": {
+            "type": "string",
+            "title": "Before"
+          },
+          "after": {
+            "type": "string",
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "before",
+          "after"
+        ],
+        "title": "RepairView",
+        "description": "Words that spoke or decided for the player, and what stands there now."
       },
       "SavedEvent": {
         "properties": {
@@ -2126,6 +2343,31 @@
               }
             ],
             "title": "Default Model"
+          },
+          "helpers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/HelperChange"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Helpers"
+          },
+          "spoilers": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spoilers"
           },
           "job_models": {
             "anyOf": [
@@ -2205,6 +2447,10 @@
           "monthly_limit_usd": {
             "type": "number",
             "title": "Monthly Limit Usd"
+          },
+          "spoilers": {
+            "type": "boolean",
+            "title": "Spoilers"
           }
         },
         "type": "object",
@@ -2215,7 +2461,8 @@
           "key_status",
           "key_file",
           "spent_usd",
-          "monthly_limit_usd"
+          "monthly_limit_usd",
+          "spoilers"
         ],
         "title": "SettingsView"
       },
@@ -2349,6 +2596,20 @@
             "type": "string",
             "title": "Description",
             "default": "balanced"
+          },
+          "inner_voice": {
+            "type": "string",
+            "title": "Inner Voice",
+            "default": "light"
+          },
+          "character": {
+            "$ref": "#/components/schemas/PlayerCharacter",
+            "default": {
+              "personality": "",
+              "goals": "",
+              "background": "",
+              "speech": ""
+            }
           },
           "guidance": {
             "type": "string",
@@ -2668,6 +2929,13 @@
           "reply": {
             "type": "string",
             "title": "Reply"
+          },
+          "repairs": {
+            "items": {
+              "$ref": "#/components/schemas/RepairView"
+            },
+            "type": "array",
+            "title": "Repairs"
           }
         },
         "type": "object",
@@ -2679,7 +2947,8 @@
           "unclosed",
           "kind",
           "note",
-          "reply"
+          "reply",
+          "repairs"
         ],
         "title": "TurnView"
       },

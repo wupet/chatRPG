@@ -5,7 +5,7 @@ Every call is limited, logged and paid for here, and carries the one rule nothin
 
 import json
 import time
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import aclosing
 from dataclasses import replace
 from typing import Any
@@ -94,10 +94,10 @@ class Gateway:
                 **outcome,
             )
 
-    async def complete(self, request: ModelRequest, *, story_id: str) -> str:
+    async def complete(self, request: ModelRequest, *, story_id: str, move_id: int = 0) -> str:
         """The whole answer at once, for jobs that aren't part of the story."""
         parts: list[str] = []
-        async with aclosing(self.stream(request, story_id=story_id, move_id=0)) as items:
+        async with aclosing(self.stream(request, story_id=story_id, move_id=move_id)) as items:
             async for item in items:
                 if isinstance(item, Delta):
                     parts.append(item.text)
@@ -109,24 +109,41 @@ class Gateway:
         return answer
 
     async def structured[T: BaseModel](
-        self, request: ModelRequest, shape: type[T], *, story_id: str
+        self,
+        request: ModelRequest,
+        shape: type[T],
+        *,
+        story_id: str,
+        move_id: int = 0,
+        wrong: Callable[[T], str | None] = lambda _: None,
     ) -> T:
-        """An answer in a fixed shape. An invalid one gets a single second chance."""
+        """An answer in a fixed shape. An invalid one gets a single second chance.
+
+        `wrong` says what else is the matter with an answer, if anything is.
+        """
+
+        def read(answer: str) -> tuple[T | None, str]:
+            try:
+                found = _read(shape, answer)
+            except ValidationError as error:
+                return None, _reasons(error)
+            return found, wrong(found) or ""
+
         request = replace(request, json=True)
-        answer = await self.complete(request, story_id=story_id)
-        try:
-            return _read(shape, answer)
-        except ValidationError as error:
-            again = Message(
-                "user",
-                f"That answer couldn't be used: {_reasons(error)}. Send only the corrected JSON.",
+        answer = await self.complete(request, story_id=story_id, move_id=move_id)
+        found, reason = read(answer)
+        if found is None or reason:
+            again = f"That answer couldn't be used: {reason}. Send only the corrected JSON."
+            messages = (
+                *request.messages,
+                Message("assistant", answer),
+                Message("user", again),
             )
-        messages = (*request.messages, Message("assistant", answer), again)
-        answer = await self.complete(replace(request, messages=messages), story_id=story_id)
-        try:
-            return _read(shape, answer)
-        except ValidationError as error:
-            raise ModelError("bad_answer", _reasons(error)) from error
+            request = replace(request, messages=messages)
+            found, reason = read(await self.complete(request, story_id=story_id, move_id=move_id))
+        if found is None or reason:
+            raise ModelError("bad_answer", reason)
+        return found
 
     async def close(self) -> None:
         for client in self._clients.values():

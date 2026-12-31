@@ -56,6 +56,7 @@ class SuggestedSettings(_Strict):
     player_control: str | None = None
     length: str | None = None
     description: str | None = None
+    inner_voice: str | None = None
 
 
 # A name from genres.yaml or tags.yaml, or the world's own, with its meaning.
@@ -213,7 +214,7 @@ class Pack:
 
 def _suggested(about: PackFile, catalogue: Catalogue) -> StorySettings:
     options = about.suggested_settings.model_dump(
-        include={"player_control", "length", "description"}, exclude_none=True
+        include={"player_control", "length", "description", "inner_voice"}, exclude_none=True
     )
     return StorySettings(
         genre=_named(about.genre, catalogue.genres) if about.genre else None,

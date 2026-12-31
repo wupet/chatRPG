@@ -74,6 +74,11 @@ class ScriptedClient:
 
     def __init__(self) -> None:
         self.requests: list[ModelRequest] = []
+        # The scene plan and the reply check are asked for around every reply. They have answers
+        # of their own, so that a test about something else doesn't have to mention them.
+        self.behind: list[ModelRequest] = []
+        self.plan = json.dumps({"thread": "What the player just did"})
+        self.check = json.dumps({"problems": []})
         self.script: list[Delta | Finished | Exception] = []
         self.say("The door opens.")
 
@@ -82,6 +87,12 @@ class ScriptedClient:
         self.script.append(Finished("stop", 100, 10, cost, "test-host"))
 
     async def stream(self, request: ModelRequest) -> AsyncGenerator[Delta | Finished]:
+        if request.job in ("plan", "check"):
+            self.behind.append(request)
+            await asyncio.sleep(0)
+            yield Delta(self.plan if request.job == "plan" else self.check)
+            yield Finished("stop", 100, 10, 0.0, "test-host")
+            return
         self.requests.append(request)
         for item in self.script:
             await asyncio.sleep(0)

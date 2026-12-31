@@ -69,6 +69,24 @@ class Label(_Strict):
     meaning: Sentence = ""
 
 
+class PlayerCharacter(_Strict):
+    """Who the player's character is, in the player's words. All of it is optional."""
+
+    personality: Paragraph = ""
+    goals: Paragraph = ""
+    background: Paragraph = ""
+    speech: Paragraph = ""
+
+    def told(self) -> str:
+        parts = {
+            "Personality": self.personality,
+            "Goals": self.goals,
+            "Background": self.background,
+            "Way of speaking": self.speech,
+        }
+        return "\n".join(f"- {name}: {text}" for name, text in parts.items() if text)
+
+
 Choices = TypeAdapter(tuple[Choice, ...])
 
 
@@ -90,6 +108,8 @@ class StorySettings(_Strict):
     player_control: Annotated[str, _known("player_control")] = "expand"
     length: Annotated[str, _known("length")] = "natural"
     description: Annotated[str, _known("description")] = "balanced"
+    inner_voice: Annotated[str, _known("inner_voice")] = "light"
+    character: PlayerCharacter = PlayerCharacter()
     guidance: Paragraph = ""
     # The world's own choices: which option was picked for each.
     choices: dict[str, str] = {}
@@ -108,6 +128,8 @@ class StorySettings(_Strict):
 def read_settings(saved: Mapping[str, str]) -> StorySettings:
     """Anything an older story never recorded has its default."""
     found = {key: json.loads(saved[key]) for key in StorySettings.model_fields if key in saved}
+    if "inner_voice" not in found and found.get("player_control") == "strict":
+        found["inner_voice"] = "off"  # chosen before this setting existed, when strict meant both
     return StorySettings.model_validate(found)
 
 

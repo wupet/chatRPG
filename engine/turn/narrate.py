@@ -25,8 +25,8 @@ CONTINUE = (
 # Said last, because models follow what they read last most closely.
 _REMINDERS = {
     "strict": "The player's character does and says only what is written above.",
-    "expand": "Show the actions above playing out, but add no decision, line, feeling or new "
-    "action for the player's character.",
+    "expand": "Show the actions above playing out, but add no decision, spoken line, opinion or "
+    "new action for the player's character.",
     "free": "Leave every decision that matters to the player.",
 }
 
@@ -45,6 +45,7 @@ def build(
     *,
     earlier_reply: str = "",
     attempt: int = 0,
+    plan: str = "",
 ) -> NarratorPrompt:
     """`earlier_reply` is the version being replaced, given only when a note refers to it."""
     facts = state.visible_details()
@@ -70,6 +71,8 @@ def build(
     settings = read_settings(state.settings)
     reminder = _REMINDERS[settings.player_control]
     note = f"{_moment(move, settings)} {reminder} {_ALWAYS}"
+    if plan:
+        note = f"{_PLAN}\n{plan}\n\n{note}"
     messages.append(Message("user", f"{asked}\n\n[For the narrator: {note}]"))
     return NarratorPrompt(
         ModelRequest(job="narrator", profile=profile, messages=tuple(messages), attempt=attempt),
@@ -77,8 +80,17 @@ def build(
     )
 
 
-_ALWAYS = "Use at most one comparison (like, as if, the way a...) in the whole reply."
+_ALWAYS = (
+    "Keep it easy to follow: plain sentences, few details, clear reasons, and no clever asides. "
+    "Everyone speaks in their own way, and not in yours. Use at most one comparison (like, as if, "
+    "the way a...) in the whole reply."
+)
+_PLAN = (
+    "The plan for this reply follows. Write the scene that it describes, in your own way. The "
+    "reader never sees it, so make sure that what matters in it is on the page, and don't quote it."
+)
 _QUICK_WORDS = 40
+_SHORT_WORDS = 15
 
 
 def _moment(move: Move, settings: StorySettings) -> str:
@@ -92,6 +104,11 @@ def _moment(move: Move, settings: StorySettings) -> str:
         return (
             "This is quick talk, so answer it with talk: a few lines, well under 120 words, "
             "unless it sets off something big."
+        )
+    if sum(len(one.text.split()) for one in told) <= _SHORT_WORDS:
+        return (
+            "This is a short move, so give it a clear and fairly short answer. Lean on who the "
+            "player's character is and on what is already going on, and bring in nothing new."
         )
     return (
         "If the move has several parts, go through all of them in order. If it leads somewhere "
@@ -109,6 +126,8 @@ def system_prompt(state: State) -> str:
 
     return Template((PROMPTS / "narrator.md").read_text("utf-8")).substitute(
         player_control=told("player_control"),
+        inner_voice=told("inner_voice"),
+        character=_section("Who they are", _about_the_player(settings)),
         length=told("length"),
         description=told("description"),
         genre=_genre(settings, state.settings.get("tone", "")),
@@ -118,6 +137,44 @@ def system_prompt(state: State) -> str:
         characters=_characters(state),
         facts=facts or "- None recorded yet.",
     )
+
+
+def _about_the_player(settings: StorySettings) -> str:
+    told = settings.character.told()
+    return told and (
+        f"{told}\nUse this for how their moves look and what they would notice. Other people know "
+        "only what has shown."
+    )
+
+
+def about_the_story(state: State) -> str:
+    """The world, its people and the player's choices, for the job that plans the reply."""
+    settings = read_settings(state.settings)
+    facts = "\n".join(f"- {fact.text}" for fact in state.visible_details())
+    return "".join(
+        (
+            _genre(settings, state.settings.get("tone", "")),
+            _choices(settings, state),
+            _section("What the player asked for", settings.guidance),
+            _section("The player's character", settings.character.told()),
+            _characters(state),
+            _section("What was true when the story began", facts),
+        )
+    )
+
+
+def story_so_far(turns: Sequence[Turn], limit: int) -> str:
+    """The newest part of the story, as the player reads it."""
+    parts: list[str] = []
+    size = 0
+    for turn in reversed(turns):
+        mine = f"[The player's move] {turn.player_input}\n\n" if turn.player_input else ""
+        part = mine + turn.reply
+        size += len(part)
+        if parts and size > limit:
+            break
+        parts.insert(0, part)
+    return "\n\n".join(parts)
 
 
 def _section(title: str, body: str) -> str:
