@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from .models.profiles import Profile
-from .packs import Pack
+from .packs import Motif, Pack
 from .story.file import Move, StoryFile, Turn
 from .turn.runner import Progress, TextAdded, TextSoFar, TurnSaved
 
@@ -37,10 +37,24 @@ class MoveView(BaseModel):
     problem: Problem | None
 
 
+class CoverView(BaseModel):
+    """A picture from the world's folder, or what the page needs to draw one."""
+
+    url: str | None
+    world: str
+    genre: str
+    motif: Motif | None
+
+
 class StoryView(BaseModel):
     id: str
     title: str
     world: str
+    world_id: str | None
+    cover: CoverView
+    model: str
+    started: str
+    spent_usd: float
     turns: list[TurnView]
     open_move: MoveView | None
 
@@ -49,6 +63,8 @@ class StorySummary(BaseModel):
     id: str
     title: str
     world: str
+    world_id: str | None
+    cover: CoverView
     turn_count: int
     last_line: str
     last_opened: str | None
@@ -59,7 +75,33 @@ class WorldView(BaseModel):
     id: str
     name: str
     summary: str
-    first_line: str
+    tags: list[str]
+    cover: CoverView
+
+
+class CharacterView(BaseModel):
+    name: str
+    about: str
+
+
+class SettingView(BaseModel):
+    name: str
+    value: str
+
+
+class WorldDetailsView(WorldView):
+    description: str
+    tone: str
+    characters: list[CharacterView]
+    content_notes: list[str]
+    suggested_settings: list[SettingView]
+    author: str
+    license: str
+    version: str
+
+
+class NameView(BaseModel):
+    name: str
 
 
 class ModelView(BaseModel):
@@ -70,7 +112,7 @@ class ModelView(BaseModel):
 
 
 class SettingsView(BaseModel):
-    narrator: str
+    default_model: str
     models: list[ModelView]
     key_status: Literal["ready", "missing", "unreadable"]
     key_file: str
@@ -112,8 +154,8 @@ _PROBLEMS: dict[str, tuple[str, str]] = {
     ),
     "no_key": (
         "This model needs an API key",
-        "Open the model menu at the top to see where the key goes, or switch to the practice "
-        "model. Then try again.",
+        "Open the model menu below the text box to see where the key goes, or switch to the "
+        "practice model. Then try again.",
     ),
     "key_unreadable": (
         "The key file can't be read",
@@ -146,7 +188,7 @@ _PROBLEMS: dict[str, tuple[str, str]] = {
     "empty_reply": ("The model sent back an empty reply", _RETRY),
     "spending_limit": (
         "This reply could pass your monthly limit",
-        "Nothing was sent. Raise the limit in the model menu, or switch to the practice model.",
+        "Nothing was sent. Raise the limit in Settings, or switch to the practice model.",
     ),
     "story_not_found": (
         "This story isn't here",
@@ -174,6 +216,10 @@ _PROBLEMS: dict[str, tuple[str, str]] = {
     ),
     "move_not_found": ("That move is gone", "It may have been changed in another tab."),
     "world_not_found": ("That world isn't here", "Its folder may have been moved or renamed."),
+    "delete_failed": (
+        "The chat couldn't be deleted",
+        "Another program may be using its file. Close it, then try again.",
+    ),
     "bad_request": ("The app couldn't use that", "Check what you entered, then try again."),
     "internal": ("Something went wrong in the app", _RETRY),
 }
@@ -200,19 +246,37 @@ def move_view(move: Move) -> MoveView:
     )
 
 
-def story_view(story_id: str, story: StoryFile) -> StoryView:
+def cover_view(world: str, pack: Pack | None) -> CoverView:
+    return CoverView(
+        url=f"/api/worlds/{pack.about.id}/cover" if pack and pack.cover else None,
+        world=world,
+        genre=pack.about.tags[0] if pack and pack.about.tags else "",
+        motif=pack.about.cover_motif if pack else None,
+    )
+
+
+def story_view(
+    story_id: str, story: StoryFile, pack: Pack | None, *, model: str, spent_usd: float
+) -> StoryView:
     info = story.info()
     move = story.open_move()
     return StoryView(
         id=story_id,
         title=info.title,
         world=info.pack_name,
+        world_id=pack.about.id if pack else None,
+        cover=cover_view(info.pack_name, pack),
+        model=model,
+        started=info.created_at,
+        spent_usd=spent_usd,
         turns=[turn_view(turn) for turn in story.turns()],
         open_move=move_view(move) if move else None,
     )
 
 
-def story_summary(story_id: str, story: StoryFile, last_opened: str | None) -> StorySummary:
+def story_summary(
+    story_id: str, story: StoryFile, pack: Pack | None, last_opened: str | None
+) -> StorySummary:
     info = story.info()
     turns = story.turns()
     paragraphs = [line for line in turns[-1].reply.splitlines() if line.strip()]
@@ -220,6 +284,8 @@ def story_summary(story_id: str, story: StoryFile, last_opened: str | None) -> S
         id=story_id,
         title=info.title,
         world=info.pack_name,
+        world_id=pack.about.id if pack else None,
+        cover=cover_view(info.pack_name, pack),
         turn_count=len(turns) - 1,
         last_line=_shorten(paragraphs[-1] if paragraphs else ""),
         last_opened=last_opened,
@@ -232,10 +298,34 @@ def broken_summary(story_id: str, code: str, last_opened: str | None) -> StorySu
         id=story_id,
         title=story_id,
         world="",
+        world_id=None,
+        cover=cover_view(story_id, None),
         turn_count=0,
         last_line="",
         last_opened=last_opened,
         problem=problem(code),
+    )
+
+
+def world_details(pack: Pack) -> WorldDetailsView:
+    about, suggested = pack.about, pack.about.suggested_settings
+    settings: list[SettingView] = []
+    if suggested.play_style:
+        settings.append(SettingView(name="Play style", value=suggested.play_style.capitalize()))
+    if suggested.world_rules:
+        settings.append(SettingView(name="World rules", value=suggested.world_rules.capitalize()))
+    if suggested.chance is not None:
+        settings.append(SettingView(name="Chance", value="On" if suggested.chance else "Off"))
+    return WorldDetailsView(
+        **dict(world_view(pack)),
+        description=about.description.strip(),
+        tone=about.tone,
+        characters=[CharacterView(name=c.name, about=c.about) for c in pack.characters],
+        content_notes=about.content_notes,
+        suggested_settings=settings,
+        author=about.author,
+        license=about.license,
+        version=about.version,
     )
 
 
@@ -248,7 +338,8 @@ def world_view(pack: Pack) -> WorldView:
         id=pack.about.id,
         name=pack.about.name,
         summary=pack.about.summary,
-        first_line=pack.opening.split("\n", 1)[0],
+        tags=pack.about.tags,
+        cover=cover_view(pack.about.name, pack),
     )
 
 

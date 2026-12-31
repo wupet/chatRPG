@@ -26,7 +26,7 @@ def rows(data: DataFolder, sql: str) -> list[Any]:
 
 
 def set_up(client: TestClient, limit: float) -> str:
-    client.patch("/api/settings", json={"narrator": MODEL, "monthly_limit_usd": limit})
+    client.patch("/api/settings", json={"default_model": MODEL, "monthly_limit_usd": limit})
     return new_story(client)["id"]
 
 
@@ -52,7 +52,7 @@ def test_a_zero_limit_makes_no_paid_calls_but_practice_still_works(
     ended = play(client, story_id, "Go.")
     assert ended["move"]["problem"]["code"] == "spending_limit"
     assert paid.requests == []
-    client.patch("/api/settings", json={"narrator": "practice"})
+    client.patch(f"/api/stories/{story_id}", json={"model": "practice"})
     client.post(f"/api/stories/{story_id}/moves/{ended['move']['id']}/retry")
     client.get(f"/api/stories/{story_id}/moves/{ended['move']['id']}/stream")
     assert len(client.get(f"/api/stories/{story_id}").json()["turns"]) == 2

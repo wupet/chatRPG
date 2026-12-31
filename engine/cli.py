@@ -56,7 +56,12 @@ def page_is_stale() -> bool:
     built = WEB_DIST / "index.html"
     if not built.is_file():
         return True
-    sources = [*(WEB / "src").rglob("*"), WEB / "index.html", WEB / "package-lock.json"]
+    sources = [
+        *(WEB / "src").rglob("*"),
+        REPO / "docs" / "guide.md",
+        WEB / "index.html",
+        WEB / "package-lock.json",
+    ]
     return max(path.stat().st_mtime for path in sources) > built.stat().st_mtime
 
 

@@ -5,6 +5,77 @@
     "version": "1"
   },
   "paths": {
+    "/api/worlds/{world_id}": {
+      "get": {
+        "summary": "Read World",
+        "operationId": "read_world_api_worlds__world_id__get",
+        "parameters": [
+          {
+            "name": "world_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "World Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorldDetailsView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/worlds/{world_id}/cover": {
+      "get": {
+        "summary": "Read Cover",
+        "operationId": "read_cover_api_worlds__world_id__cover_get",
+        "parameters": [
+          {
+            "name": "world_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "World Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
     "/api/worlds": {
       "get": {
         "summary": "List Worlds",
@@ -127,6 +198,122 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StoryView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change Story",
+        "operationId": "change_story_api_stories__story_id__patch",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoryChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Story",
+        "operationId": "delete_story_api_stories__story_id__delete",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}/suggested-name": {
+      "get": {
+        "summary": "Suggest Name",
+        "operationId": "suggest_name_api_stories__story_id__suggested_name_get",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameView"
                 }
               }
             }
@@ -489,6 +676,77 @@
   },
   "components": {
     "schemas": {
+      "CharacterView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "about": {
+            "type": "string",
+            "title": "About"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "about"
+        ],
+        "title": "CharacterView"
+      },
+      "CoverView": {
+        "properties": {
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "world": {
+            "type": "string",
+            "title": "World"
+          },
+          "genre": {
+            "type": "string",
+            "title": "Genre"
+          },
+          "motif": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "arches",
+                  "leaves",
+                  "orbits",
+                  "peaks",
+                  "rays",
+                  "threads",
+                  "waves",
+                  "windows"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "world",
+          "genre",
+          "motif"
+        ],
+        "title": "CoverView",
+        "description": "A picture from the world's folder, or what the page needs to draw one."
+      },
       "DeltaEvent": {
         "properties": {
           "type": {
@@ -570,6 +828,19 @@
         ],
         "title": "MoveView",
         "description": "A move with no saved reply yet. `problem` is empty while it is being written."
+      },
+      "NameView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "NameView"
       },
       "NewMove": {
         "properties": {
@@ -660,9 +931,27 @@
         ],
         "title": "SavedEvent"
       },
+      "SettingView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "SettingView"
+      },
       "SettingsChange": {
         "properties": {
-          "narrator": {
+          "default_model": {
             "anyOf": [
               {
                 "type": "string"
@@ -671,7 +960,7 @@
                 "type": "null"
               }
             ],
-            "title": "Narrator"
+            "title": "Default Model"
           },
           "monthly_limit_usd": {
             "anyOf": [
@@ -692,9 +981,9 @@
       },
       "SettingsView": {
         "properties": {
-          "narrator": {
+          "default_model": {
             "type": "string",
-            "title": "Narrator"
+            "title": "Default Model"
           },
           "models": {
             "items": {
@@ -727,7 +1016,7 @@
         },
         "type": "object",
         "required": [
-          "narrator",
+          "default_model",
           "models",
           "key_status",
           "key_file",
@@ -773,6 +1062,35 @@
         ],
         "title": "StoppedEvent"
       },
+      "StoryChange": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "title": "StoryChange"
+      },
       "StorySummary": {
         "properties": {
           "id": {
@@ -786,6 +1104,20 @@
           "world": {
             "type": "string",
             "title": "World"
+          },
+          "world_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "World Id"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/CoverView"
           },
           "turn_count": {
             "type": "integer",
@@ -822,6 +1154,8 @@
           "id",
           "title",
           "world",
+          "world_id",
+          "cover",
           "turn_count",
           "last_line",
           "last_opened",
@@ -842,6 +1176,32 @@
           "world": {
             "type": "string",
             "title": "World"
+          },
+          "world_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "World Id"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/CoverView"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "started": {
+            "type": "string",
+            "title": "Started"
+          },
+          "spent_usd": {
+            "type": "number",
+            "title": "Spent Usd"
           },
           "turns": {
             "items": {
@@ -866,6 +1226,11 @@
           "id",
           "title",
           "world",
+          "world_id",
+          "cover",
+          "model",
+          "started",
+          "spent_usd",
           "turns",
           "open_move"
         ],
@@ -943,6 +1308,90 @@
         ],
         "title": "TurnView"
       },
+      "WorldDetailsView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/CoverView"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "tone": {
+            "type": "string",
+            "title": "Tone"
+          },
+          "characters": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterView"
+            },
+            "type": "array",
+            "title": "Characters"
+          },
+          "content_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Content Notes"
+          },
+          "suggested_settings": {
+            "items": {
+              "$ref": "#/components/schemas/SettingView"
+            },
+            "type": "array",
+            "title": "Suggested Settings"
+          },
+          "author": {
+            "type": "string",
+            "title": "Author"
+          },
+          "license": {
+            "type": "string",
+            "title": "License"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "summary",
+          "tags",
+          "cover",
+          "description",
+          "tone",
+          "characters",
+          "content_notes",
+          "suggested_settings",
+          "author",
+          "license",
+          "version"
+        ],
+        "title": "WorldDetailsView"
+      },
       "WorldView": {
         "properties": {
           "id": {
@@ -957,9 +1406,15 @@
             "type": "string",
             "title": "Summary"
           },
-          "first_line": {
-            "type": "string",
-            "title": "First Line"
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "cover": {
+            "$ref": "#/components/schemas/CoverView"
           }
         },
         "type": "object",
@@ -967,7 +1422,8 @@
           "id",
           "name",
           "summary",
-          "first_line"
+          "tags",
+          "cover"
         ],
         "title": "WorldView"
       }

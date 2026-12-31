@@ -1,0 +1,168 @@
+"""Managing chats: worlds, names, models, deleting, and chats from earlier versions."""
+
+import shutil
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from engine.models.adapter import Delta
+from engine.paths import DataFolder
+from engine.story.library import Library
+
+from ..conftest import ScriptedClient, StartApp, new_story, play
+
+OLD = Path(__file__).parent.parent / "fixtures" / "checkpoint-1"
+MODEL = "deepseek-v4.1-flash"
+
+
+def calls(data: DataFolder) -> list[Any]:
+    db = sqlite3.connect(data.app_db)
+    try:
+        sql = "SELECT story_id, prompt, reply, cost_usd, tokens_in FROM calls ORDER BY id"
+        return db.execute(sql).fetchall()
+    finally:
+        db.close()
+
+
+def test_worlds_show_a_card_and_public_details(client: TestClient) -> None:
+    cards = client.get("/api/worlds").json()
+    assert {card["id"] for card in cards} == {"isekai", "mystery"}
+    for card in cards:
+        assert card["tags"]
+        details = client.get(f"/api/worlds/{card['id']}").json()
+        for field in ("description", "tone", "characters", "content_notes", "suggested_settings"):
+            assert details[field], field
+        cover = client.get(card["cover"]["url"])
+        assert cover.headers["content-type"] == "image/svg+xml"
+        assert "sandbox" in cover.headers["content-security-policy"]
+    for path in ("nowhere", "nowhere/cover", "..%2Fmystery"):
+        assert client.get(f"/api/worlds/{path}").status_code == 404
+
+
+def test_chats_in_one_world_get_different_names(client: TestClient) -> None:
+    names = [new_story(client)["title"] for _ in range(8)]
+    assert len(set(names)) == 8
+    story_id = client.get("/api/stories").json()[0]["id"]
+    suggested = client.get(f"/api/stories/{story_id}/suggested-name").json()["name"]
+    assert suggested not in names
+
+
+def test_a_chat_can_be_renamed(start_app: StartApp) -> None:
+    story_id = new_story(start_app())["id"]
+    url = f"/api/stories/{story_id}"
+    renamed = start_app().patch(url, json={"title": "  The one with\n the goat "}).json()
+    assert renamed["title"] == "The one with the goat"
+    client = start_app()
+    assert client.get("/api/stories").json()[0]["title"] == "The one with the goat"
+    for bad in ("  ", "x" * 81):
+        assert client.patch(url, json={"title": bad}).status_code == 422
+
+
+def test_each_chat_keeps_its_own_model(start_app: StartApp, paid: ScriptedClient) -> None:
+    client = start_app()
+    first = new_story(client)
+    client.patch("/api/settings", json={"default_model": "glm-5.3"})
+    second = new_story(client)
+    assert (first["model"], second["model"]) == ("practice", "glm-5.3")
+    client.patch(f"/api/stories/{first['id']}", json={"model": MODEL})
+
+    client = start_app()
+    client.patch("/api/settings", json={"default_model": "practice"})
+    play(client, first["id"], "Go.")
+    play(client, second["id"], "Go.")
+    assert [request.profile.id for request in paid.requests] == [MODEL, "glm-5.3"]
+    bad = client.patch(f"/api/stories/{first['id']}", json={"model": "nope"})
+    assert bad.status_code == 422
+
+
+def test_deleting_removes_the_text_and_keeps_the_cost(
+    start_app: StartApp, paid: ScriptedClient, data: DataFolder
+) -> None:
+    client = start_app()
+    client.patch("/api/settings", json={"default_model": MODEL})
+    gone, kept = new_story(client)["id"], new_story(client)["id"]
+    paid.say("A zebra-reply.")
+    play(client, gone, "A zebra-move.")
+    paid.say("Another reply.")
+    play(client, kept, "Another move.")
+
+    assert client.delete(f"/api/stories/{gone}").status_code == 204
+    assert client.get(f"/api/stories/{gone}").status_code == 404
+    assert client.delete(f"/api/stories/{gone}").status_code == 404
+    assert [story["id"] for story in client.get("/api/stories").json()] == [kept]
+    assert client.get("/api/settings").json()["spent_usd"] == pytest.approx(0.002)  # pyright: ignore[reportUnknownMemberType]
+    assert client.get(f"/api/stories/{kept}").json()["spent_usd"] == 0.001
+
+    removed, other = calls(data)
+    assert removed == ("deleted", "", "", 0.001, 100)
+    assert "Another move." in other[1]
+    start_app()
+    for path in data.root.rglob("*"):
+        if path.is_file():
+            assert b"zebra" not in path.read_bytes(), path.name
+            assert gone not in path.name
+
+
+def test_deleting_during_a_reply_stops_it_first(client: TestClient, paid: ScriptedClient) -> None:
+    client.patch("/api/settings", json={"default_model": MODEL})
+    story = new_story(client)
+    paid.script = [Delta("word ")] * 100_000
+    body = {"text": "Go.", "expected_turn": story["turns"][0]["id"]}
+    client.post(f"/api/stories/{story['id']}/moves", json=body)
+    assert client.delete(f"/api/stories/{story['id']}").status_code == 204
+    assert client.get("/api/stories").json() == []
+
+
+def test_a_damaged_chat_can_be_deleted(client: TestClient, data: DataFolder) -> None:
+    (data.stories / "bad.story").write_bytes(b"nonsense" * 200)
+    assert client.delete("/api/stories/bad").status_code == 204
+    assert client.get("/api/stories").json() == []
+
+
+def test_a_deletion_cut_short_is_finished_at_the_next_start(
+    start_app: StartApp, paid: ScriptedClient, data: DataFolder
+) -> None:
+    client = start_app()
+    client.patch("/api/settings", json={"default_model": MODEL})
+    story_id = new_story(client)["id"]
+    play(client, story_id, "Go.")
+    start_app()
+    Library(data.stories).delete(story_id)  # and then the app dies
+    start_app()
+    assert calls(data)[0][:3] == ("deleted", "", "")
+    assert list(data.stories.iterdir()) == []
+
+
+def test_chats_from_checkpoint_1_still_open_and_play(
+    data: DataFolder, start_app: StartApp, paid: ScriptedClient
+) -> None:
+    shutil.copytree(OLD, data.root)
+    client = start_app()
+    listed = {story["id"]: story for story in client.get("/api/stories").json()}
+    assert {story["title"] for story in listed.values()} == {"The Drowned Bell", "The Last Lot"}
+    assert all(story["problem"] is None for story in listed.values())
+
+    settings = client.get("/api/settings").json()
+    assert (settings["default_model"], settings["monthly_limit_usd"]) == (MODEL, 7)
+
+    # This one's world is no longer here, and it still plays on.
+    bell = client.get("/api/stories/the-drowned-bell").json()
+    assert (bell["world"], bell["world_id"], bell["model"]) == ("The Drowned Bell", None, MODEL)
+    assert len(bell["turns"]) == 4
+    assert bell["cover"]["url"] is None
+    assert bell["spent_usd"] > 0
+    assert play(client, "the-drowned-bell", "I pull.")["type"] == "saved"
+    assert "Saltmere" in paid.requests[-1].messages[0].content
+
+    # And this one was left with a failed move.
+    lot = client.get("/api/stories/the-last-lot").json()
+    assert lot["world_id"] == "mystery"
+    move_id = lot["open_move"]["id"]
+    client.post(f"/api/stories/the-last-lot/moves/{move_id}/retry")
+    client.get(f"/api/stories/the-last-lot/moves/{move_id}/stream")
+    lot = client.patch("/api/stories/the-last-lot", json={"title": "Mine"}).json()
+    assert (lot["title"], lot["open_move"], len(lot["turns"])) == ("Mine", None, 3)
+    assert client.delete("/api/stories/the-last-lot").status_code == 204

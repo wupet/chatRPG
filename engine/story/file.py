@@ -234,6 +234,9 @@ class StoryFile:
 
     # Changing
 
+    def rename(self, title: str) -> None:
+        self._db.execute("UPDATE story SET title = ?", (title,))
+
     def begin_move(self, text: str, expected_head: int) -> Move:
         with self._transaction():
             if self.open_move():

@@ -18,3 +18,7 @@ config.toml
 .env
 .env.*
 .claude/settings.local.json
+
+# Real chats from earlier checkpoints, for testing that they still open
+!tests/fixtures/**/*.story
+!tests/fixtures/**/*.db

@@ -51,6 +51,13 @@ MIGRATIONS = [
         value TEXT NOT NULL
     ) STRICT;
     """,
+    # Each chat has its own model. Existing chats keep the one that was in use for all of them.
+    """
+    ALTER TABLE stories ADD COLUMN model TEXT;
+    UPDATE app_settings SET key = 'default_model' WHERE key = 'narrator';
+    UPDATE stories SET model =
+        (SELECT json_extract(value, '$') FROM app_settings WHERE key = 'default_model');
+    """,
 ]
 
 
@@ -69,6 +76,7 @@ def _now() -> str:
 class AppDb:
     def __init__(self, path: Path) -> None:
         self._db = sqlite3.connect(path, isolation_level=None)
+        self._db.execute("PRAGMA secure_delete = ON")  # deleted prompts leave no trace in the file
         version = self._db.execute("PRAGMA user_version").fetchone()[0]
         if version > len(MIGRATIONS):
             self._db.close()
@@ -178,12 +186,44 @@ class AppDb:
 
     # Stories
 
-    def touch_story(self, story_id: str) -> None:
+    def touch_story(self, story_id: str, default_model: str) -> None:
+        """Note that a chat was opened. The first time, it takes the default model for good."""
         self._db.execute(
-            "INSERT INTO stories VALUES (?, ?) "
-            "ON CONFLICT (id) DO UPDATE SET last_opened = excluded.last_opened",
-            (story_id, _now()),
+            "INSERT INTO stories (id, last_opened, model) VALUES (?, ?, ?) "
+            "ON CONFLICT (id) DO UPDATE SET last_opened = excluded.last_opened, "
+            "model = COALESCE(model, excluded.model)",
+            (story_id, _now(), default_model),
         )
+
+    def story_model(self, story_id: str) -> str | None:
+        row = self._db.execute("SELECT model FROM stories WHERE id = ?", (story_id,)).fetchone()
+        return row[0] if row else None
+
+    def set_story_model(self, story_id: str, model: str) -> None:
+        self._db.execute("UPDATE stories SET model = ? WHERE id = ?", (model, story_id))
+
+    def story_cost(self, story_id: str) -> float:
+        return self._db.execute(
+            "SELECT COALESCE(SUM(cost_usd), 0) FROM calls WHERE story_id = ?", (story_id,)
+        ).fetchone()[0]
+
+    def forget_story(self, story_id: str) -> None:
+        """Remove what a chat said, and keep what it cost."""
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            self._db.execute(
+                "UPDATE calls SET prompt = '', reply = '', story_id = 'deleted' WHERE story_id = ?",
+                (story_id,),
+            )
+            self._db.execute(
+                "UPDATE timings SET story_id = 'deleted' WHERE story_id = ?", (story_id,)
+            )
+            self._db.execute("DELETE FROM stories WHERE id = ?", (story_id,))
+            self._db.execute("COMMIT")
+        except BaseException:
+            if self._db.in_transaction:
+                self._db.execute("ROLLBACK")
+            raise
 
     def last_opened(self) -> dict[str, str]:
         rows: Sequence[tuple[str, str]] = self._db.execute(

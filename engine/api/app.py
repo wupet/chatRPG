@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, RootModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -29,7 +29,7 @@ from ..models.gateway import DEFAULT_MONTHLY_LIMIT, Gateway
 from ..models.openrouter import OpenRouterClient
 from ..models.practice import PracticeClient
 from ..models.profiles import PRACTICE, PROFILES, Profile
-from ..packs import load_packs
+from ..packs import COVER_TYPES, load_packs
 from ..paths import PACKS, WEB_DIST, DataFolder
 from ..story.file import (
     MoveUnfinished,
@@ -65,8 +65,13 @@ class NewMove(BaseModel):
 
 
 class SettingsChange(BaseModel):
-    narrator: str | None = None
+    default_model: str | None = None
     monthly_limit_usd: Annotated[float, Field(ge=0, le=1000, allow_inf_nan=False)] | None = None
+
+
+class StoryChange(BaseModel):
+    title: Annotated[str, Field(max_length=80), AfterValidator(_not_blank)] | None = None
+    model: str | None = None
 
 
 class PageTiming(BaseModel):
@@ -111,6 +116,8 @@ class Services:
         self.library = Library(data.stories)
         self.gateway = Gateway(clients, self.app_db)
         self.runner = TurnRunner(self.gateway, self.app_db)
+        for story_id in self.library.deleting():  # interrupted before it was finished
+            self._forget(story_id)
 
     async def close(self) -> None:
         await self.runner.close()
@@ -123,12 +130,35 @@ class Services:
         self.runner.recover(story_id, story)
         return story
 
-    def narrator(self) -> Profile:
-        return PROFILES.get(self.app_db.setting("narrator", PRACTICE.id), PRACTICE)
+    async def delete(self, story_id: str) -> None:
+        for move_id in self.runner.running(story_id):
+            await self.runner.stop(story_id, move_id)
+        self.library.delete(story_id)
+        self._forget(story_id)
+
+    def _forget(self, story_id: str) -> None:
+        self.app_db.forget_story(story_id)
+        self.library.finish_deleting(story_id)
+
+    def default_model(self) -> Profile:
+        return PROFILES.get(self.app_db.setting("default_model", PRACTICE.id), PRACTICE)
+
+    def model(self, story_id: str) -> Profile:
+        chosen = self.app_db.story_model(story_id)
+        return PROFILES.get(chosen, PRACTICE) if chosen else self.default_model()
+
+    def story_view(self, story_id: str, story: StoryFile) -> view.StoryView:
+        return view.story_view(
+            story_id,
+            story,
+            self.packs.get(story.info().pack_id),
+            model=self.model(story_id).id,
+            spent_usd=self.app_db.story_cost(story_id),
+        )
 
     def start(self, story_id: str, story: StoryFile, move_id: int) -> view.MoveView:
         move = story.move(move_id)
-        self.runner.start(story_id, story, move, self.narrator())
+        self.runner.start(story_id, story, move, self.model(story_id))
         return view.move_view(move)
 
 
@@ -189,6 +219,28 @@ def create_app(
         app.add_exception_handler(kind, on_error)
     app.add_exception_handler(RequestValidationError, on_bad_request)
 
+    # Worlds
+
+    @app.get("/api/worlds/{world_id}", response_model=view.WorldDetailsView)
+    async def read_world(world_id: str) -> view.WorldDetailsView | JSONResponse:
+        pack = services.packs.get(world_id)
+        return view.world_details(pack) if pack else _problem_response(404, "world_not_found")
+
+    @app.get("/api/worlds/{world_id}/cover", response_class=FileResponse)
+    async def read_cover(world_id: str) -> Response:
+        pack = services.packs.get(world_id)
+        if pack is None or pack.cover is None:
+            return _problem_response(404, "world_not_found")
+        # A pack may come from anyone, and an SVG can hold scripts. This stops them running.
+        return FileResponse(
+            pack.cover,
+            media_type=COVER_TYPES[pack.cover.suffix],
+            headers={
+                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
     # Reading and starting stories
 
     @app.get("/api/worlds")
@@ -203,7 +255,8 @@ def create_app(
             last = opened.get(story_id)
             try:
                 story = services.story(story_id)
-                summaries.append(view.story_summary(story_id, story, last))
+                pack = services.packs.get(story.info().pack_id)
+                summaries.append(view.story_summary(story_id, story, pack, last))
             except (StoryError, sqlite3.Error, ValueError, OSError) as error:
                 code = _problem_code(error)[1]
                 code = "story_damaged" if code == "internal" else code
@@ -218,14 +271,41 @@ def create_app(
         if pack is None:
             return _problem_response(404, "world_not_found")
         story_id, story = services.library.create(pack)
-        services.app_db.touch_story(story_id)
-        return view.story_view(story_id, story)
+        services.app_db.touch_story(story_id, services.default_model().id)
+        return services.story_view(story_id, story)
 
     @app.get("/api/stories/{story_id}")
     async def read_story(story_id: str) -> view.StoryView:
         story = services.story(story_id)
-        services.app_db.touch_story(story_id)
-        return view.story_view(story_id, story)
+        services.app_db.touch_story(story_id, services.default_model().id)
+        return services.story_view(story_id, story)
+
+    @app.patch("/api/stories/{story_id}", response_model=view.StoryView)
+    async def change_story(story_id: str, body: StoryChange) -> view.StoryView | JSONResponse:
+        story = services.story(story_id)
+        if body.model is not None:
+            if body.model not in PROFILES:
+                return _problem_response(422, "bad_request")
+            services.app_db.touch_story(story_id, services.default_model().id)
+            services.app_db.set_story_model(story_id, body.model)
+        if body.title is not None:
+            story.rename(" ".join(body.title.split()))
+        return services.story_view(story_id, story)
+
+    @app.get("/api/stories/{story_id}/suggested-name", response_model=view.NameView)
+    async def suggest_name(story_id: str) -> view.NameView | JSONResponse:
+        pack = services.packs.get(services.story(story_id).info().pack_id)
+        if pack is None:
+            return _problem_response(404, "world_not_found")
+        return view.NameView(name=pack.suggest_name(services.library.names(pack.about.id)))
+
+    @app.delete("/api/stories/{story_id}", status_code=204, response_model=None)
+    async def delete_story(story_id: str) -> JSONResponse | None:
+        try:
+            await services.delete(story_id)
+        except PermissionError:
+            return _problem_response(409, "delete_failed")
+        return None
 
     # Playing
 
@@ -271,7 +351,7 @@ def create_app(
 
     def settings_view() -> view.SettingsView:
         return view.SettingsView(
-            narrator=services.narrator().id,
+            default_model=services.default_model().id,
             models=[view.model_view(profile) for profile in PROFILES.values()],
             key_status=read_key(services.data.config)[0],
             key_file=str(services.data.config),
@@ -287,10 +367,10 @@ def create_app(
     async def change_settings(
         body: SettingsChange,
     ) -> view.SettingsView | JSONResponse:
-        if body.narrator is not None:
-            if body.narrator not in PROFILES:
+        if body.default_model is not None:
+            if body.default_model not in PROFILES:
                 return _problem_response(422, "bad_request")
-            services.app_db.set_setting("narrator", body.narrator)
+            services.app_db.set_setting("default_model", body.default_model)
         if body.monthly_limit_usd is not None:
             services.app_db.set_setting("monthly_limit_usd", body.monthly_limit_usd)
         return settings_view()
