@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import type { Move, Turn } from "../api";
-import { ModelMenu } from "../ModelMenu";
-import { Notice } from "../Notice";
+import { to } from "../routes";
+import { IconButton, Icon } from "../ui/icons";
+import { Notice } from "../ui/Notice";
+import { ChatDetails, ChatModel } from "./ChatDetails";
 import { Composer } from "./Composer";
 import { GrowingProse, Prose } from "./Prose";
 import { useSmoothText } from "./useSmoothText";
@@ -12,13 +14,13 @@ export function StoryPage({ id }: { id: string }) {
   const page = useStory(id);
   const { story, live, blocked, notice, busy } = page;
   const [restored, setRestored] = useState<{ text: string } | null>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const [details, setDetails] = useState(false);
   const last = useRef<HTMLElement>(null);
   const opened = useRef(false);
 
   const title = story?.title;
   useEffect(() => {
-    document.title = title ?? "Stories";
+    document.title = title ?? "Chat";
   }, [title]);
 
   // Bring a new turn to the top once, then leave the page still while it fills in.
@@ -36,30 +38,28 @@ export function StoryPage({ id }: { id: string }) {
   if (blocked && !story) {
     return (
       <Shell>
-        <main className="lone">
+        <div className="turns">
           <Notice problem={blocked}>
             <button type="button" className="button" onClick={() => void page.open()}>
               Try again
             </button>
-            <a className="link" href="#/">
-              Back to your stories
+            <a className="link" href={to.chats}>
+              Go to my chats
             </a>
           </Notice>
-        </main>
+        </div>
       </Shell>
     );
   }
   if (!story) {
     return (
       <Shell>
-        <main className="story" aria-busy="true">
-          <p className="visually-hidden">Opening the story</p>
-          <div className="turn skeleton" aria-hidden="true">
-            <div className="reply">
-              <i /> <i /> <i /> <i /> <i />
-            </div>
+        <div className="turns" aria-busy="true">
+          <p className="visually-hidden">Opening the chat</p>
+          <div className="skeleton" aria-hidden="true">
+            <i /> <i /> <i /> <i /> <i />
           </div>
-        </main>
+        </div>
       </Shell>
     );
   }
@@ -69,8 +69,8 @@ export function StoryPage({ id }: { id: string }) {
   const writing = live !== null && !live.saved;
 
   return (
-    <Shell title={story.title} turn={story.turns.length - 1 + (live ? 1 : 0)}>
-      <main className="story">
+    <Shell title={story.title} onDetails={() => setDetails(true)}>
+      <div className="turns">
         {story.turns.map((turn, index) => (
           <SavedTurn key={turn.id} turn={turn} last={index === lastIndex ? last : undefined} />
         ))}
@@ -98,10 +98,8 @@ export function StoryPage({ id }: { id: string }) {
             />
           </article>
         )}
-        <div ref={end} className="story-end" />
-      </main>
+      </div>
       <footer className="dock">
-        <MoreBelow end={end} />
         {notice && (
           <Notice problem={notice}>
             <button type="button" className="link" onClick={page.dismiss}>
@@ -118,27 +116,45 @@ export function StoryPage({ id }: { id: string }) {
           }
           onSend={page.send}
           onStop={page.stop}
-        />
+        >
+          <ChatModel model={story.model} onChoose={(model) => void page.change({ model })} />
+        </Composer>
       </footer>
+      {details && (
+        <ChatDetails
+          story={story}
+          turnCount={story.turns.length - 1 + (live ? 1 : 0)}
+          refresh={page.refreshDetails}
+          onRenamed={page.renamed}
+          onClose={() => setDetails(false)}
+        />
+      )}
     </Shell>
   );
 }
 
-function Shell({ title, turn, children }: { title?: string; turn?: number; children: ReactNode }) {
+function Shell({
+  title,
+  onDetails,
+  children,
+}: {
+  title?: string;
+  onDetails?: () => void;
+  children: ReactNode;
+}) {
   return (
-    <div className="page">
-      <header className="bar">
-        <a className="link" href="#/">
-          Stories
+    <main className="main story">
+      <header className="story-head">
+        <a className="icon-button back" href={to.chats} aria-label="My chats">
+          <Icon name="back" />
         </a>
-        <h1>
-          {title}
-          {!!turn && <span className="turn-count">Turn {turn}</span>}
-        </h1>
-        <ModelMenu />
+        <h1>{title}</h1>
+        <div className="story-tools">
+          {onDetails && <IconButton icon="more" label="Chat details" onClick={onDetails} />}
+        </div>
       </header>
       {children}
-    </div>
+    </main>
   );
 }
 
@@ -157,7 +173,7 @@ function SavedTurn({ turn, last }: { turn: Turn; last?: React.RefObject<HTMLElem
   return (
     <article className={last ? "turn latest" : "turn"} ref={last}>
       {turn.input !== null && <PlayerMove text={turn.input} />}
-      <div className={turn.input === null ? "reply opening" : "reply"}>
+      <div className="reply">
         <Prose text={turn.reply} />
       </div>
     </article>
@@ -205,7 +221,7 @@ function Waiting() {
   }, []);
   return (
     <div className="waiting">
-      <span className="nib" aria-hidden="true" />
+      <i aria-hidden="true" /> <i aria-hidden="true" /> <i aria-hidden="true" />
       <p className="status" role="status">
         {seconds < 5 ? (
           <span className="visually-hidden">Writing</span>
@@ -248,29 +264,5 @@ function FailedReply({
         </button>
       </Notice>
     </div>
-  );
-}
-
-/** Says that the text goes on below the edge, since the page doesn't scroll by itself. */
-function MoreBelow({ end }: { end: React.RefObject<HTMLDivElement | null> }) {
-  const [below, setBelow] = useState(false);
-  useEffect(() => {
-    const target = end.current;
-    if (!target) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry) setBelow(!entry.isIntersecting && entry.boundingClientRect.top > 0);
-    });
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [end]);
-  if (!below) return null;
-  return (
-    <button
-      type="button"
-      className="more"
-      onClick={() => window.scrollBy({ top: window.innerHeight * 0.6, behavior: "smooth" })}
-    >
-      More below
-    </button>
   );
 }

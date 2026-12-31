@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
-import { api, problemOf, type Move, type Problem, type Story, type StreamEvent, type Turn } from "../api";
+import {
+  api,
+  problemOf,
+  type Move,
+  type Problem,
+  type Story,
+  type StoryChange,
+  type StreamEvent,
+  type Turn,
+} from "../api";
 
 /** The reply being written now. */
 export interface Live {
@@ -35,6 +44,7 @@ type Action =
   | { type: "connection"; connected: boolean }
   | { type: "settled" }
   | { type: "discarded" }
+  | { type: "details"; story: Partial<Story> }
   | { type: "dismissed" };
 
 const follow = (move: Move, sentAt: number | null): Live => ({
@@ -114,10 +124,17 @@ function reduce(state: State, action: Action): State {
       return state.story
         ? { ...state, busy: false, story: { ...state.story, open_move: null } }
         : state;
+    case "details": {
+      // Everything about the chat except its turns, which this page is already following.
+      const { story } = state;
+      return story ? { ...state, busy: false, story: { ...story, ...action.story } } : state;
+    }
     case "dismissed":
       return { ...state, notice: null };
   }
 }
+
+const details = ({ title, model, spent_usd }: Story) => ({ title, model, spent_usd });
 
 const OUT_OF_DATE = ["story_moved_on", "move_unfinished", "move_not_found"];
 
@@ -225,6 +242,23 @@ export function useStory(id: string) {
         await api.discard(id, move.id);
         dispatch({ type: "discarded" });
       }),
+    /** Rename the chat or change its model. The model shows at once, before it is saved. */
+    change: async (what: StoryChange) => {
+      const before = state.story?.model;
+      if (what.model) dispatch({ type: "details", story: { model: what.model } });
+      try {
+        dispatch({ type: "details", story: details(await api.changeStory(id, what)) });
+      } catch (error) {
+        dispatch({ type: "details", story: { model: before } });
+        dispatch({ type: "refused", problem: problemOf(error) });
+      }
+    },
+    refreshDetails: () =>
+      api.story(id).then(
+        (story) => dispatch({ type: "details", story: details(story) }),
+        () => undefined, // the last known details stay up
+      ),
+    renamed: (title: string) => dispatch({ type: "details", story: { title } }),
     firstWordShown: () => {
       const sentAt = state.live?.sentAt;
       if (sentAt != null) firstWordMs.current = performance.now() - sentAt;

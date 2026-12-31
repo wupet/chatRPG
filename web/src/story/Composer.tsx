@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { IconButton } from "../ui/icons";
 
 interface Props {
   storyId: string;
@@ -9,11 +11,14 @@ interface Props {
   waitingFor: string | null;
   onSend: (text: string) => Promise<boolean>;
   onStop: () => void;
+  /** Sits below the text, before Send. */
+  children: ReactNode;
 }
 
 const touch = () => window.matchMedia("(pointer: coarse)").matches;
 
-export function Composer({ storyId, restored, writing, waitingFor, onSend, onStop }: Props) {
+export function Composer(props: Props) {
+  const { storyId, restored, writing, waitingFor, onSend, onStop, children } = props;
   const key = `draft:${storyId}`;
   const [text, setText] = useState(() => localStorage.getItem(key) ?? "");
   const [lastRestored, setLastRestored] = useState(restored);
@@ -58,37 +63,45 @@ export function Composer({ storyId, restored, writing, waitingFor, onSend, onSto
         void send();
       }}
     >
-      <div className="composer-box">
-        <textarea
-          ref={box}
-          rows={1}
-          value={text}
-          maxLength={20000}
-          aria-label="Your move"
-          aria-describedby="composer-hint"
-          placeholder="What do you do?"
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            const plainEnter = event.key === "Enter" && !event.shiftKey;
-            if (plainEnter && !event.nativeEvent.isComposing && !touch()) {
-              event.preventDefault();
-              void send();
-            }
-          }}
-        />
+      <textarea
+        ref={box}
+        rows={1}
+        value={text}
+        maxLength={20000}
+        aria-label="Your move"
+        placeholder={waitingFor ?? "What do you do?"}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          const plainEnter = event.key === "Enter" && !event.shiftKey;
+          if (plainEnter && !event.nativeEvent.isComposing && !touch()) {
+            event.preventDefault();
+            void send();
+          }
+        }}
+      />
+      <div className="composer-tools">
+        {children}
         {writing ? (
-          <button type="button" className="button quiet" onClick={onStop}>
-            Stop
-          </button>
+          <IconButton
+            key="stop"
+            icon="stop"
+            label="Stop"
+            tip="top"
+            className="send"
+            onClick={onStop}
+          />
         ) : (
-          <button type="submit" className="button" disabled={!ready}>
-            Send
-          </button>
+          <IconButton
+            key="send"
+            type="submit"
+            icon="up"
+            label="Send"
+            tip="top"
+            className="send"
+            disabled={!ready}
+          />
         )}
       </div>
-      <p id="composer-hint" className="hint">
-        {waitingFor ?? "Enter to send, Shift+Enter for a new line"}
-      </p>
     </form>
   );
 }
