@@ -33,6 +33,10 @@ def test_the_example_from_the_design() -> None:
         # Quotes inside actions.
         ('*writes "help" on the glass*', [("action", 'writes "help" on the glass')]),
         ('*says "it\'s *mine*" and leaves*', [("action", 'says "it\'s *mine*" and leaves')]),
+        (
+            '*she says "no"*, and leaves. "Fine."',
+            [("action", 'she says "no"'), ("plain", ", and leaves. "), ("speech", "Fine.")],
+        ),
         ('*mutters "no*', [("action", 'mutters "no')]),
         ("*mutters “no” twice* “Yes.”", [("action", "mutters “no” twice"), ("speech", "Yes.")]),
         # Plain text around marks.

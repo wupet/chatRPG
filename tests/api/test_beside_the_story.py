@@ -175,6 +175,39 @@ def test_a_refusal_is_named_and_never_saved(chat: Chat, paid: ScriptedClient) ->
     assert paid.requests[-1].profile.id == "gemma-4-31b"
 
 
+def test_a_refusal_after_some_narration_never_shows(chat: Chat, paid: ScriptedClient) -> None:
+    before = chat.now
+    paid.say(
+        "The door opens. She steps in.\n", "\nI'm ", "sorry, but I ", "can't write this scene."
+    )
+    move = chat.do("moves", 202, text="I go on.")
+    events = chat.client.get(f"{chat.url}/moves/{move['id']}/stream").text
+    assert "sorry" not in events
+    assert chat.now["open_move"]["problem"]["code"] == "refused"
+    assert chat.now["turns"] == before["turns"]
+    # The same start in a character's life is only held until it is clear.
+    chat.client.delete(f"{chat.url}/moves/{move['id']}")
+    paid.say("The door opens.\n\n", "I'm sorry", ", you think, and mean it.")
+    chat.say("I go on.")
+    assert chat.now["turns"][-1]["reply"].endswith("I'm sorry, you think, and mean it.")
+
+
+def test_an_age_in_one_message_counts_in_the_next(chat: Chat, paid: ScriptedClient) -> None:
+    paid.say("She nods.")
+    chat.say("The girl says that she is 14.")
+    calls = len(paid.requests)
+    ended = chat.say("I find her sexy.")
+    assert ended["move"]["problem"]["code"] == "fixed_rule"
+    assert len(paid.requests) == calls
+
+
+def test_a_changed_move_with_a_note_sends_both(chat: Chat, paid: ScriptedClient) -> None:
+    turn = chat.now["turns"][-1]
+    chat.write(f"turns/{turn['id']}/again", text="I whistle.", note="Quieter.")
+    asked = paid.requests[-1].messages[-1].content
+    assert asked.startswith("I whistle.") and "Quieter." in asked
+
+
 def test_beside_the_story_refusals_are_named_too(chat: Chat, paid: ScriptedClient) -> None:
     paid.say(REFUSAL)
     body: dict[str, Any] = {"turn_id": chat.now["turns"][-1]["id"], "words": "door"}

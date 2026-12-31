@@ -141,7 +141,7 @@ def _action_end(text: str, at: int) -> tuple[int | None, int]:
             continue
         after = at + len(text[at:]) - len(text[at:].lstrip("*"))
         if not text[at - 1].isspace():
-            opens_word = text[at - 1] in '"“«「(' and _touches(text, after)
+            opens_word = text[at - 1] in '"“«「(' and text[after : after + 1].isalnum()
             depth, last, end = (depth + 1, last, end) if opens_word else (depth - 1, at, after)
         elif _touches(text, after):
             depth += 1

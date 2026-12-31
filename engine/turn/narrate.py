@@ -58,7 +58,9 @@ def build(
         messages.append(Message("user", as_told(turn.player_input or "", turn.kind)))
         messages.append(Message("assistant", turn.reply))
     asked = as_told(move.raw_input, move.kind)
-    if move.note:
+    if move.note and not earlier_reply:
+        asked = f"{asked}\n\n[The player's note for this reply: {move.note}]"
+    elif move.note:
         messages.append(Message("user", asked))
         messages.append(Message("assistant", earlier_reply))
         asked = (

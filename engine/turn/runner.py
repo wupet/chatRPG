@@ -12,7 +12,7 @@ from typing import Literal
 from ..appdb import AppDb
 from ..models.adapter import Delta, ModelError
 from ..models.gateway import Gateway
-from ..models.limits import is_refusal, may_become_refusal
+from ..models.limits import is_refusal, undecided_from
 from ..models.profiles import Profile
 from ..story.file import Move, StoryFile, Turn
 from . import narrate
@@ -72,6 +72,14 @@ def _stop(
     except sqlite3.Error:
         log.exception("Couldn't save that a turn stopped. It is freed on the next request.")
     return TurnStopped(replace(move, status=status, partial_reply=text, problem=problem))
+
+
+def _earlier_reply(story: StoryFile, move: Move) -> str:
+    """The reply a note is about. A changed move leaves nothing for the note to refer to."""
+    if move.replaces is None:
+        return ""
+    turn = story.turns(move.replaces)[-1]
+    return turn.reply if turn.player_input == move.raw_input else ""
 
 
 class TurnRunner:
@@ -159,7 +167,7 @@ class TurnRunner:
 
         try:
             state, turns = story.before(move)
-            replaced = story.turns(move.replaces)[-1].reply if move.replaces else ""
+            replaced = _earlier_reply(story, move)
             prompt = narrate.build(
                 profile,
                 state,
@@ -176,9 +184,10 @@ class TurnRunner:
                         cut_off = item.reason == "length"
                         continue
                     text = held + item.text if live.text else (held + item.text).lstrip()
-                    # Nothing shows while the first words could still be a refusal.
-                    held = text if not live.text and may_become_refusal(text) else ""
-                    if held or not text:
+                    # Nothing shows while it could still be a refusal.
+                    ready = max(undecided_from(live.text + text) - len(live.text), 0)
+                    text, held = text[:ready], text[ready:]
+                    if not text:
                         continue
                     now = time.monotonic()
                     if first_word_ms is None:

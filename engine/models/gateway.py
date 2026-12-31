@@ -37,10 +37,12 @@ class Gateway:
         self, request: ModelRequest, *, story_id: str, move_id: int
     ) -> AsyncGenerator[Delta | Finished]:
         client = self._clients[request.profile.client]
-        # What the player and the world contribute is in the first and last messages. Everything
-        # between them has been through here before.
-        if any(breaks_fixed_rule(m.content) for m in {request.messages[0], request.messages[-1]}):
+        # The first message holds the world and the settings. The newest ones are read together,
+        # because an age can be in one and the rest in another.
+        recent = "\n".join(m.content for m in request.messages[1:][-3:])
+        if breaks_fixed_rule(request.messages[0].content) or breaks_fixed_rule(recent):
             raise ModelError("fixed_rule", billed=False)
+        asked = request.messages[-1].content
         request = replace(request, messages=with_fixed_rule(request.messages))
         try:
             call = self._db.reserve_call(
@@ -64,7 +66,7 @@ class Gateway:
                 async for item in items:
                     if isinstance(item, Delta):
                         reply.append(item.text)
-                        if breaks_fixed_rule("".join(reply)):
+                        if breaks_fixed_rule("\n".join((asked, "".join(reply)))):
                             reply.clear()  # not shown, not saved and not logged
                             raise ModelError("fixed_rule")
                     else:

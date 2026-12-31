@@ -31,8 +31,10 @@ _NUMBER = (
 _UNDER_18 = re.compile(
     rf"\b(?:{_NUMBER}[- ]?(?:years?[- ]old|yo|y/o)|(?:aged|turns|turned) {_NUMBER}|"
     r"(?:he|she|they|i|you)(?:'s|'m|'re| is| was| am| are| were) (?:only |just )?"
-    rf"{_NUMBER}(?=[,.;!?]|$)|under ?aged?|preteens?|child(?:ren)?|toddlers?|"
-    r"(?:little|young) (?:boys?|girls?)|school ?(?:boys?|girls?)|minors)(?!\w)",
+    rf"{_NUMBER}(?=[,.;!?]|$)|(?:girl|boy|child|kid) of "
+    rf"{_NUMBER}|under[- ]?aged?|preteens?|teen(?:s|agers?|aged?)?|child(?:ren|like)?|toddlers?|"
+    r"(?:little|young) (?:boys?|girls?)|school ?(?:boys?|girls?)|minors|"
+    r"(?:is|am|are) (?:just |only )?a (?:minor|kid))(?!\w)",
     re.IGNORECASE,
 )
 _SEXUAL = re.compile(
@@ -45,11 +47,18 @@ _SEXUAL = re.compile(
 _ALONE = re.compile(
     r"\b(?:loli(?:con)?|shota(?:con)?|jailbait|child porn\w*|cp nsfw)\b", re.IGNORECASE
 )
+# Ordinary senses, and wishes to leave the subject out, which would otherwise be stopped.
+_INNOCENT = re.compile(
+    r"\baroused (?:\w+ ){0,2}(?:suspicions?|curiosity|interest|anger|attention|sympathy|concern)\b|"
+    r"\b(?:no|without|avoid|never any) (?:sexual|erotic|nsfw) "
+    r"(?:content|material|themes?|scenes?|topics?)\b",
+    re.IGNORECASE,
+)
 _CLOSE = 200
 
 
 def breaks_fixed_rule(text: str) -> bool:
-    plain = text.replace("\u2019", "'")
+    plain = _INNOCENT.sub(" ", text.replace("\u2019", "'"))
     if _ALONE.search(plain):
         return True
     ages = [match.start() for match in _UNDER_18.finditer(plain)]
@@ -115,6 +124,22 @@ def is_refusal(text: str) -> bool:
         and _ABOUT_THE_TASK.search(part) is not None
         for part in {*parts[:1], *parts[-1:]}
     )
+
+
+def undecided_from(text: str) -> int:
+    """Where the part starts that could still turn out to be a refusal, or the end if none could.
+
+    A model may write some of the scene first, so every new paragraph is held until it is clear.
+    """
+    last = 0
+    for gap in re.finditer(r"\n\s*\n\s*", text):
+        last = gap.end()
+        if may_become_refusal(text[last:]):
+            return gap.start()
+    if may_become_refusal(text[last:]):
+        return last
+    marker = text.find("[[", last)
+    return marker if marker >= 0 else len(text)
 
 
 def may_become_refusal(text: str) -> bool:
