@@ -35,9 +35,9 @@
     "proof": "Unit tests cover nesting, unclosed marks and quotes inside actions",
     "checkpoint": 2,
     "command": "uv run pytest -v -p no:cacheprovider tests/unit/test_markup.py",
-    "status": "failing",
-    "evidence": null,
-    "checked": null
+    "status": "passing",
+    "evidence": "docs/evidence/markup-is-parsed-by-code.txt",
+    "checked": "2026-12-31T09:02:33+00:00"
   },
   {
     "id": "state-is-respected",
@@ -97,6 +97,6 @@
     "command": "uv run pytest -v -p no:cacheprovider tests/api/test_spending.py",
     "status": "passing",
     "evidence": "docs/evidence/spending-is-limited.txt",
-    "checked": "2026-12-31T07:11:08+00:00"
+    "checked": "2026-12-31T09:02:36+00:00"
   }
 ]
