@@ -84,6 +84,23 @@ Departures from the original design, with the reason for each. Add new ones at t
 | 41 | The isekai world replaces the fantasy world. Chats started in the old one still open. | The Drowned Bell | Peter's choice. A chat holds its own copy of its world. |
 | 42 | A world's secrets are never shown in messages, commits, pull requests or screenshots. The leak test uses a planted marker. | Not specified | Peter wants to play both worlds |
 
+## Made while building checkpoint 2
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 43 | Who controls the player's character is a story setting: strict, expand what I wrote (default) or free | The narrator chose | Peter found the story acting and speaking for the character |
+| 44 | Genres, tags and a world's choices are data with a plain meaning each, sent to the narrator as a nudge. A chat keeps its own copy, and the player can change any of it. | Tags shown to the player and never sent to the narrator | In checkpoint 1b, tags and the world's tone had no effect on the writing |
+| 45 | Important characters have a voice, wants, opinions and an attitude. The narrator gets them, and the page and the other jobs never do. | One line about each | They only reacted. The notes would also spoil a character. |
+| 46 | Code tells the narrator when a move is only a few words of speech, so that the answer is short | A fixed length | Models answered one line of talk with a full scene, whatever the instructions said |
+| 47 | Settings stay as they are now when a reply is written again or a version is chosen. Only undo brings back older ones. | Edits belong to the version they were made after | Asking for shorter replies and then a new reply would have undone the wish |
+| 48 | A new version gets its own copy of the move, which holds its note | Versions share one move | Each version can have a different note or text. Checkpoint 3 must copy the ruling, and checkpoint 4 the draw. |
+| 49 | Undone settings alone don't make a branch when something else follows | Everything undone is kept | A branch without a turn of its own would only confuse |
+| 50 | The helper outside the story can only suggest story settings. Editing facts from there waits for checkpoint 3. | It can edit facts and steer the story | There are no recorded facts to edit yet. "Notes for the narrator" covers steering. |
+| 51 | A refusal is recognized by code and held back before any of it shows. Models are also asked to answer with one fixed word when they decline. | The refusal was the reply | It must never become story text |
+| 52 | The fixed rule is sent with every call and checked by code in what the player writes, in settings and in replies. The code check knows English only. | Not specified | It is the last line of defense, not the first. In other languages the instruction and the models' own limits remain. |
+| 53 | The build targets browsers that know `light-dark()` | The bundler's default targets | The bundler replaced it with variables that follow only the computer's setting, so choosing Light did nothing. The old test read the stored setting, and the screenshots switched the whole browser. The new test measures the painted colors for each setting on a dark and a light computer. |
+| 54 | The three writing samples are one run each, unedited, in random order, with the key in its own file | Not specified | Peter judges them blind |
+
 ## Working rules
 
 These replace the matching lines in `goal-1.md`.

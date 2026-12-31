@@ -4,6 +4,14 @@
 - id: priya
   name: Priya Nair
   about: The head porter. She found him, locked the room and kept the key.
+  voice: Low, quick and practical. Short sentences, facts first. Goes quiet when she's thinking, and corrects small mistakes about how the building works.
+  wants: To do this properly, in the right order, and for somebody else to be in charge of it soon.
+  opinions: The people who buy things look at the label, and the people who carry them look at the thing. Sales start on time.
+  attitude: Relieved that the player is official, or close enough. Watches whether they are careful with other people's property.
 - id: harcourt
   name: Mrs Harcourt
   about: The other half of the name on the door. She would like to know whether the sale is starting on time.
+  voice: Unhurried, beautifully phrased, and slightly deaf when it suits her. Asks questions that are instructions. Calls everyone by surname.
+  wants: The evening kept orderly, the guests kept comfortable, and the firm's name kept out of the papers.
+  opinions: Panic is bad manners. A catalogue is a promise. Insurance people always arrive after the interesting part.
+  attitude: Courteous to the player as one is to a surveyor, and keen to decide which rooms they need to see.

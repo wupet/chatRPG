@@ -7,9 +7,11 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from .markup import Kind, parse
 from .models.profiles import Profile
 from .packs import Motif, Pack
-from .story.file import Move, StoryFile, Turn
+from .settings import Choice, Label, StorySettings, built_in, offered_choices
+from .story.file import Branch, Move, MoveKind, OocMessage, StoryFile, Turn
 from .turn.runner import Progress, TextAdded, TextSoFar, TurnSaved
 
 
@@ -21,10 +23,22 @@ class Problem(BaseModel):
     help: str
 
 
+class PartView(BaseModel):
+    """A piece of what the player wrote, without the marks that only code needs."""
+
+    kind: Kind
+    text: str
+
+
 class TurnView(BaseModel):
     id: int
     move_id: int | None
     input: str | None
+    parts: list[PartView]
+    unclosed: bool
+    """A mark in it was opened and never closed."""
+    kind: MoveKind
+    note: str
     reply: str
 
 
@@ -33,6 +47,11 @@ class MoveView(BaseModel):
 
     id: int
     input: str
+    parts: list[PartView]
+    kind: MoveKind
+    note: str
+    replaces: int | None
+    """The turn being written again, if it isn't a new one."""
     partial: str
     problem: Problem | None
 
@@ -46,6 +65,30 @@ class CoverView(BaseModel):
     motif: Motif | None
 
 
+class OptionView(BaseModel):
+    id: str
+    name: str
+    about: str
+
+
+class ChoiceView(BaseModel):
+    id: str
+    name: str
+    about: str
+    options: list[OptionView]
+
+
+class BranchView(BaseModel):
+    id: int
+    name: str
+    turn_count: int
+    last_line: str
+    kept: bool
+    """Kept when something undone was followed by something else."""
+    splits_after: int | None
+    """How many turns it shares with the current branch. Empty for the current one."""
+
+
 class StoryView(BaseModel):
     id: str
     title: str
@@ -57,6 +100,15 @@ class StoryView(BaseModel):
     spent_usd: float
     turns: list[TurnView]
     open_move: MoveView | None
+    head: int
+    """The current step, which every change has to name."""
+    undo: Literal["turn", "settings"] | None
+    redo: Literal["turn", "settings"] | None
+    versions: list[int]
+    branch_id: int
+    branches: list[BranchView]
+    settings: StorySettings
+    choices: list[ChoiceView]
 
 
 class StorySummary(BaseModel):
@@ -94,7 +146,10 @@ class WorldDetailsView(WorldView):
     tone: str
     characters: list[CharacterView]
     content_notes: list[str]
+    settings: StorySettings
+    choices: list[ChoiceView]
     suggested_settings: list[SettingView]
+    """Suggestions for options that don't exist yet."""
     author: str
     license: str
     version: str
@@ -111,7 +166,46 @@ class ModelView(BaseModel):
     needs_key: bool
 
 
+class OptionsView(BaseModel):
+    """What story settings can be chosen from, in any world."""
+
+    choices: list[ChoiceView]
+    genres: list[Label]
+    tags: list[Label]
+
+
+class DraftsView(BaseModel):
+    drafts: list[str]
+
+
+class LookupView(BaseModel):
+    text: str
+
+
+class ChangeView(BaseModel):
+    name: str
+    before: str
+    after: str
+
+
+class AsideView(BaseModel):
+    id: int
+    author: Literal["player", "guide"]
+    text: str
+    changes: list[ChangeView]
+    decision: Literal["accepted", "declined"] | None
+
+
+class JobView(BaseModel):
+    id: str
+    name: str
+    about: str
+    model: str | None
+    """Empty means the same model as the chat."""
+
+
 class SettingsView(BaseModel):
+    jobs: list[JobView]
     default_model: str
     models: list[ModelView]
     key_status: Literal["ready", "missing", "unreadable"]
@@ -176,8 +270,21 @@ _PROBLEMS: dict[str, tuple[str, str]] = {
     ),
     "rate_limited": ("The model is busy", "Wait a few seconds, then try again."),
     "refused": (
-        "The model declined to answer",
-        "Try again, change your move, or pick another model.",
+        "The model refused to write this",
+        "Nothing was added to your story. Try again, or choose another model.",
+    ),
+    "fixed_rule": (
+        "This app never writes that",
+        "Sexual content involving anyone under 18 is ruled out in every world, with every model "
+        "and every setting. If you meant something else, word it differently.",
+    ),
+    "bad_answer": (
+        "The model's answer couldn't be used",
+        "It came back in the wrong form twice. Try again, or choose another model in Settings.",
+    ),
+    "nothing_there": (
+        "That isn't there anymore",
+        "This page is up to date again.",
     ),
     "unreachable": (
         "Couldn't reach OpenRouter",
@@ -230,9 +337,25 @@ def problem(code: str) -> Problem:
     return Problem(code=code, title=title, help=help_)
 
 
+def _parts(text: str) -> list[PartView]:
+    """Stars disappear, because an action looks different anyway. The other marks stay."""
+    return [
+        PartView(kind=one.kind, text=one.source if one.kind in ("speech", "context") else one.text)
+        for one in parse(text)
+    ]
+
+
 def turn_view(turn: Turn) -> TurnView:
+    written = turn.player_input or ""
     return TurnView(
-        id=turn.node_id, move_id=turn.move_id, input=turn.player_input, reply=turn.reply
+        id=turn.node_id,
+        move_id=turn.move_id,
+        input=turn.player_input,
+        parts=_parts(written),
+        unclosed=not all(one.closed for one in parse(written)),
+        kind=turn.kind,
+        note=turn.note,
+        reply=turn.reply,
     )
 
 
@@ -241,6 +364,10 @@ def move_view(move: Move) -> MoveView:
     return MoveView(
         id=move.id,
         input=move.raw_input,
+        parts=_parts(move.raw_input),
+        kind=move.kind,
+        note=move.note,
+        replaces=move.replaces,
         partial=move.partial_reply,
         problem=problem(move.problem or "internal") if unfinished else None,
     )
@@ -250,8 +377,102 @@ def cover_view(world: str, pack: Pack | None) -> CoverView:
     return CoverView(
         url=f"/api/worlds/{pack.about.id}/cover" if pack and pack.cover else None,
         world=world,
-        genre=pack.about.tags[0] if pack and pack.about.tags else "",
+        genre=pack.settings.genre.name if pack and pack.settings.genre else "",
         motif=pack.about.cover_motif if pack else None,
+    )
+
+
+def choice_view(choice: Choice) -> ChoiceView:
+    """Without what the narrator is told, which can say more than the player should know."""
+    return ChoiceView(
+        id=choice.id,
+        name=choice.name,
+        about=choice.about,
+        options=[OptionView(id=o.id, name=o.name, about=o.about) for o in choice.options],
+    )
+
+
+def options_view(genres: list[Label], tags: list[Label]) -> OptionsView:
+    return OptionsView(
+        choices=[choice_view(one) for one in built_in().values()], genres=genres, tags=tags
+    )
+
+
+def _last_line(turns: list[Turn]) -> str:
+    paragraphs = [line for line in turns[-1].reply.splitlines() if line.strip()]
+    return _shorten(paragraphs[-1] if paragraphs else "")
+
+
+def branch_view(story: StoryFile, branch: Branch, current: list[Turn] | None) -> BranchView:
+    turns = story.turns(branch.tip if current else branch.head)
+    shared = 0
+    for one, two in zip(turns, current or [], strict=False):
+        if one.node_id != two.node_id:
+            break
+        shared += 1
+    return BranchView(
+        id=branch.id,
+        name=branch.name,
+        turn_count=len(turns) - 1,
+        last_line=_last_line(turns),
+        kept=branch.kept,
+        splits_after=max(shared - 1, 0) if current else None,
+    )
+
+
+_SAME = "Not set"
+
+
+def changes_view(
+    before: StorySettings, after: StorySettings, offered: tuple[Choice, ...]
+) -> list[ChangeView]:
+    """What a suggested change would do, in the words the settings page uses."""
+
+    def names(labels: tuple[Label, ...]) -> str:
+        return ", ".join(label.name for label in labels) or _SAME
+
+    changes: list[ChangeView] = []
+    for choice in built_in().values():
+        old, new = getattr(before, choice.id), getattr(after, choice.id)
+        if old != new:
+            changes.append(
+                ChangeView(
+                    name=choice.name,
+                    before=choice.option(old).name,
+                    after=choice.option(new).name,
+                )
+            )
+    for choice in offered:
+        old = before.choices.get(choice.id, choice.default)
+        new = after.choices.get(choice.id, choice.default)
+        if old != new:
+            changes.append(
+                ChangeView(
+                    name=choice.name,
+                    before=choice.option(old).name,
+                    after=choice.option(new).name,
+                )
+            )
+    if before.tags != after.tags:
+        changes.append(ChangeView(name="Tags", before=names(before.tags), after=names(after.tags)))
+    if before.guidance != after.guidance:
+        changes.append(
+            ChangeView(
+                name="Notes for the narrator",
+                before=before.guidance or _SAME,
+                after=after.guidance or _SAME,
+            )
+        )
+    return changes
+
+
+def aside_view(message: OocMessage, changes: list[ChangeView]) -> AsideView:
+    return AsideView(
+        id=message.id,
+        author=message.author,
+        text=message.text,
+        changes=changes,
+        decision=message.decision,
     )
 
 
@@ -260,6 +481,9 @@ def story_view(
 ) -> StoryView:
     info = story.info()
     move = story.open_move()
+    current, turns = story.branch(), story.turns()
+    undo, redo = story.next_steps()
+    state = story.state()
     return StoryView(
         id=story_id,
         title=info.title,
@@ -269,8 +493,19 @@ def story_view(
         model=model,
         started=info.created_at,
         spent_usd=spent_usd,
-        turns=[turn_view(turn) for turn in story.turns()],
+        turns=[turn_view(turn) for turn in turns],
         open_move=move_view(move) if move else None,
+        head=current.head,
+        undo=undo,
+        redo=redo,
+        versions=story.versions(),
+        branch_id=current.id,
+        branches=[
+            branch_view(story, one, None if one.id == current.id else turns)
+            for one in story.branches()
+        ],
+        settings=story.settings(),
+        choices=[choice_view(one) for one in offered_choices(state.settings)],
     )
 
 
@@ -279,7 +514,6 @@ def story_summary(
 ) -> StorySummary:
     info = story.info()
     turns = story.turns()
-    paragraphs = [line for line in turns[-1].reply.splitlines() if line.strip()]
     return StorySummary(
         id=story_id,
         title=info.title,
@@ -287,7 +521,7 @@ def story_summary(
         world_id=pack.about.id if pack else None,
         cover=cover_view(info.pack_name, pack),
         turn_count=len(turns) - 1,
-        last_line=_shorten(paragraphs[-1] if paragraphs else ""),
+        last_line=_last_line(turns),
         last_opened=last_opened,
         problem=None,
     )
@@ -322,6 +556,8 @@ def world_details(pack: Pack) -> WorldDetailsView:
         tone=about.tone,
         characters=[CharacterView(name=c.name, about=c.about) for c in pack.characters],
         content_notes=about.content_notes,
+        settings=pack.settings,
+        choices=[choice_view(one) for one in about.choices],
         suggested_settings=settings,
         author=about.author,
         license=about.license,
@@ -338,7 +574,7 @@ def world_view(pack: Pack) -> WorldView:
         id=pack.about.id,
         name=pack.about.name,
         summary=pack.about.summary,
-        tags=pack.about.tags,
+        tags=pack.labels(),
         cover=cover_view(pack.about.name, pack),
     )
 

@@ -176,6 +176,49 @@ def test_chats_from_checkpoint_1_still_open_and_play(
         assert text not in left
 
 
+def test_chats_from_checkpoint_1b_still_open_play_and_branch(
+    data: DataFolder, start_app: StartApp, paid: ScriptedClient
+) -> None:
+    shutil.copytree(OLD.with_name("checkpoint-1b"), data.root)
+    client = start_app()
+    listed = client.get("/api/stories").json()
+    assert {story["id"] for story in listed} == {"grass-and-paperwork", "the-last-lot"}
+    assert all(story["problem"] is None for story in listed)
+
+    url = "/api/stories/grass-and-paperwork"
+    before = client.get(url).json()
+    assert (before["model"], len(before["turns"]), before["undo"]) == (MODEL, 4, "turn")
+    assert (before["settings"]["player_control"], before["choices"]) == ("expand", [])
+    assert client.get(f"{url}/asides").json() == []
+    assert play(client, "grass-and-paperwork", "I knock.")["type"] == "saved"
+    assert before["turns"][1]["reply"] in [m.content for m in paid.requests[-1].messages]
+
+    def step(path: str, **body: Any) -> Any:
+        head = client.get(url).json()["head"]
+        answer = client.post(f"{url}/{path}", json={"expected_turn": head, **body})
+        assert answer.status_code < 300, answer.text
+        return answer.json()
+
+    for _ in range(4):
+        step("undo")
+    assert [t["id"] for t in step("redo")["turns"]] == [t["id"] for t in before["turns"][:2]]
+    for _ in range(3):
+        step("redo")
+    move = step(f"turns/{before['turns'][1]['id']}/again", text="Instead, I wait.")
+    client.get(f"{url}/moves/{move['id']}/stream")
+    branched = client.get(url).json()
+    assert [t["input"] for t in branched["turns"][1:]] == ["Instead, I wait."]
+    assert [b["turn_count"] for b in branched["branches"]] == [4, 1]
+
+    # This one was left with a failed move, which can still be tried again.
+    lot = client.get("/api/stories/the-last-lot").json()
+    move_id = lot["open_move"]["id"]
+    client.patch("/api/stories/the-last-lot", json={"model": MODEL})  # "[drop]" stops practice
+    client.post(f"/api/stories/the-last-lot/moves/{move_id}/retry")
+    client.get(f"/api/stories/the-last-lot/moves/{move_id}/stream")
+    assert len(client.get("/api/stories/the-last-lot").json()["turns"]) == len(lot["turns"]) + 1
+
+
 def test_a_read_only_chat_can_be_deleted(start_app: StartApp, data: DataFolder) -> None:
     client = start_app()
     file = data.stories / "backup.story"

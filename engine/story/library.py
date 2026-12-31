@@ -6,6 +6,7 @@ import sqlite3
 from pathlib import Path
 
 from ..packs import Pack
+from ..settings import StorySettings
 from .file import StoryError, StoryFile
 
 DELETING = ".deleting"
@@ -63,7 +64,7 @@ class Library:
                 found.add(info.title)
         return found
 
-    def create(self, pack: Pack) -> tuple[str, StoryFile]:
+    def create(self, pack: Pack, chosen: StorySettings | None = None) -> tuple[str, StoryFile]:
         name = re.sub(r"[^a-z0-9]+", "-", pack.about.name.lower()).strip("-") or "story"
         story_id = f"{name}-{secrets.token_hex(4)}"
         story = StoryFile.create(
@@ -73,7 +74,7 @@ class Library:
             pack_name=pack.about.name,
             pack_version=pack.about.version,
             opening=pack.opening,
-            events=pack.starting_events(),
+            events=pack.starting_events(chosen),
         )
         self._open[story_id] = story
         return story_id, story

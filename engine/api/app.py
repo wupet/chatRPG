@@ -5,6 +5,7 @@ SQLite connection per story.
 """
 
 import asyncio
+import json
 import logging
 import os
 import sqlite3
@@ -24,16 +25,19 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .. import view
 from ..appdb import AppDb
 from ..config import ensure_config, read_key
-from ..models.adapter import ModelClient
+from ..models.adapter import ModelClient, ModelError
 from ..models.gateway import DEFAULT_MONTHLY_LIMIT, Gateway
+from ..models.limits import breaks_fixed_rule
 from ..models.openrouter import OpenRouterClient
 from ..models.practice import PracticeClient
 from ..models.profiles import PRACTICE, PROFILES, Profile
-from ..packs import COVER_TYPES, load_packs
+from ..packs import COVER_TYPES, load_catalogue, load_packs
 from ..paths import PACKS, WEB_DIST, DataFolder
+from ..settings import Label, StorySettings, offered_choices
 from ..story.file import (
     MoveUnfinished,
     NoSuchMove,
+    NothingThere,
     StoryDamaged,
     StoryError,
     StoryFile,
@@ -41,6 +45,7 @@ from ..story.file import (
     StoryTooNew,
 )
 from ..story.library import Library
+from ..turn import aside
 from ..turn.runner import TurnRunner
 
 log = logging.getLogger(__name__)
@@ -55,17 +60,59 @@ def _not_blank(text: str) -> str:
     return text.strip()
 
 
+type MoveText = Annotated[str, Field(max_length=20_000), AfterValidator(_not_blank)]
+
+
 class NewStory(BaseModel):
     world_id: str
+    settings: StorySettings | None = None
 
 
-class NewMove(BaseModel):
-    text: Annotated[str, Field(max_length=20_000), AfterValidator(_not_blank)]
+class Step(BaseModel):
+    """Every change names the step it was made from, so that two tabs can't overwrite each other."""
+
     expected_turn: int
+
+
+class NewMove(Step):
+    text: MoveText
+
+
+class Again(Step):
+    """Write a turn again. With `text`, the player's move changes too."""
+
+    text: MoveText | None = None
+    note: Annotated[str, Field(max_length=2000)] = ""
+
+
+class NewSettings(Step):
+    settings: StorySettings
+
+
+class BranchChange(BaseModel):
+    name: Annotated[str, Field(max_length=60), AfterValidator(_not_blank)]
+
+
+class DraftHint(BaseModel):
+    text: Annotated[str, Field(max_length=20_000)] = ""
+
+
+class Words(BaseModel):
+    turn_id: int
+    words: Annotated[str, Field(max_length=300), AfterValidator(_not_blank)]
+
+
+class Question(BaseModel):
+    text: Annotated[str, Field(max_length=4000), AfterValidator(_not_blank)]
+
+
+class Decision(Step):
+    accept: bool
 
 
 class SettingsChange(BaseModel):
     default_model: str | None = None
+    job_models: dict[str, str | None] | None = None
     monthly_limit_usd: Annotated[float, Field(ge=0, le=1000, allow_inf_nan=False)] | None = None
 
 
@@ -76,6 +123,13 @@ class StoryChange(BaseModel):
 
 class PageTiming(BaseModel):
     first_word_ms: Annotated[int, Field(ge=0, le=3_600_000)]
+
+
+JOBS = {
+    "draft": ("Write my part", "Drafts moves for you to choose from."),
+    "aside": ("Ask outside the story", "Answers questions and suggests changes to settings."),
+    "lookup": ("Word lookup", "Explains words you select. A small model is enough."),
+}
 
 
 class StreamEventBody(RootModel[view.StreamEvent]):
@@ -90,6 +144,10 @@ def _problem_code(error: Exception) -> tuple[int, str]:
             return 409, "move_unfinished"
         case NoSuchMove():
             return 404, "move_not_found"
+        case NothingThere():
+            return 409, "nothing_there"
+        case ModelError():
+            return 502, error.problem
         case StoryDamaged():
             return 422, "story_damaged"
         case StoryTooNew():
@@ -112,6 +170,7 @@ class Services:
         ensure_config(data.config)
         self.data = data
         self.packs = load_packs(packs)
+        self.catalogue = load_catalogue(packs)
         self.app_db = AppDb(data.app_db)
         self.library = Library(data.stories)
         self.gateway = Gateway(clients, self.app_db)
@@ -151,6 +210,34 @@ class Services:
         chosen = self.app_db.story_model(story_id)
         return PROFILES.get(chosen, PRACTICE) if chosen else self.default_model()
 
+    def job_model(self, job: str, story_id: str) -> Profile:
+        chosen = self.app_db.setting("job_models", {}).get(job)
+        return PROFILES.get(chosen) or self.model(story_id)
+
+    def labels(self) -> tuple[list[Label], list[Label]]:
+        """The genres and tags on offer: the app's, every world's, and the player's own."""
+        genres = {label.name.lower(): label for label in self.catalogue.genres}
+        tags = {label.name.lower(): label for label in self.catalogue.tags}
+        own = self.app_db.setting("own_labels", {"genres": [], "tags": []})
+        for pack in self.packs.values():
+            _offer(genres, pack.settings.genre, *pack.settings.more_genres)
+            _offer(tags, *pack.settings.tags)
+        _offer(genres, *(Label.model_validate(one) for one in own["genres"]))
+        _offer(tags, *(Label.model_validate(one) for one in own["tags"]))
+        return [genres[name] for name in sorted(genres)], [tags[name] for name in sorted(tags)]
+
+    def remember_labels(self, settings: StorySettings) -> None:
+        """Offer what a player made up in their other chats too."""
+        genres, tags = ({one.name.lower() for one in kind} for kind in self.labels())
+        own = self.app_db.setting("own_labels", {"genres": [], "tags": []})
+        mine = [settings.genre] if settings.genre else []
+        new_genres = [g for g in (*mine, *settings.more_genres) if g.name.lower() not in genres]
+        new_tags = [tag for tag in settings.tags if tag.name.lower() not in tags]
+        if new_genres or new_tags:
+            own["genres"] += [one.model_dump() for one in new_genres]
+            own["tags"] += [one.model_dump() for one in new_tags]
+            self.app_db.set_setting("own_labels", own)
+
     def story_view(self, story_id: str, story: StoryFile) -> view.StoryView:
         return view.story_view(
             story_id,
@@ -164,6 +251,18 @@ class Services:
         move = story.move(move_id)
         self.runner.start(story_id, story, move, self.model(story_id))
         return view.move_view(move)
+
+
+def _offer(known: dict[str, Label], *labels: Label | None) -> None:
+    for label in labels:
+        if label:
+            known.setdefault(label.name.lower(), label)
+
+
+def _checked(settings: StorySettings) -> StorySettings:
+    if breaks_fixed_rule(settings.model_dump_json()):
+        raise ModelError("fixed_rule", billed=False)
+    return settings
 
 
 def create_app(
@@ -219,7 +318,7 @@ def create_app(
     async def on_bad_request(_: Request, error: Exception) -> JSONResponse:
         return _problem_response(422, "bad_request")
 
-    for kind in (StoryError, FileNotFoundError, sqlite3.Error, Exception):
+    for kind in (StoryError, ModelError, FileNotFoundError, sqlite3.Error, Exception):
         app.add_exception_handler(kind, on_error)
     app.add_exception_handler(RequestValidationError, on_bad_request)
 
@@ -274,7 +373,14 @@ def create_app(
         pack = services.packs.get(body.world_id)
         if pack is None:
             return _problem_response(404, "world_not_found")
-        story_id, story = services.library.create(pack)
+        if body.settings:
+            _checked(body.settings)
+        try:
+            story_id, story = services.library.create(pack, body.settings)
+        except ValueError:  # an answer this world doesn't offer
+            return _problem_response(422, "bad_request")
+        if body.settings:
+            services.remember_labels(body.settings)
         services.app_db.touch_story(story_id, services.default_model().id)
         return services.story_view(story_id, story)
 
@@ -319,6 +425,160 @@ def create_app(
         move = story.begin_move(body.text, body.expected_turn)
         return services.start(story_id, story, move.id)
 
+    @app.post("/api/stories/{story_id}/continue", status_code=202)
+    async def continue_story(story_id: str, body: Step) -> view.MoveView:
+        story = services.story(story_id)
+        move = story.begin_move("", body.expected_turn, "continue")
+        return services.start(story_id, story, move.id)
+
+    @app.post("/api/stories/{story_id}/turns/{turn_id}/again", status_code=202)
+    async def write_again(story_id: str, turn_id: int, body: Again) -> view.MoveView:
+        story = services.story(story_id)
+        move = story.begin_again(
+            turn_id, body.expected_turn, text=body.text, note=body.note.strip()
+        )
+        return services.start(story_id, story, move.id)
+
+    # Moving around the story
+
+    @app.post("/api/stories/{story_id}/undo")
+    async def undo(story_id: str, body: Step) -> view.StoryView:
+        story = services.story(story_id)
+        story.undo(body.expected_turn)
+        return services.story_view(story_id, story)
+
+    @app.post("/api/stories/{story_id}/redo")
+    async def redo(story_id: str, body: Step) -> view.StoryView:
+        story = services.story(story_id)
+        story.redo(body.expected_turn)
+        return services.story_view(story_id, story)
+
+    @app.post("/api/stories/{story_id}/turns/{turn_id}/choose")
+    async def choose_version(story_id: str, turn_id: int, body: Step) -> view.StoryView:
+        story = services.story(story_id)
+        story.choose_version(turn_id, body.expected_turn)
+        return services.story_view(story_id, story)
+
+    @app.post("/api/stories/{story_id}/branches/{branch_id}/open")
+    async def open_branch(story_id: str, branch_id: int) -> view.StoryView:
+        story = services.story(story_id)
+        story.choose_branch(branch_id)
+        return services.story_view(story_id, story)
+
+    @app.patch("/api/stories/{story_id}/branches/{branch_id}")
+    async def rename_branch(story_id: str, branch_id: int, body: BranchChange) -> view.StoryView:
+        story = services.story(story_id)
+        story.rename_branch(branch_id, " ".join(body.name.split()))
+        return services.story_view(story_id, story)
+
+    @app.put("/api/stories/{story_id}/settings", response_model=view.StoryView)
+    async def change_story_settings(
+        story_id: str, body: NewSettings
+    ) -> view.StoryView | JSONResponse:
+        story = services.story(story_id)
+        try:
+            settings = _checked(body.settings).check_choices(
+                offered_choices(story.state().settings)
+            )
+        except ValueError:
+            return _problem_response(422, "bad_request")
+        story.change_settings(settings, body.expected_turn)
+        services.remember_labels(settings)
+        return services.story_view(story_id, story)
+
+    @app.get("/api/story-options")
+    async def story_options() -> view.OptionsView:
+        return view.options_view(*services.labels())
+
+    # Beside the story. None of these changes it.
+
+    @app.post("/api/stories/{story_id}/drafts")
+    async def write_my_part(story_id: str, body: DraftHint) -> view.DraftsView:
+        story = services.story(story_id)
+        request = aside.draft_request(
+            services.job_model("draft", story_id), story.turns(), body.text
+        )
+        answer = await services.gateway.structured(request, aside.Drafts, story_id=story_id)
+        return view.DraftsView(drafts=answer.drafts)
+
+    @app.post("/api/stories/{story_id}/lookup")
+    async def look_up(story_id: str, body: Words) -> view.LookupView:
+        story = services.story(story_id)
+        if body.turn_id not in story.path_to(story.head()):
+            raise NothingThere("That turn isn't in this branch.")
+        request = aside.lookup_request(
+            services.job_model("lookup", story_id), story.turns(body.turn_id), body.words
+        )
+        return view.LookupView(text=await services.gateway.complete(request, story_id=story_id))
+
+    def asides_view(story: StoryFile) -> list[view.AsideView]:
+        now, state = story.settings(), story.state()
+        offered = offered_choices(state.settings)
+        views: list[view.AsideView] = []
+        for message in story.ooc_messages():
+            changes: list[view.ChangeView] = []
+            if message.proposal:
+                proposal = json.loads(message.proposal)
+                before = StorySettings.model_validate(proposal["before"])
+                change = aside.Change.model_validate(proposal["change"])
+                # An open suggestion is compared with today, and a settled one with back then.
+                start = before if message.decision else now
+                after = change.apply(start, offered, services.labels()[1])
+                changes = view.changes_view(start, after, offered)
+            views.append(view.aside_view(message, changes))
+        return views
+
+    @app.get("/api/stories/{story_id}/asides")
+    async def read_asides(story_id: str) -> list[view.AsideView]:
+        return asides_view(services.story(story_id))
+
+    @app.post("/api/stories/{story_id}/asides")
+    async def ask_aside(story_id: str, body: Question) -> list[view.AsideView]:
+        story = services.story(story_id)
+        settings, offered = story.settings(), offered_choices(story.state().settings)
+        request = aside.aside_request(
+            services.job_model("aside", story_id),
+            story.turns(),
+            settings,
+            offered,
+            story.ooc_messages(),
+            body.text,
+        )
+        answer = await services.gateway.structured(request, aside.AsideAnswer, story_id=story_id)
+        story = services.story(story_id)  # it may have been deleted meanwhile
+        proposal: str | None = None
+        if answer.change:
+            try:
+                after = _checked(answer.change.apply(settings, offered, services.labels()[1]))
+            except ValueError:
+                after = settings  # it suggested something that doesn't exist
+            if after != settings:
+                proposal = json.dumps(
+                    {
+                        "before": settings.model_dump(mode="json"),
+                        "change": answer.change.model_dump(mode="json"),
+                    },
+                    ensure_ascii=False,
+                )
+        story.add_ooc(body.text, answer.reply, proposal)
+        return asides_view(story)
+
+    @app.post("/api/stories/{story_id}/asides/{message_id}")
+    async def decide_aside(story_id: str, message_id: int, body: Decision) -> view.StoryView:
+        story = services.story(story_id)
+        after: StorySettings | None = None
+        if body.accept:
+            proposal = next((m.proposal for m in story.ooc_messages() if m.id == message_id), None)
+            if proposal is None:
+                raise NothingThere("There is no such suggestion.")
+            change = aside.Change.model_validate(json.loads(proposal)["change"])
+            offered = offered_choices(story.state().settings)
+            after = _checked(change.apply(story.settings(), offered, services.labels()[1]))
+        story.decide_ooc(message_id, body.expected_turn, after)
+        return services.story_view(story_id, story)
+
+    # A move that is running or unfinished
+
     @app.post("/api/stories/{story_id}/moves/{move_id}/retry", status_code=202)
     async def retry_move(story_id: str, move_id: int) -> view.MoveView:
         story = services.story(story_id)
@@ -356,6 +616,15 @@ def create_app(
     def settings_view() -> view.SettingsView:
         return view.SettingsView(
             default_model=services.default_model().id,
+            jobs=[
+                view.JobView(
+                    id=job,
+                    name=name,
+                    about=about,
+                    model=services.app_db.setting("job_models", {}).get(job),
+                )
+                for job, (name, about) in JOBS.items()
+            ],
             models=[view.model_view(profile) for profile in PROFILES.values()],
             key_status=read_key(services.data.config)[0],
             key_file=str(services.data.config),
@@ -375,6 +644,11 @@ def create_app(
             if body.default_model not in PROFILES:
                 return _problem_response(422, "bad_request")
             services.app_db.set_setting("default_model", body.default_model)
+        if body.job_models:
+            chosen = {**services.app_db.setting("job_models", {}), **body.job_models}
+            if not set(chosen) <= set(JOBS) or not set(chosen.values()) <= {None, *PROFILES}:
+                return _problem_response(422, "bad_request")
+            services.app_db.set_setting("job_models", chosen)
         if body.monthly_limit_usd is not None:
             services.app_db.set_setting("monthly_limit_usd", body.monthly_limit_usd)
         return settings_view()

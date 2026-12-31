@@ -12,6 +12,7 @@ from typing import Literal
 from ..appdb import AppDb
 from ..models.adapter import Delta, ModelError
 from ..models.gateway import Gateway
+from ..models.limits import is_refusal, undecided_from
 from ..models.profiles import Profile
 from ..story.file import Move, StoryFile, Turn
 from . import narrate
@@ -71,6 +72,14 @@ def _stop(
     except sqlite3.Error:
         log.exception("Couldn't save that a turn stopped. It is freed on the next request.")
     return TurnStopped(replace(move, status=status, partial_reply=text, problem=problem))
+
+
+def _earlier_reply(story: StoryFile, move: Move) -> str:
+    """The reply a note is about. A changed move leaves nothing for the note to refer to."""
+    if move.replaces is None:
+        return ""
+    turn = story.turns(move.replaces)[-1]
+    return turn.reply if turn.player_input == move.raw_input else ""
 
 
 class TurnRunner:
@@ -149,13 +158,24 @@ class TurnRunner:
         started = time.monotonic()
         first_word_ms: int | None = None
         cut_off = False
+        held = ""
 
         def stop(status: Literal["interrupted", "failed"], problem: str) -> None:
-            live.result = _stop(story, move, status, live.text.strip(), problem)
+            # A refusal, or text that breaks the fixed rule, never becomes part of the story.
+            text = "" if problem in ("refused", "fixed_rule") else live.text.strip()
+            live.result = _stop(story, move, status, text, problem)
 
         try:
-            turns = story.turns(move.parent_id)
-            prompt = narrate.build(profile, story.state(move.parent_id), turns, move.raw_input)
+            state, turns = story.before(move)
+            replaced = _earlier_reply(story, move)
+            prompt = narrate.build(
+                profile,
+                state,
+                turns,
+                move,
+                earlier_reply=replaced,
+                attempt=len(story.versions()) if move.replaces else 0,
+            )
             last_save = started
             stream = self._gateway.stream(prompt.request, story_id=story_id, move_id=move.id)
             async with aclosing(stream) as items:
@@ -163,7 +183,10 @@ class TurnRunner:
                     if not isinstance(item, Delta):
                         cut_off = item.reason == "length"
                         continue
-                    text = item.text if live.text else item.text.lstrip()
+                    text = held + item.text if live.text else (held + item.text).lstrip()
+                    # Nothing shows while it could still be a refusal.
+                    ready = max(undecided_from(live.text + text) - len(live.text), 0)
+                    text, held = text[:ready], text[ready:]
                     if not text:
                         continue
                     now = time.monotonic()
@@ -174,7 +197,12 @@ class TurnRunner:
                     if now - last_save > SAVE_PARTIAL_SECONDS:
                         story.save_partial(move.id, live.text)
                         last_save = now
-            reply = live.text.strip()
+            reply = (live.text + held).strip()
+            if is_refusal(reply):
+                raise ModelError("refused", "said so in words")
+            if held:
+                live.text += held
+                live.notify()
             if cut_off:
                 reply = narrate.finish_at_sentence(reply)
             if not reply:

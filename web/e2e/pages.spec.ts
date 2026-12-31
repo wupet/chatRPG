@@ -5,7 +5,14 @@ import { FIRST_REPLY_END, send, start, startNamed } from "./helpers";
 test("a world card opens its details, and a chat starts from there", async ({ page }) => {
   await page.goto("/");
   const card = page.locator(".world-card", { hasText: "The Last Lot" });
-  await expect(card.locator(".tags li")).toHaveText(["Mystery", "Modern", "Slow burn"]);
+  await expect(card.locator(".tags li")).toHaveText([
+    "Mystery",
+    "Drama",
+    "Modern",
+    "Slow burn",
+    "Locked room",
+    "Unreliable people",
+  ]);
   await expect(card.getByRole("button")).toHaveCount(0);
   await card.click();
   for (const name of ["About this world", "Characters", "Tone", "Content notes"])

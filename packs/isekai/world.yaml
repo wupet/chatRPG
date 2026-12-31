@@ -1,19 +1,49 @@
 id: isekai
 name: The Guild Says I'm Level Nine
-version: "1"
+version: "2"
 author: The engine's authors
 license: AGPL-3.0
 summary: You were reborn at level 9,999. The guild's gauge only has room for one digit, and the power had to come from someone.
-tags: [Isekai, Comedy, Overpowered hero]
+genre: Comedy
+more_genres: [Fantasy, Drama]
+tags: [Isekai, Overpowered MC, Guilds and ranks, Found family]
+blend: Comedy leads, and it is deadpan. Let the drama arrive through the same people the jokes are about, a little more often as the story goes on. Never undercut a sincere moment with a joke in the same breath.
 description: |
-  You used to inspect elevators. You died pushing a stranger out of the way, and an overworked goddess sent you on to a new life with a typing mistake in it. You can win any fight in the kingdom before it starts.
+  You used to inspect elevators. You died pushing a stranger out of the way, and an overworked goddess sent you on to a new life with a typing mistake in it. By any honest measure you are the strongest thing that ever walked into the town of Lowmarket.
 
   Nobody believes it. The Adventurers' Guild has graded you as a porter, the real heroes would like you to carry their bags, and the one clerk who suspects the truth has her own reasons for keeping quiet.
 
-  Fights are the easy part. What's hard is everything a punch can't fix: people who lean on you, people who fear you, debts, promises, and the question of whose strength you are walking around with.
+  Whether anyone can match you is for you to choose. Either way there is plenty that a punch can't fix: people who lean on you, people who fear you, debts, promises, and the question of whose strength you are walking around with.
 tone: Light and funny on the surface, warm underneath, and more serious the longer you look.
 content_notes: [Comic violence, Accidental property damage, Death and rebirth, Illness in the family]
 suggested_settings: { play_style: roleplay, world_rules: firm, chance: true }
+choices:
+  - id: strength
+    name: How strong are you, compared to everyone else?
+    about: Your number stays the same. This decides who else is out there.
+    default: above
+    options:
+      - id: above
+        name: Far above everyone
+        about: Nobody matches you. The trouble is everything else.
+        narrator: >-
+          In a contest of strength the player's character stays far above everyone. Keep such
+          contests short and let them create new problems instead of solving the story. The
+          difficulty lies where strength is no use.
+      - id: challenged
+        name: Sometimes challenged
+        about: Now and then, someone or something truly tests you.
+        narrator: >-
+          The player's character outmatches nearly everyone, but now and then someone or something
+          truly tests them, through skill, preparation or a power with rules of its own. Keep these
+          tests uncommon, let people hear of them beforehand, and let them be lost.
+      - id: equals
+        name: There are real equals
+        about: A few people can stand against you, and you will meet them.
+        narrator: >-
+          A few people in this world are a real match for the player's character, and the story will
+          bring them together. Make them people first, with names, reputations and reasons. A fight
+          with one of them is uncertain, and either side can win.
 chat_names: [Room for one digit, Grass in my hair, Porter grade, A perfectly normal number, The cracked gauge, Lunch at the arrivals desk]
 facts:
   - id: place
@@ -21,20 +51,20 @@ facts:
   - id: player
     text: The player's character was an elevator inspector in modern Earth, died saving a stranger, and was reborn this morning in a turnip field outside Lowmarket.
   - id: level
-    text: The player's character is truly level 9,999. No ordinary fight or feat of strength in this world is difficult for them.
+    text: The player's character is truly level 9,999, which is far more than people here believe a level can be.
     hardness: hard
   - id: gauge
-    text: The guild's crystal gauge can only show one digit, so it reads the player's character as level 9 out of what everyone assumes are single-digit levels. The highest reading before today was 8.
+    text: The guild's crystal gauge can only show one digit, so it reads the player's character as level 9. People assume that all levels are single digits. The highest reading before today was 8.
     hardness: hard
   - id: grade
     text: The guild has filed the player's character as porter grade, the lowest there is, until the gauge can be recalibrated.
   - id: windows
-    text: People in this world can see a small status window about themselves, and about others who allow it.
+    text: People in this world can call up a small pane of light, a status window, about themselves. They can see someone else's only if that person allows it.
   - id: control
     text: The player's character has all of the strength and very little practice. Handles, gates and furniture suffer for it.
   - id: brisa
-    text: Brisa Fenn is the guild's counter clerk, precise, dry and hard to fool. She noticed the crack in the gauge and has told nobody.
+    text: Brisa Fenn is the guild's counter clerk. She noticed the crack in the gauge and has told nobody.
   - id: aldous
     text: Aldous Fenn is Brisa's older brother and the town's level 8 hero. He has not come to work today.
   - id: ilvane
-    text: Ilvane is the goddess of arrivals. She is overworked, kind and bad at admitting mistakes.
+    text: Ilvane is the goddess of arrivals. She is far away, at her desk, and not part of ordinary scenes.

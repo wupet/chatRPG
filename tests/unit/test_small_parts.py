@@ -1,6 +1,7 @@
 import os
 import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -19,7 +20,7 @@ from engine.state.events import (
     load_event,
 )
 from engine.state.replay import replay
-from engine.story.file import Turn
+from engine.story.file import Move, Turn
 from engine.turn.narrate import DROP_BLOCK, build, finish_at_sentence
 
 
@@ -68,6 +69,10 @@ def test_events_survive_saving_and_unknown_ones_are_refused() -> None:
         load_event("something_new", 1, {})
 
 
+def written(text: str, **more: Any) -> Move:
+    return Move(9, 1, text, "running", "", None, **more)
+
+
 def test_the_narrator_gets_visible_facts_and_the_whole_recent_story() -> None:
     state = replay(
         [
@@ -76,23 +81,22 @@ def test_the_narrator_gets_visible_facts_and_the_whole_recent_story() -> None:
         ]
     )
     turns = [Turn(1, None, None, "Opening.", ""), Turn(2, 1, "I wait.", "Time passes.", "")]
-    prompt = build(PRACTICE, state, turns, "I leave.")
+    prompt = build(PRACTICE, state, turns, written("I leave."))
     assert prompt.facts_given == ["seen"]
     text = "\n".join(m.content for m in prompt.request.messages)
     assert "It rains." in text
     assert "SECRET" not in text
-    assert [m.content for m in prompt.request.messages[2:]] == [
-        "Opening.",
-        "I wait.",
-        "Time passes.",
-        "I leave.",
-    ]
+    *before, last = [m.content for m in prompt.request.messages[2:]]
+    assert before == ["Opening.", "I wait.", "Time passes."]
+    assert last.startswith("I leave.\n\n[For the narrator: ")
 
 
 def test_long_stories_drop_old_turns_in_blocks_but_keep_the_opening() -> None:
     turns = [Turn(1, None, None, "Opening.", "")]
     turns += [Turn(n, n, f"move {n}", "word " * 800, "") for n in range(2, 102)]
-    contents = [m.content for m in build(PRACTICE, replay([]), turns, "now").request.messages]
+    contents = [
+        m.content for m in build(PRACTICE, replay([]), turns, written("now")).request.messages
+    ]
     assert contents[2] == "Opening."
     first_kept = int(contents[3].split()[1])
     assert (first_kept - 2) % DROP_BLOCK == 0

@@ -1,6 +1,6 @@
 # Goal 1 plan
 
-December 30, 2026 · Status: approved. Checkpoint 1 is merged, and checkpoint 1b (design) is in review.
+December 30, 2026 · Status: approved. Checkpoint 1 is merged. Checkpoint 1b (design) and checkpoint 2 (story controls) each have an open pull request.
 
 This plan covers goal 1 only. [Section 10](#10-what-changed-in-the-design) lists what changed in the design, and `decisions.md` records each decision with its reason.
 
@@ -34,11 +34,12 @@ engine/              Python package. No genre words, enforced by a test.
   models/            Adapter, OpenRouter client, fake client, cost ledger
   prompts/           Markdown prompt templates, also scanned for genre words
   view.py            The only code that turns state into something a player can see
-  settings.py        The settings schema
+  settings.py        Story settings, with their choices in settings.yaml
   packs.py           World pack loader and validation
   api/               FastAPI routes and streaming
 web/                 TypeScript, React and Vite. API types generated from the backend.
                      src/tokens.css holds every color, type size and space.
+packs/genres.yaml    What each genre means to the narrator, and tags.yaml for tags
 packs/isekai/        world.yaml, characters.yaml, secrets.yaml, style.md, opening.md, cover image
 packs/mystery/
 storytests/          Scripted stories and the planted-error set
@@ -137,7 +138,7 @@ An unchosen version is a node that no branch leads to, so it needs no special ma
 
 - **Undoing and then writing something else** also deletes the undone turn's unchosen versions. The chosen one stays on the branch that is kept.
 - **Branching from a version** keeps it, because a branch now leads to it.
-- **Fact and setting edits made after a reply belong to that version** and come back when you switch to it. Regenerating starts without them, and the page says so first.
+- **Fact and setting edits made after a reply belong to that version** and come back when you switch to it. Story settings are different: they always stay as they are now, and only undo brings older ones back.
 - **Exporting a story** leaves unchosen versions out.
 
 **Does this weaken a guarantee? One, slightly.**
@@ -279,7 +280,8 @@ class ModelClient(Protocol):
 
 - **Two implementations:** one OpenAI-compatible client written on httpx, and one fake client that plays scripted replies, delays, errors and malformed output. A local server later needs only a different address.
 - **The narrator's model is chosen per chat**, with a default for new chats. It lives in `app.db`, so undo and branches don't change it.
-- **Eight jobs, each with its own model:** referee, reveal, narrator, extractor, checker, draft ("write my part"), out-of-character chat and setup.
+- **Nine jobs:** narrator, draft ("write my part"), out-of-character chat, word lookup, referee, reveal, extractor, checker and setup. The first four exist. The narrator uses the chat's model, and so do the others unless you choose one for them under Advanced in Settings.
+- **The fixed rule goes with every call,** whatever the job, and code also checks the player's text and the model's reply. Players and worlds can't change it, because it isn't a setting.
 - **A profile per model** sets its price, output limit, reasoning setting, structured-output mode (schema, plain JSON or prompt only), pinned host and which optional steps are on.
 - **Invalid output:** every reply is validated with Pydantic, even when the host promises a schema, because [OpenRouter says](https://openrouter.ai/docs/guides/routing/provider-selection) its routing doesn't guarantee strict enforcement. One retry includes the validation error, and after that the step counts as failed.
 - **Reasoning is off for structured jobs at first.** It adds cost, and [one outside test](https://dev.to/synthorai/deepseek-v4-flash-api-cost-thinking-mode-corrupts-strict-json-31p8) found it corrupted numbers in an earlier DeepSeek Flash model. The story tests can show whether turning it on helps.
@@ -368,18 +370,33 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 | 1. Thin slice | Repository and enforced rules, story file with the tree and events from day one, fake and OpenRouter clients, cost limit, time-to-first-word log, story page with streaming, reopening | Spending is limited |
 | 1b. Design pass | Worlds, world details, My chats, chat and Settings pages; model per chat; rename and delete; text and interface size; generated covers; panels; the isekai world | None |
 | 2. Story controls | Parser, undo, redo, branches, edit, continue, regenerate with a note, versions, drafts, out-of-character chat, model per job | Markup; undo and branches at tree level |
-| 3. World state | Events for facts and claims, referee's item check, extractor, checker, repairs, overruled text, "Check again", hardness, reveal step, state panel, both worlds, small planted-error set on all three models | Branches; undo; rejected replies; new is not wrong; secrets; any genre |
+| 3. World state | Character cards, both worlds' secrets, events for facts and claims, referee's item check, extractor, checker, repairs, overruled text, "Check again", hardness, reveal step, state panel, both worlds, small planted-error set on all three models | Branches; undo; rejected replies; new is not wrong; secrets; any genre |
 | 4. Chance and setup | Odds, shifts, skipped draws and softened stakes, reroll, presets, settings page, session zero | Odds come first |
 | 5. Story tests | Story-test command, larger planted-error set, real-model results, final report | State is respected |
 
-**Where checkpoint 2's controls go:**
+**Where checkpoint 2's controls are:**
 
-- Branch name and switcher, undo and redo: the right of the chat's header, before the details button (`.story-tools`).
-- Edit: beside your move. Versions and regenerate: a row under the newest reply.
-- Ask outside the story: beside the model below the text box. Its icon is a speech bubble next to a page, never a question mark. On a phone it keeps a visible word.
-- The full list of branches: in the chat's details.
+- The right of the chat's header: the branch and its list, once there is more than one, then undo, redo, story settings and details.
+- Beside each move: edit. Under the newest reply: versions, a new reply, one with a note, and continue.
+- Below the text box: the model, "Ask outside the story" and "Write my part". On a phone the last two keep one visible word each.
+- On a world's page: its choices, and its genres, tags and writing settings, all before starting.
 
-`docs/mockups/1b/a.html?view=story&later=1` shows them in place. Icons for all of them are in `web/src/ui/icons.tsx`.
+### Checkpoint 3 also builds
+
+**Character cards.** Clicking a name shows who they are, your relationship, and when you first and last met, or that you have only heard of them.
+
+- A card uses only what your character knows or believes. The narrator's notes on a character (voice, wants, opinions, attitude) never appear on it.
+- If two names are secretly the same person, they stay two cards until you find out. Nothing about the page, the network or the IDs may hint at it, and the leak tests check that.
+- "Met" and "heard of" come from recorded events, so undo and branches cover them.
+
+**Both worlds' secrets.** They are written in the main session, not handed to another agent.
+
+- The writer may know them and checks that each can be solved: every secret can be reached from its clues, every clue can be found, and the clues shown are enough to work it out without a guess.
+- They are never revealed in messages, summaries, pull requests, commits or screenshots. Commit messages say only that the files were added.
+- If a safety filter stops the work, it stops there and Peter is told. It isn't tried another way.
+- Chats started before then won't contain them, because a chat holds its own copy of its world.
+
+**The fixed rule** gets a test with the checker: an age stated many turns earlier, or only implied, is beyond what the text check in code can catch.
 
 **From checkpoint 3, panels show recorded numbers.** The narrator writes status windows freely until then. After that, any number the engine tracks must be filled in from recorded state, and a mismatch counts as a contradiction.
 

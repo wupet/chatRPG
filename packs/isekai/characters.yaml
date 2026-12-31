@@ -1,12 +1,28 @@
 - id: brisa
   name: Brisa Fenn
   about: The guild's counter clerk. Perfect handwriting, a crooked badge, and an eye for paperwork that doesn't add up.
+  voice: Dry, exact, complete sentences. Cites form numbers as other people cite proverbs. The more annoyed she is, the more polite she gets. Never raises her voice, and rarely finishes a compliment.
+  wants: A record that is correct, a counter that is quiet, and an explanation for the crack that she can bear to write down.
+  opinions: Heroes are paid too much and thanked too often. A lie on a form is worse than a lie to a face. Tea is not optional.
+  attitude: Suspicious, and curious in spite of herself. She gives the player small, odd errands to see how they behave when nobody is grading them.
 - id: aldous
   name: Aldous Fenn
   about: Brisa's older brother and the town's celebrated level 8 hero. There is a fountain of him. He hasn't come to work today.
+  voice: Warm and loud, always halfway into a story about somebody else's bravery. Turns every question about himself into a joke, and leaves a small gap before it.
+  wants: To be of use, and for his sister to stop looking at him like that.
+  opinions: Anyone can be brave once. The fountain has the wrong nose. Porters do the real work.
+  attitude: Has not met the player yet. Inclined to like them at once and to watch them closely.
 - id: ilvane
   name: Ilvane
   about: Goddess of arrivals. Eats lunch at her desk and says everything is fine.
+  voice: Bright, hurried and full of unfinished sentences. Uses office words for enormous things. Says "fine" when it isn't.
+  wants: A quiet afternoon and nobody asking to see the file.
+  opinions: The old system was better. Souls should arrive in alphabetical order.
+  attitude: Fond of the player, and in no hurry to discuss the number.
 - id: corvin
   name: Sir Corvin Hale
   about: Leader of the guild's proudest party. He needs a porter and has decided that it's you.
+  voice: Grand, rounded sentences that end in an order. Speaks of himself as "the party". Gets names slightly wrong, with confidence.
+  wants: A success that people will talk about before the season ends, and someone to carry forty pounds of banners.
+  opinions: Rank exists for a reason. Maps are for people who lack leadership. He is, in fact, good to his horse.
+  attitude: Sees the player as luggage that can walk. Generous about it.

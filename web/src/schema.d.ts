@@ -126,6 +126,228 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stories/{story_id}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Continue Story */
+        post: operations["continue_story_api_stories__story_id__continue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/turns/{turn_id}/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write Again */
+        post: operations["write_again_api_stories__story_id__turns__turn_id__again_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo */
+        post: operations["undo_api_stories__story_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redo */
+        post: operations["redo_api_stories__story_id__redo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/turns/{turn_id}/choose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose Version */
+        post: operations["choose_version_api_stories__story_id__turns__turn_id__choose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/branches/{branch_id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Branch */
+        post: operations["open_branch_api_stories__story_id__branches__branch_id__open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/branches/{branch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename Branch */
+        patch: operations["rename_branch_api_stories__story_id__branches__branch_id__patch"];
+        trace?: never;
+    };
+    "/api/stories/{story_id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Story Settings */
+        put: operations["change_story_settings_api_stories__story_id__settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/story-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Story Options */
+        get: operations["story_options_api_story_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write My Part */
+        post: operations["write_my_part_api_stories__story_id__drafts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look Up */
+        post: operations["look_up_api_stories__story_id__lookup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/asides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Asides */
+        get: operations["read_asides_api_stories__story_id__asides_get"];
+        put?: never;
+        /** Ask Aside */
+        post: operations["ask_aside_api_stories__story_id__asides_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/asides/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Aside */
+        post: operations["decide_aside_api_stories__story_id__asides__message_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stories/{story_id}/moves/{move_id}/retry": {
         parameters: {
             query?: never;
@@ -233,12 +455,82 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Again
+         * @description Write a turn again. With `text`, the player's move changes too.
+         */
+        Again: {
+            /** Expected Turn */
+            expected_turn: number;
+            text?: components["schemas"]["MoveText"] | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** AsideView */
+        AsideView: {
+            /** Id */
+            id: number;
+            /**
+             * Author
+             * @enum {string}
+             */
+            author: "player" | "guide";
+            /** Text */
+            text: string;
+            /** Changes */
+            changes: components["schemas"]["ChangeView"][];
+            /** Decision */
+            decision: ("accepted" | "declined") | null;
+        };
+        /** BranchChange */
+        BranchChange: {
+            /** Name */
+            name: string;
+        };
+        /** BranchView */
+        BranchView: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Turn Count */
+            turn_count: number;
+            /** Last Line */
+            last_line: string;
+            /** Kept */
+            kept: boolean;
+            /** Splits After */
+            splits_after: number | null;
+        };
+        /** ChangeView */
+        ChangeView: {
+            /** Name */
+            name: string;
+            /** Before */
+            before: string;
+            /** After */
+            after: string;
+        };
         /** CharacterView */
         CharacterView: {
             /** Name */
             name: string;
             /** About */
             about: string;
+        };
+        /** ChoiceView */
+        ChoiceView: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+            /** Options */
+            options: components["schemas"]["OptionView"][];
         };
         /**
          * CoverView
@@ -254,6 +546,13 @@ export interface components {
             /** Motif */
             motif: ("arches" | "leaves" | "orbits" | "peaks" | "rays" | "threads" | "waves" | "windows") | null;
         };
+        /** Decision */
+        Decision: {
+            /** Expected Turn */
+            expected_turn: number;
+            /** Accept */
+            accept: boolean;
+        };
         /** DeltaEvent */
         DeltaEvent: {
             /**
@@ -261,6 +560,48 @@ export interface components {
              * @enum {string}
              */
             type: "delta";
+            /** Text */
+            text: string;
+        };
+        /** DraftHint */
+        DraftHint: {
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /** DraftsView */
+        DraftsView: {
+            /** Drafts */
+            drafts: string[];
+        };
+        /** JobView */
+        JobView: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+            /** Model */
+            model: string | null;
+        };
+        /**
+         * Label
+         * @description A genre or a tag, with what it means here in plain words.
+         */
+        Label: {
+            /** Name */
+            name: string;
+            /**
+             * Meaning
+             * @default
+             */
+            meaning: string;
+        };
+        /** LookupView */
+        LookupView: {
             /** Text */
             text: string;
         };
@@ -275,6 +616,7 @@ export interface components {
             /** Needs Key */
             needs_key: boolean;
         };
+        MoveText: string;
         /**
          * MoveView
          * @description A move with no saved reply yet. `problem` is empty while it is being written.
@@ -284,6 +626,17 @@ export interface components {
             id: number;
             /** Input */
             input: string;
+            /** Parts */
+            parts: components["schemas"]["PartView"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "say" | "continue";
+            /** Note */
+            note: string;
+            /** Replaces */
+            replaces: number | null;
             /** Partial */
             partial: string;
             problem: components["schemas"]["Problem"] | null;
@@ -295,20 +648,60 @@ export interface components {
         };
         /** NewMove */
         NewMove: {
-            /** Text */
-            text: string;
             /** Expected Turn */
             expected_turn: number;
+            text: components["schemas"]["MoveText"];
+        };
+        /** NewSettings */
+        NewSettings: {
+            /** Expected Turn */
+            expected_turn: number;
+            settings: components["schemas"]["StorySettings"];
         };
         /** NewStory */
         NewStory: {
             /** World Id */
             world_id: string;
+            settings?: components["schemas"]["StorySettings"] | null;
+        };
+        /** OptionView */
+        OptionView: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+        };
+        /**
+         * OptionsView
+         * @description What story settings can be chosen from, in any world.
+         */
+        OptionsView: {
+            /** Choices */
+            choices: components["schemas"]["ChoiceView"][];
+            /** Genres */
+            genres: components["schemas"]["Label"][];
+            /** Tags */
+            tags: components["schemas"]["Label"][];
         };
         /** PageTiming */
         PageTiming: {
             /** First Word Ms */
             first_word_ms: number;
+        };
+        /**
+         * PartView
+         * @description A piece of what the player wrote, without the marks that only code needs.
+         */
+        PartView: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "plain" | "action" | "speech" | "context";
+            /** Text */
+            text: string;
         };
         /**
          * Problem
@@ -321,6 +714,11 @@ export interface components {
             title: string;
             /** Help */
             help: string;
+        };
+        /** Question */
+        Question: {
+            /** Text */
+            text: string;
         };
         /** SavedEvent */
         SavedEvent: {
@@ -342,11 +740,17 @@ export interface components {
         SettingsChange: {
             /** Default Model */
             default_model?: string | null;
+            /** Job Models */
+            job_models?: {
+                [key: string]: string | null;
+            } | null;
             /** Monthly Limit Usd */
             monthly_limit_usd?: number | null;
         };
         /** SettingsView */
         SettingsView: {
+            /** Jobs */
+            jobs: components["schemas"]["JobView"][];
             /** Default Model */
             default_model: string;
             /** Models */
@@ -373,6 +777,14 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * Step
+         * @description Every change names the step it was made from, so that two tabs can't overwrite each other.
+         */
+        Step: {
+            /** Expected Turn */
+            expected_turn: number;
+        };
         /** StoppedEvent */
         StoppedEvent: {
             /**
@@ -388,6 +800,52 @@ export interface components {
             title?: string | null;
             /** Model */
             model?: string | null;
+        };
+        /** StorySettings */
+        StorySettings: {
+            genre?: components["schemas"]["Label"] | null;
+            /**
+             * More Genres
+             * @default []
+             */
+            more_genres: components["schemas"]["Label"][];
+            /**
+             * Tags
+             * @default []
+             */
+            tags: components["schemas"]["Label"][];
+            /**
+             * Blend
+             * @default
+             */
+            blend: string;
+            /**
+             * Player Control
+             * @default expand
+             */
+            player_control: string;
+            /**
+             * Length
+             * @default natural
+             */
+            length: string;
+            /**
+             * Description
+             * @default balanced
+             */
+            description: string;
+            /**
+             * Guidance
+             * @default
+             */
+            guidance: string;
+            /**
+             * Choices
+             * @default {}
+             */
+            choices: {
+                [key: string]: string;
+            };
         };
         /** StorySummary */
         StorySummary: {
@@ -428,6 +886,21 @@ export interface components {
             /** Turns */
             turns: components["schemas"]["TurnView"][];
             open_move: components["schemas"]["MoveView"] | null;
+            /** Head */
+            head: number;
+            /** Undo */
+            undo: ("turn" | "settings") | null;
+            /** Redo */
+            redo: ("turn" | "settings") | null;
+            /** Versions */
+            versions: number[];
+            /** Branch Id */
+            branch_id: number;
+            /** Branches */
+            branches: components["schemas"]["BranchView"][];
+            settings: components["schemas"]["StorySettings"];
+            /** Choices */
+            choices: components["schemas"]["ChoiceView"][];
         };
         StreamEvent: components["schemas"]["SnapshotEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["SavedEvent"] | components["schemas"]["StoppedEvent"];
         /**
@@ -443,8 +916,26 @@ export interface components {
             move_id: number | null;
             /** Input */
             input: string | null;
+            /** Parts */
+            parts: components["schemas"]["PartView"][];
+            /** Unclosed */
+            unclosed: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "say" | "continue";
+            /** Note */
+            note: string;
             /** Reply */
             reply: string;
+        };
+        /** Words */
+        Words: {
+            /** Turn Id */
+            turn_id: number;
+            /** Words */
+            words: string;
         };
         /** WorldDetailsView */
         WorldDetailsView: {
@@ -465,6 +956,9 @@ export interface components {
             characters: components["schemas"]["CharacterView"][];
             /** Content Notes */
             content_notes: string[];
+            settings: components["schemas"]["StorySettings"];
+            /** Choices */
+            choices: components["schemas"]["ChoiceView"][];
             /** Suggested Settings */
             suggested_settings: components["schemas"]["SettingView"][];
             /** Author */
@@ -794,6 +1288,487 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoveView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    continue_story_api_stories__story_id__continue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Step"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    write_again_api_stories__story_id__turns__turn_id__again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+                turn_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Again"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_api_stories__story_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Step"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    redo_api_stories__story_id__redo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Step"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    choose_version_api_stories__story_id__turns__turn_id__choose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+                turn_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Step"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    open_branch_api_stories__story_id__branches__branch_id__open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+                branch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rename_branch_api_stories__story_id__branches__branch_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+                branch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_story_settings_api_stories__story_id__settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    story_options_api_story_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionsView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    write_my_part_api_stories__story_id__drafts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftHint"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftsView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    look_up_api_stories__story_id__lookup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Words"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_asides_api_stories__story_id__asides_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AsideView"][];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ask_aside_api_stories__story_id__asides_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Question"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AsideView"][];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    decide_aside_api_stories__story_id__asides__message_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryView"];
                 };
             };
             /** @description Client Error */

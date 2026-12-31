@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { IconButton } from "../ui/icons";
+import { WriteMyPart } from "./Beside";
 
 interface Props {
   storyId: string;
@@ -23,6 +24,8 @@ export function Composer(props: Props) {
   const [text, setText] = useState(() => localStorage.getItem(key) ?? "");
   const [lastRestored, setLastRestored] = useState(restored);
   const [sending, setSending] = useState(false);
+  /** What was typed before a draft took its place. */
+  const [mine, setMine] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
   if (restored !== lastRestored) {
@@ -50,7 +53,10 @@ export function Composer(props: Props) {
     if (!ready) return;
     setSending(true);
     // The text stays in the box until the server has saved it.
-    if (await onSend(text)) setText((now) => (now === text ? "" : now));
+    if (await onSend(text)) {
+      setText((now) => (now === text ? "" : now));
+      setMine(null);
+    }
     setSending(false);
     if (!touch()) box.current?.focus({ preventScroll: true });
   }
@@ -79,8 +85,31 @@ export function Composer(props: Props) {
           }
         }}
       />
+      {mine !== null && (
+        <button
+          type="button"
+          className="link put-back"
+          onClick={() => {
+            setText(mine);
+            setMine(null);
+          }}
+        >
+          Put my own text back
+        </button>
+      )}
       <div className="composer-tools">
         {children}
+        {!writing && !waitingFor && (
+          <WriteMyPart
+            storyId={storyId}
+            text={text}
+            onChoose={(draft) => {
+              setMine(text.trim() ? text : null);
+              setText(draft);
+              box.current?.focus({ preventScroll: true });
+            }}
+          />
+        )}
         {writing ? (
           <IconButton
             key="stop"

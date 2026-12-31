@@ -1,0 +1,154 @@
+"""The jobs beside the story: drafts for the player, word lookup, and the chat about the story.
+
+None of them writes to the story. They get what the player has already seen and nothing else, so
+they have nothing to give away: no recorded facts, and no notes on how to play the characters.
+"""
+
+import json
+from collections.abc import Sequence
+from string import Template
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from ..models.adapter import Message, ModelRequest
+from ..models.profiles import Profile
+from ..paths import PROMPTS
+from ..settings import Choice, Label, Paragraph, Short, StorySettings, built_in
+from ..story.file import OocMessage, Turn
+
+STORY_CHARACTERS = 24_000
+PASSAGE_CHARACTERS = 6_000
+ASIDES_SENT = 12
+
+type Draft = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class Drafts(BaseModel):
+    drafts: Annotated[list[Draft], Field(min_length=2, max_length=4)]
+
+
+class Change(BaseModel):
+    """What the helper may suggest. The player decides, and code checks it both times."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    player_control: str | None = None
+    length: str | None = None
+    description: str | None = None
+    guidance: Paragraph | None = None
+    add_tags: list[Short] = []
+    remove_tags: list[str] = []
+    choices: dict[str, str] = {}
+
+    def apply(
+        self, settings: StorySettings, offered: tuple[Choice, ...], known: Sequence[Label]
+    ) -> StorySettings:
+        meanings = {label.name.lower(): label for label in known}
+        gone = {name.lower() for name in self.remove_tags}
+        kept = [tag for tag in settings.tags if tag.name.lower() not in gone]
+        have = {tag.name.lower() for tag in kept}
+        added = [
+            meanings.get(name.lower(), Label(name=name))
+            for name in self.add_tags
+            if name.lower() not in have
+        ]
+        simple = self.model_dump(
+            include={"player_control", "length", "description", "guidance"}, exclude_none=True
+        )
+        merged = {
+            **settings.model_dump(),
+            **simple,
+            "tags": [tag.model_dump() for tag in (*kept, *added)],
+            "choices": {**settings.choices, **self.choices},
+        }
+        return StorySettings.model_validate(merged).check_choices(offered)
+
+
+class AsideAnswer(BaseModel):
+    reply: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    change: Change | None = None
+
+
+def _prompt(name: str, **values: str) -> str:
+    return Template((PROMPTS / f"{name}.md").read_text("utf-8")).substitute(values)
+
+
+def story_so_far(turns: Sequence[Turn], limit: int) -> str:
+    """The newest part of the story, as the player reads it."""
+    parts: list[str] = []
+    size = 0
+    for turn in reversed(turns):
+        mine = f"[The player's move] {turn.player_input}\n\n" if turn.player_input else ""
+        part = mine + turn.reply
+        size += len(part)
+        if parts and size > limit:
+            break
+        parts.insert(0, part)
+    return "\n\n".join(parts)
+
+
+def draft_request(profile: Profile, turns: Sequence[Turn], hint: str) -> ModelRequest:
+    asked = f"- The player has started on this, so build on it: {hint}" if hint.strip() else ""
+    return ModelRequest(
+        "draft",
+        profile,
+        (
+            Message("system", _prompt("draft", hint=asked)),
+            Message("user", story_so_far(turns, STORY_CHARACTERS)),
+        ),
+    )
+
+
+def lookup_request(profile: Profile, turns: Sequence[Turn], words: str) -> ModelRequest:
+    """`turns` ends with the turn that the words are in, so nothing later is given away."""
+    passage = story_so_far(turns, PASSAGE_CHARACTERS)
+    return ModelRequest(
+        "lookup",
+        profile,
+        (Message("system", _prompt("lookup", passage=passage)), Message("user", words)),
+    )
+
+
+def aside_request(
+    profile: Profile,
+    turns: Sequence[Turn],
+    settings: StorySettings,
+    offered: tuple[Choice, ...],
+    before: Sequence[OocMessage],
+    question: str,
+) -> ModelRequest:
+    def options(choice: Choice, now: str) -> str:
+        listed = "; ".join(f'"{one.id}" ({one.name})' for one in choice.options)
+        return f'- "{choice.id}" ({choice.name}), now "{now}". One of: {listed}'
+
+    lines = [options(one, getattr(settings, one.id)) for one in built_in().values()]
+    lines.append(f'- "guidance", now {json.dumps(settings.guidance, ensure_ascii=False)}')
+    lines += [
+        f'- in "choices": {options(one, settings.choices.get(one.id, one.default))[2:]}'
+        for one in offered
+    ]
+    labels = [*([settings.genre] if settings.genre else []), *settings.more_genres, *settings.tags]
+    system = _prompt(
+        "aside",
+        settings="\n".join(lines),
+        genre=", ".join(label.name for label in labels) or "none chosen",
+        keys=", ".join(Change.model_fields),
+    )
+    messages = [
+        Message("system", system),
+        Message("user", f"The story so far:\n\n{story_so_far(turns, STORY_CHARACTERS)}"),
+        Message("assistant", '{"reply": "I have read it. What would you like?", "change": null}'),
+    ]
+    for one in before[-ASIDES_SENT:]:
+        if one.author == "player":
+            messages.append(Message("user", one.text))
+        else:
+            messages.append(
+                Message(
+                    "assistant",
+                    json.dumps({"reply": one.text, "change": None}, ensure_ascii=False),
+                )
+            )
+    messages.append(Message("user", question))
+    return ModelRequest("aside", profile, tuple(messages))

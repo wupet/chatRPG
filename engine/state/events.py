@@ -25,19 +25,34 @@ class DetailAdded(_Event):
     source: str
 
 
+class CharacterAdded(_Event):
+    """Someone in the story. Everything after `about` is for the narrator, to be shown in how
+    they behave. It isn't secret, but the page never shows it.
+    """
+
+    type: Literal["character_added"] = "character_added"
+    character_id: str
+    name: str
+    about: str
+    voice: str = ""
+    wants: str = ""
+    opinions: str = ""
+    attitude: str = ""
+
+
 class SettingChanged(_Event):
     type: Literal["setting_changed"] = "setting_changed"
     key: str
     value: str
 
 
-type Event = Annotated[DetailAdded | SettingChanged, Field(discriminator="type")]
+type Event = Annotated[DetailAdded | CharacterAdded | SettingChanged, Field(discriminator="type")]
 
 # The version each type is written with today. When a payload changes shape, raise the number
 # and teach `load_event` to upgrade the older one.
-VERSIONS: dict[str, int] = {"detail_added": 1, "setting_changed": 1}
+VERSIONS: dict[str, int] = {"detail_added": 1, "character_added": 1, "setting_changed": 1}
 
-_adapter: TypeAdapter[DetailAdded | SettingChanged] = TypeAdapter(Event)
+_adapter: TypeAdapter[DetailAdded | CharacterAdded | SettingChanged] = TypeAdapter(Event)
 
 
 class UnknownEvent(ValueError):
