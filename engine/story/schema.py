@@ -67,4 +67,27 @@ MIGRATIONS: list[str] = [
     CREATE TRIGGER moves_done_never_change BEFORE UPDATE ON moves WHEN OLD.status = 'done'
         BEGIN SELECT RAISE(ABORT, 'finished moves never change'); END;
     """,
+    # Branches, versions, notes, and the chat about the story.
+    """
+    ALTER TABLE story ADD COLUMN branch_id INTEGER NOT NULL DEFAULT 1;
+    -- 1 for a branch that undo and then writing something else left behind.
+    ALTER TABLE branches ADD COLUMN kept INTEGER NOT NULL DEFAULT 0;
+    -- Versions of one turn share the ID of the first. Empty means that this is the first.
+    ALTER TABLE nodes ADD COLUMN version_of INTEGER;
+
+    ALTER TABLE moves ADD COLUMN kind TEXT NOT NULL DEFAULT 'say'
+        CHECK (kind IN ('say', 'continue'));
+    -- The turn this move writes again. The note asks for something different this time.
+    ALTER TABLE moves ADD COLUMN replaces INTEGER;
+    ALTER TABLE moves ADD COLUMN note TEXT NOT NULL DEFAULT '';
+
+    CREATE TABLE ooc_messages (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at TEXT NOT NULL,
+        author     TEXT NOT NULL CHECK (author IN ('player', 'guide')),
+        text       TEXT NOT NULL,
+        proposal   TEXT CHECK (proposal IS NULL OR json_valid(proposal)),
+        decision   TEXT CHECK (decision IN ('accepted', 'declined'))
+    ) STRICT;
+    """,
 ]

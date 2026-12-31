@@ -1,19 +1,26 @@
-"""One story, in one SQLite file. Every change is a single transaction."""
+"""One story, in one SQLite file. Every change is a single transaction.
+
+One rule covers the turn tree: a turn that something follows never changes. Until then its replies
+are versions to switch between. Changing an earlier turn makes a branch instead.
+"""
 
 import json
+import re
 import sqlite3
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+from ..settings import StorySettings, read_settings, setting_events
 from ..state.events import Event, UnknownEvent, dump_event, load_event
 from ..state.replay import State, replay
 from .schema import APPLICATION_ID, MIGRATIONS
 
 MoveStatus = Literal["running", "interrupted", "failed", "done"]
+MoveKind = Literal["say", "continue"]
 
 
 class StoryError(Exception):
@@ -40,6 +47,10 @@ class NoSuchMove(StoryError):
     pass
 
 
+class NothingThere(StoryError):
+    """Nothing to undo or redo, or a turn, version or branch that isn't there."""
+
+
 @dataclass(frozen=True)
 class StoryInfo:
     title: str
@@ -57,6 +68,8 @@ class Turn:
     player_input: str | None
     reply: str
     created_at: str
+    kind: MoveKind = "say"
+    note: str = ""
 
 
 @dataclass(frozen=True)
@@ -67,6 +80,28 @@ class Move:
     status: MoveStatus
     partial_reply: str
     problem: str | None
+    kind: MoveKind = "say"
+    replaces: int | None = None
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class Branch:
+    id: int
+    name: str
+    head: int
+    tip: int
+    kept: bool
+    """True if undoing and then writing something else left it behind."""
+
+
+@dataclass(frozen=True)
+class OocMessage:
+    id: int
+    author: Literal["player", "guide"]
+    text: str
+    proposal: str | None
+    decision: Literal["accepted", "declined"] | None
 
 
 def now() -> str:
@@ -101,7 +136,8 @@ class StoryFile:
             story._migrate()
             with story._transaction():
                 story._db.execute(
-                    "INSERT INTO story VALUES (1, ?, ?, ?, ?, ?)",
+                    "INSERT INTO story (id, title, pack_id, pack_name, pack_version, created_at) "
+                    "VALUES (1, ?, ?, ?, ?, ?)",
                     (title, pack_id, pack_name, pack_version, now()),
                 )
                 root = story._add_node(None, "root", None, opening, [], events)
@@ -179,11 +215,112 @@ class StoryFile:
             raise StoryDamaged("The story file is empty.")
         return StoryInfo(*row)
 
-    def head(self) -> int:
-        row = self._db.execute("SELECT head FROM branches WHERE id = 1").fetchone()
+    def branch(self) -> Branch:
+        """The branch the story is on now."""
+        row = self._db.execute(
+            f"SELECT {_BRANCH} FROM branches WHERE id = (SELECT branch_id FROM story)"
+        ).fetchone()
         if row is None:
             raise StoryDamaged("The story file has no current turn.")
+        return _branch(row)
+
+    def branches(self) -> list[Branch]:
+        rows = self._db.execute(f"SELECT {_BRANCH} FROM branches ORDER BY id")
+        return [_branch(row) for row in rows]
+
+    def head(self) -> int:
+        return self.branch().head
+
+    def path_to(self, node_id: int) -> list[int]:
+        """Every node from the opening to this one, oldest first."""
+        rows = self._db.execute(
+            """
+            WITH RECURSIVE path (id, parent_id, depth) AS (
+                SELECT id, parent_id, 0 FROM nodes WHERE id = ?
+                UNION ALL
+                SELECT n.id, n.parent_id, depth + 1 FROM nodes n JOIN path p ON n.id = p.parent_id
+            )
+            SELECT id FROM path ORDER BY depth DESC
+            """,
+            (node_id,),
+        )
+        return [row[0] for row in rows]
+
+    def _kind(self, node_id: int) -> str:
+        return self._db.execute("SELECT kind FROM nodes WHERE id = ?", (node_id,)).fetchone()[0]
+
+    def _parent(self, node_id: int) -> int:
+        row = self._db.execute("SELECT parent_id FROM nodes WHERE id = ?", (node_id,)).fetchone()
+        if row is None or row[0] is None:
+            raise NothingThere("The opening can't be changed or undone.")
         return row[0]
+
+    def _current_turn(self, node_id: int | None = None) -> int:
+        """The newest turn at or before a node, skipping changes to settings."""
+        at = self.head() if node_id is None else node_id
+        while self._kind(at) == "edit":
+            at = self._parent(at)
+        return at
+
+    def _below(self, node_id: int) -> list[int]:
+        """Everything after a node, on any branch, oldest first."""
+        rows = self._db.execute(
+            """
+            WITH RECURSIVE below (id) AS (
+                SELECT id FROM nodes WHERE parent_id = ?
+                UNION ALL
+                SELECT n.id FROM nodes n JOIN below b ON n.parent_id = b.id
+            )
+            SELECT id FROM below ORDER BY id
+            """,
+            (node_id,),
+        )
+        return [row[0] for row in rows]
+
+    def _is_followed(self, node_id: int) -> bool:
+        return any(self._kind(node) == "turn" for node in self._below(node_id))
+
+    def _first_version(self, node_id: int) -> int:
+        return self._db.execute(
+            "SELECT COALESCE(version_of, id) FROM nodes WHERE id = ?", (node_id,)
+        ).fetchone()[0]
+
+    def _all_versions(self, node_id: int) -> list[int]:
+        rows = self._db.execute(
+            "SELECT id FROM nodes WHERE kind = 'turn' AND COALESCE(version_of, id) = ? ORDER BY id",
+            (self._first_version(node_id),),
+        )
+        return [row[0] for row in rows]
+
+    def versions(self) -> list[int]:
+        """The replies to switch between, oldest first. Only the newest turn can have several."""
+        turn = self._current_turn()
+        if self._kind(turn) == "root" or self._is_followed(turn):
+            return []
+        return self._all_versions(turn)
+
+    def next_steps(self) -> tuple[Literal["turn", "settings"] | None, ...]:
+        """What undo would take back and what redo would bring back."""
+        branch = self.branch()
+        ahead = self._ahead(branch)
+
+        def what(node: int) -> Literal["turn", "settings"] | None:
+            kind = self._kind(node)
+            return None if kind == "root" else "settings" if kind == "edit" else "turn"
+
+        return what(branch.head), what(ahead[0]) if ahead else None
+
+    def settings(self, node_id: int | None = None) -> StorySettings:
+        return read_settings(self.state(node_id).settings)
+
+    def before(self, move: Move) -> tuple[State, list[Turn]]:
+        """What the narrator starts from: the story up to the move, with today's settings.
+
+        Undo is the only thing that brings back older settings.
+        """
+        state = self.state(move.parent_id)
+        settings = {**state.settings, **self.state().settings}
+        return replace(state, settings=settings), self.turns(move.parent_id)
 
     def turns(self, node_id: int | None = None) -> list[Turn]:
         """The path from the opening to a node, oldest first."""
@@ -194,9 +331,10 @@ class StoryFile:
                 UNION ALL
                 SELECT n.id, n.parent_id, depth + 1 FROM nodes n JOIN path p ON n.id = p.parent_id
             )
-            SELECT n.id, n.move_id, m.raw_input, n.reply_text, n.created_at
+            SELECT n.id, n.move_id, m.raw_input, n.reply_text, n.created_at,
+                   COALESCE(m.kind, 'say'), COALESCE(m.note, '')
             FROM path JOIN nodes n ON n.id = path.id LEFT JOIN moves m ON m.id = n.move_id
-            ORDER BY depth DESC
+            WHERE n.kind <> 'edit' ORDER BY depth DESC
             """,
             (self.head() if node_id is None else node_id,),
         )
@@ -237,17 +375,43 @@ class StoryFile:
     def rename(self, title: str) -> None:
         self._db.execute("UPDATE story SET title = ?", (title,))
 
-    def begin_move(self, text: str, expected_head: int) -> Move:
+    def _start(self, expected_head: int) -> None:
+        """Checks that every change to the tree makes first."""
+        if self.open_move():
+            raise MoveUnfinished
+        if self.head() != expected_head:
+            raise StoryMovedOn
+
+    def begin_move(self, text: str, expected_head: int, kind: MoveKind = "say") -> Move:
         with self._transaction():
-            if self.open_move():
-                raise MoveUnfinished
-            if self.head() != expected_head:
-                raise StoryMovedOn
-            cursor = self._db.execute(
-                "INSERT INTO moves (parent_id, raw_input, status, created_at) "
-                "VALUES (?, ?, 'running', ?)",
-                (expected_head, text, now()),
-            )
+            self._start(expected_head)
+            return self._add_move(expected_head, text, kind)
+
+    def begin_again(
+        self, turn_id: int, expected_head: int, *, text: str | None = None, note: str = ""
+    ) -> Move:
+        """Write a turn again, with a note about what to change, or with a different move."""
+        with self._transaction():
+            self._start(expected_head)
+            if turn_id not in self.path_to(expected_head) or self._kind(turn_id) != "turn":
+                raise NothingThere("That turn isn't in this branch.")
+            raw_input, kind = self._db.execute(
+                "SELECT raw_input, kind FROM moves WHERE id = "
+                "(SELECT move_id FROM nodes WHERE id = ?)",
+                (turn_id,),
+            ).fetchone()
+            if text is not None:
+                raw_input, kind = text, "say"
+            return self._add_move(self._parent(turn_id), raw_input, kind, turn_id, note)
+
+    def _add_move(
+        self, parent: int, text: str, kind: MoveKind, replaces: int | None = None, note: str = ""
+    ) -> Move:
+        cursor = self._db.execute(
+            "INSERT INTO moves (parent_id, raw_input, kind, replaces, note, status, created_at) "
+            "VALUES (?, ?, ?, ?, ?, 'running', ?)",
+            (parent, text, kind, replaces, note, now()),
+        )
         assert cursor.lastrowid is not None
         return self.move(cursor.lastrowid)
 
@@ -292,14 +456,211 @@ class StoryFile:
             move = self.move(move_id)
             if move.status != "running":
                 raise MoveUnfinished
-            if self.head() != move.parent_id:
-                raise StoryMovedOn
             self._db.execute(
                 "UPDATE moves SET status = 'done', partial_reply = '' WHERE id = ?", (move_id,)
             )
-            node = self._add_node(move.parent_id, "turn", move_id, reply, facts_given, events)
-            self._db.execute("UPDATE branches SET head = ?, tip = ? WHERE id = 1", (node, node))
+            if move.replaces is None:
+                node = self._follow(move, reply, facts_given, events)
+            else:
+                node = self._write_again(move, move.replaces, reply, facts_given, events)
         return self.turns(node)[-1]
+
+    def _follow(
+        self, move: Move, reply: str, facts_given: Sequence[str], events: Sequence[Event]
+    ) -> int:
+        branch = self.branch()
+        if branch.head != move.parent_id:
+            raise StoryMovedOn
+        followed = self._current_turn()
+        node = self._add_node(move.parent_id, "turn", move.id, reply, facts_given, events)
+        self._move_on(branch, node)
+        self._drop_unchosen(followed)
+        return node
+
+    def _move_on(self, branch: Branch, node: int) -> None:
+        """Point a branch at a new step, and keep what had been undone as a branch of its own."""
+        undone = self._ahead(branch)
+        turns = [one for one in undone if self._kind(one) == "turn"]
+        self._point(branch.id, node, node)
+        if turns:
+            self._add_branch(self._title_of(turns[0]), branch.tip, kept=True)
+            self._drop_unchosen(turns[-1])
+        elif undone:
+            self._delete_nodes(undone)  # only settings, which would make an empty branch
+
+    def _ahead(self, branch: Branch) -> list[int]:
+        """What redo would bring back, nearest first."""
+        return self.path_to(branch.tip)[len(self.path_to(branch.head)) :]
+
+    def _write_again(
+        self,
+        move: Move,
+        target: int,
+        reply: str,
+        facts_given: Sequence[str],
+        events: Sequence[Event],
+    ) -> int:
+        branch = self.branch()
+        if target not in self.path_to(branch.head):
+            raise StoryMovedOn
+        carried = setting_events(self.settings(), self.settings(move.parent_id))
+        followed = self._is_followed(target)
+        node = self._add_node(
+            move.parent_id,
+            "turn",
+            move.id,
+            reply,
+            facts_given,
+            [*carried, *events],
+            version_of=None if followed else self._first_version(target),
+        )
+        if followed:
+            self._point(branch.id, branch.tip, branch.tip)  # the original stays whole
+            self._go_to(self._add_branch(self._title_of(node), node))
+        else:
+            self._point(branch.id, node, node)
+        return node
+
+    def _point(self, branch_id: int, head: int, tip: int) -> None:
+        self._db.execute(
+            "UPDATE branches SET head = ?, tip = ? WHERE id = ?", (head, tip, branch_id)
+        )
+
+    def _go_to(self, branch_id: int) -> None:
+        self._db.execute("UPDATE story SET branch_id = ?", (branch_id,))
+
+    def _add_branch(self, name: str, tip: int, *, kept: bool = False) -> int:
+        taken = {branch.name for branch in self.branches()}
+        unique, number = name, 2
+        while unique in taken:
+            unique, number = f"{name} {number}", number + 1
+        cursor = self._db.execute(
+            "INSERT INTO branches (name, head, tip, kept) VALUES (?, ?, ?, ?)",
+            (unique, tip, tip, kept),
+        )
+        assert cursor.lastrowid is not None
+        return cursor.lastrowid
+
+    def _title_of(self, node_id: int) -> str:
+        """A readable branch name from what the player wrote there."""
+        turn = self.turns(node_id)[-1]
+        words = " ".join(re.sub(r"[*\"“”()\\]", " ", turn.player_input or "").split())
+        if not words:
+            return "Another way on"
+        return words if len(words) <= 40 else words[:40].rsplit(" ", 1)[0] + "…"
+
+    def _drop_unchosen(self, turn: int) -> None:
+        """Delete the versions of a turn that no branch leads to, now that another is settled."""
+        if self._kind(turn) != "turn":
+            return
+        reached = {
+            node for b in self.branches() for node in self.path_to(b.tip) + self.path_to(b.head)
+        }
+        for version in self._all_versions(turn):
+            if version not in reached:
+                self._delete_nodes([version, *self._below(version)])
+
+    def _delete_nodes(self, nodes: Sequence[int]) -> None:
+        for node in sorted(nodes, reverse=True):  # a node is always older than what follows it
+            [move_id] = self._db.execute(
+                "SELECT move_id FROM nodes WHERE id = ?", (node,)
+            ).fetchone()
+            self._db.execute("DELETE FROM nodes WHERE id = ?", (node,))
+            if move_id is not None:
+                self._db.execute("DELETE FROM moves WHERE id = ?", (move_id,))
+            self._states.pop(node, None)
+
+    # Moving around the tree
+
+    def undo(self, expected_head: int) -> None:
+        with self._transaction():
+            self._start(expected_head)
+            branch = self.branch()
+            self._point(branch.id, self._parent(branch.head), branch.tip)
+
+    def redo(self, expected_head: int) -> None:
+        with self._transaction():
+            self._start(expected_head)
+            branch = self.branch()
+            ahead = self._ahead(branch)
+            if not ahead:
+                raise NothingThere("There is nothing to redo.")
+            self._point(branch.id, ahead[0], branch.tip)
+
+    def choose_version(self, turn_id: int, expected_head: int) -> None:
+        with self._transaction():
+            self._start(expected_head)
+            if turn_id not in self.versions():
+                raise NothingThere("That version is gone.")
+            settings = self.settings()
+            newest = max([turn_id, *self._below(turn_id)])  # with the changes made after it
+            self._point(self.branch().id, newest, newest)
+            self._edit(setting_events(settings, self.settings(newest)))
+
+    def choose_branch(self, branch_id: int) -> None:
+        with self._transaction():
+            if self.open_move():
+                raise MoveUnfinished
+            self._check_branch(branch_id)
+            self._go_to(branch_id)
+
+    def rename_branch(self, branch_id: int, name: str) -> None:
+        with self._transaction():
+            self._check_branch(branch_id)
+            self._db.execute(
+                "UPDATE branches SET name = ?, kept = 0 WHERE id = ?", (name, branch_id)
+            )
+
+    def _check_branch(self, branch_id: int) -> None:
+        if branch_id not in {branch.id for branch in self.branches()}:
+            raise NothingThere("That branch is gone.")
+
+    def change_settings(self, settings: StorySettings, expected_head: int) -> None:
+        """Saved as a step of its own, so that undo covers it."""
+        with self._transaction():
+            self._start(expected_head)
+            self._edit(setting_events(settings, self.settings()))
+
+    def _edit(self, events: Sequence[Event]) -> None:
+        """A step without a turn, on top of the current one. Anything undone stays reachable."""
+        if not events:
+            return
+        branch = self.branch()
+        self._move_on(branch, self._add_node(branch.head, "edit", None, "", [], events))
+
+    # The chat about the story. No other part of the engine reads these.
+
+    def ooc_messages(self) -> list[OocMessage]:
+        rows = self._db.execute(f"SELECT {_OOC} FROM ooc_messages ORDER BY id")
+        return [OocMessage(*row) for row in rows]
+
+    def add_ooc(self, question: str, answer: str, proposal: str | None) -> None:
+        with self._transaction():
+            for author, text, change in (
+                ("player", question, None),
+                ("guide", answer, proposal),
+            ):
+                self._db.execute(
+                    "INSERT INTO ooc_messages (created_at, author, text, proposal) "
+                    "VALUES (?, ?, ?, ?)",
+                    (now(), author, text, change),
+                )
+
+    def decide_ooc(
+        self, message_id: int, expected_head: int, settings: StorySettings | None
+    ) -> None:
+        """Accept a proposed change by giving the settings it leads to, or decline it."""
+        with self._transaction():
+            self._start(expected_head)
+            changed = self._db.execute(
+                "UPDATE ooc_messages SET decision = ? "
+                "WHERE id = ? AND proposal IS NOT NULL AND decision IS NULL",
+                ("accepted" if settings else "declined", message_id),
+            )
+            if changed.rowcount != 1:
+                raise NothingThere("That suggestion was already settled.")
+            if settings:
+                self._edit(setting_events(settings, self.settings()))
 
     def _add_node(
         self,
@@ -309,11 +670,12 @@ class StoryFile:
         reply: str,
         facts_given: Sequence[str],
         events: Sequence[Event],
+        version_of: int | None = None,
     ) -> int:
         cursor = self._db.execute(
-            "INSERT INTO nodes (parent_id, kind, move_id, reply_text, facts_given, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (parent_id, kind, move_id, reply, json.dumps(list(facts_given)), now()),
+            "INSERT INTO nodes (parent_id, kind, move_id, reply_text, facts_given, created_at, "
+            "version_of) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (parent_id, kind, move_id, reply, json.dumps(list(facts_given)), now(), version_of),
         )
         node_id = cursor.lastrowid
         assert node_id is not None
@@ -327,7 +689,14 @@ class StoryFile:
         return node_id
 
 
-_MOVE = "id, parent_id, raw_input, status, partial_reply, problem"
+_MOVE = "id, parent_id, raw_input, status, partial_reply, problem, kind, replaces, note"
+_BRANCH = "id, name, head, tip, kept"
+_OOC = "id, author, text, proposal, decision"
+
+
+def _branch(row: tuple[int, str, int, int, int]) -> Branch:
+    id_, name, head, tip, kept = row
+    return Branch(id_, name, head, tip, bool(kept))
 
 
 def _connect(path: Path) -> sqlite3.Connection:
