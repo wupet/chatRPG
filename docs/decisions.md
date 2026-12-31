@@ -56,6 +56,17 @@ Departures from the original design, with the reason for each. Add new ones at t
 
 24. Elapsed story time, relationships as numbers, and memory search. At 50 turns, recent text and recorded facts should be enough.
 
+## Made while building checkpoint 1
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 25 | GLM-5.3 runs with low reasoning and a 4,000-token output limit | "Reasoning is off at first" | OpenRouter lists reasoning as mandatory for it, with maximum effort as the default. It will cost more and start more slowly than planned. |
+| 26 | Every request sends a price ceiling, and the spending limit reserves the ceiling | Reserving the pinned host's price | Normal play can fall back to another host, which may charge more |
+| 27 | A call that was refused before any model started (no connection, or a 4xx answer) counts as $0 | Worst case for every call without a cost | Nothing was generated. Dropped streams and server errors still count at the worst case. |
+| 28 | A reply runs in the background on the server, and the page follows it | Not specified | Reloading or closing the tab doesn't lose a paid reply |
+| 29 | Browser tests live in `web/e2e`, not `tests/ui` | Plan section 2 | They need the packages installed in `web` |
+| 30 | `structured()` on the model adapter arrives with the first step that needs it | Plan section 6 | Nothing in checkpoint 1 would use or test it |
+
 ## Working rules
 
 These replace the matching lines in `goal-1.md`.
