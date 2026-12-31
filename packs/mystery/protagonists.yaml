@@ -1,0 +1,15 @@
+# Characters to play as. The first one is suggested. A player can change any of it, or bring their own.
+- name: Alex Moreau
+  about: An insurance investigator, 41 years old, in a good raincoat that has seen a lot of rain.
+  abilities: Remembers lists and numbers, and can tell when a story has been practiced. Has no police powers.
+  personality: Patient and observant. Would rather wait for an answer than push for one.
+  goals: To hand in a report that is true, and to go home before midnight.
+  background: Has checked claims for fifteen years, mostly for fires and lost jewelry. This is the first dead body.
+  speech: Calm and courteous, in clear questions.
+- name: Winifred Okoro
+  about: An insurance investigator, 63 years old and three weeks from retirement.
+  abilities: Knows antiques well, and half the people who sell them. Her knees are bad and her memory is excellent.
+  personality: Cheerful, nosy and hard to embarrass. People tell her things because she looks harmless.
+  goals: To leave the job with one good story.
+  background: Worked for a dealer before she changed sides. Knows most of the tricks, because she used to be asked to use them.
+  speech: Talkative and disarming, until she asks the question that matters.

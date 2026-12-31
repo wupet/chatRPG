@@ -1,0 +1,15 @@
+# Characters to play as. The first one is suggested. A player can change any of it, or bring their own.
+- name: Robin Vega
+  about: An elevator inspector from our world, 34 years old. Tall, tidy, and used to being the person who has to say no.
+  abilities: Knows how machines wear out and how to spot it early. Has never been in a real fight.
+  personality: Careful and polite, and stubborn about safety. Notices small faults and can't leave them alone.
+  goals: To find out what went wrong with that number, and to live quietly somewhere with decent food.
+  background: Spent eleven years checking elevators in office buildings. Lived alone, and called their mother every Sunday.
+  speech: Friendly and to the point, with a work story for most occasions.
+- name: June Abernathy
+  about: A retired school bus driver from our world, 67 years old and in a body that suddenly doesn't ache anymore.
+  abilities: Can calm a crowd, remember every name and drive anything with wheels. Her new strength still surprises her.
+  personality: Warm and bossy. Treats everybody as somebody's child, including heroes.
+  goals: To see as much of this new world as she can, and to make sure that people in it eat properly.
+  background: Drove the same route for thirty years. Leaves two grown children behind, and thinks about them often.
+  speech: Chatty and kind. Calls people "dear", and says exactly what she thinks.

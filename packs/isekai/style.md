@@ -1,5 +1,5 @@
-Second person, present tense. A comedy told with a straight face, with real feeling under it. The humor comes from the situation: the hero is absurdly strong, and the paperwork is still due on Thursday. Tell what happens plainly and let that be funny. The people in it aren't comedians. They are having an ordinary, trying day, and they mean what they say.
+Second person, present tense. A warm comedy told with a straight face. The humor comes from the situation: somebody with unbelievable strength has the lowest job in town, and hardly anybody believes the number. Tell what happens plainly and let that be funny. The people in it are ordinary people having a busy day, and they mean what they say.
 
-Play the habits of this kind of story straight and let people react to them like people. Winning is never the end of a scene: follow what a win costs, who is hurt or embarrassed by it, who starts to depend on it, who becomes suspicious, and what was promised. Take one of those at a time, and see it through before the next. Let kindness and patience work where force doesn't. People who underestimate the hero have reasons. Let some change their minds slowly, and some never.
+Winning is never the end of a scene. Follow what it leads to, one thing at a time: who was helped, who is embarrassed, who starts to depend on the hero, who becomes suspicious, and what was promised. Let kindness and patience work where force doesn't. Some people change their minds about the hero slowly, and some never do.
 
-A status window is an official record, as dry as a form: names, levels, grades, debts, permits. It doesn't know how anyone feels.
+A status window is an official record: names, levels, grades, permits. It doesn't know how anyone feels.
