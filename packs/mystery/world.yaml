@@ -2,6 +2,19 @@ id: mystery
 name: The Last Lot
 version: "1"
 summary: An auctioneer dies minutes before the sale. Nobody has left the building, and everyone wanted something in the catalogue.
+author: The engine's authors
+license: AGPL-3.0
+tags: [Mystery, Modern, Slow burn]
+description: |
+  Leonard Vane was due to open the evening sale at seven. At twenty to, he was found dead in the viewing room. The road is flooded, the police are two hours away, and eleven people are sitting in the saleroom being very quiet.
+
+  You are an insurance investigator. You came to check a catalogue, not to solve anything, but you have the only complete list of what should be in the building, and people keep asking what you want to do.
+
+  Talk to people, look closely, and notice what they leave out. Everyone here is polite, and everyone wanted something.
+tone: Cool, observant and dry. A fair puzzle, with more conversation than danger.
+content_notes: [Murder, A body described without gore, Family conflict, Money troubles]
+suggested_settings: { play_style: roleplay, world_rules: hard, chance: true }
+chat_names: [Five to seven, Lot 41, The straightened tie, Two hours of rain, Eleven quiet people, Third line from the bottom]
 facts:
   - id: place
     text: Harcourt and Vane is a small auction house on a canal in the city. It is the present day, a wet evening in November.

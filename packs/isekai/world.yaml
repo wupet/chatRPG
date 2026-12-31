@@ -1,0 +1,40 @@
+id: isekai
+name: The Guild Says I'm Level Nine
+version: "1"
+author: The engine's authors
+license: AGPL-3.0
+summary: You were reborn at level 9,999. The guild's gauge only has room for one digit, and the power had to come from someone.
+tags: [Isekai, Comedy, Overpowered hero]
+description: |
+  You used to inspect elevators. You died pushing a stranger out of the way, and an overworked goddess sent you on to a new life with a typing mistake in it. You can win any fight in the kingdom before it starts.
+
+  Nobody believes it. The Adventurers' Guild has graded you as a porter, the real heroes would like you to carry their bags, and the one clerk who suspects the truth has her own reasons for keeping quiet.
+
+  Fights are the easy part. What's hard is everything a punch can't fix: people who lean on you, people who fear you, debts, promises, and the question of whose strength you are walking around with.
+tone: Light and funny on the surface, warm underneath, and more serious the longer you look.
+content_notes: [Comic violence, Accidental property damage, Death and rebirth, Illness in the family]
+suggested_settings: { play_style: roleplay, world_rules: firm, chance: true }
+chat_names: [Room for one digit, Grass in my hair, Porter grade, A perfectly normal number, The cracked gauge, Lunch at the arrivals desk]
+facts:
+  - id: place
+    text: The story begins in Lowmarket, a crowded trading town in the kingdom of Verrane, at the front counter of the Adventurers' Guild.
+  - id: player
+    text: The player's character was an elevator inspector in modern Earth, died saving a stranger, and was reborn this morning in a turnip field outside Lowmarket.
+  - id: level
+    text: The player's character is truly level 9,999. No ordinary fight or feat of strength in this world is difficult for them.
+    hardness: hard
+  - id: gauge
+    text: The guild's crystal gauge can only show one digit, so it reads the player's character as level 9 out of what everyone assumes are single-digit levels. The highest reading before today was 8.
+    hardness: hard
+  - id: grade
+    text: The guild has filed the player's character as porter grade, the lowest there is, until the gauge can be recalibrated.
+  - id: windows
+    text: People in this world can see a small status window about themselves, and about others who allow it.
+  - id: control
+    text: The player's character has all of the strength and very little practice. Handles, gates and furniture suffer for it.
+  - id: brisa
+    text: Brisa Fenn is the guild's counter clerk, precise, dry and hard to fool. She noticed the crack in the gauge and has told nobody.
+  - id: aldous
+    text: Aldous Fenn is Brisa's older brother and the town's level 8 hero. He has not come to work today.
+  - id: ilvane
+    text: Ilvane is the goddess of arrivals. She is overworked, kind and bad at admitting mistakes.

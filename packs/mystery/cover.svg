@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice">
+<rect width="1200" height="900" fill="#12313d"/>
+<g fill="#1b4452"><path d="M0 250h210v430H0zM990 210h210v470H990z"/></g>
+<path d="M250 680V250l350-130 350 130v430z" fill="#0b2029"/><path d="M225 255 600 112l375 143v22L600 138 225 277z" fill="#285c6b"/>
+<circle cx="600" cy="222" r="34" fill="#f2c46d"/><path d="M600 200v22l-13 9" stroke="#0b2029" stroke-width="5" fill="none"/>
+<g fill="#285c6b"><rect x="310" y="315" width="90" height="130"/><rect x="800" y="315" width="90" height="130"/><rect x="310" y="500" width="90" height="130"/></g>
+<g fill="#f2c46d"><rect x="440" y="300" width="320" height="380"/><rect x="800" y="500" width="90" height="130"/></g>
+<path d="M430 290h340v16H430z" fill="#285c6b"/>
+<g fill="#fbe3b0"><path d="M525 505h150v110H525z"/></g><g fill="none" stroke="#6d4a1d" stroke-width="7"><path d="M525 505h150v110H525zM525 615l-8 65M675 615l8 65"/></g><path d="M575 600a25 9 0 0 1 50 0z" fill="#8c2f39"/>
+<g fill="#0b2029"><path d="M462 680c-2-90 4-150 26-158 20 8 28 68 24 158z"/><circle cx="488" cy="506" r="15"/><path d="M694 680c-2-100 6-160 28-168 20 8 24 68 20 168z"/><circle cx="720" cy="494" r="15"/></g>
+<rect y="680" width="1200" height="24" fill="#285c6b"/><rect y="704" width="1200" height="196" fill="#0d2731"/>
+<g fill="#f2c46d" opacity=".55"><path d="M455 725h290v10H455zM475 755h240v9H475zM440 787h300v8H440zM500 820h190v7H500zM470 852h230v6H470zM805 730h80v9h-80zM795 768h90v7h-90z"/></g>
+<g stroke="#8fc0cc" stroke-width="3" opacity=".45"><path d="M90 40 60 150M230 90l-28 100M380 20l-26 90M520 60l-20 70M760 20l-28 100M900 70l-26 90M1060 30l-30 110M1150 160l-26 90M130 330l-28 100M70 520l-26 90M1050 380l-28 100M1160 520l-28 100M930 470l-20 70M270 420l-22 80"/></g>
+</svg>
