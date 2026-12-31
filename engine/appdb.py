@@ -126,10 +126,11 @@ class AppDb:
                 "status, saw_hidden) VALUES (?, ?, ?, ?, ?, ?, ?, 'started', ?)",
                 (_now(), story_id, move_id, job, model, prompt, worst_case_usd, saw_hidden),
             )
+            self._db.execute("COMMIT")
         except BaseException:
-            self._db.execute("ROLLBACK")
+            if self._db.in_transaction:
+                self._db.execute("ROLLBACK")
             raise
-        self._db.execute("COMMIT")
         assert cursor.lastrowid is not None
         return cursor.lastrowid
 

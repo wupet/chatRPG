@@ -165,10 +165,11 @@ class StoryFile:
         self._db.execute("BEGIN IMMEDIATE")
         try:
             yield
+            self._db.execute("COMMIT")
         except BaseException:
-            self._db.execute("ROLLBACK")
+            if self._db.in_transaction:  # some errors have already rolled it back
+                self._db.execute("ROLLBACK")
             raise
-        self._db.execute("COMMIT")
 
     # Reading
 

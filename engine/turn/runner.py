@@ -2,10 +2,11 @@
 
 import asyncio
 import logging
+import sqlite3
 import time
 from collections.abc import AsyncIterator
 from contextlib import aclosing
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from ..appdb import AppDb
@@ -57,6 +58,21 @@ class _Live:
         self.changed = asyncio.Event()
 
 
+def _stop(
+    story: StoryFile,
+    move: Move,
+    status: Literal["interrupted", "failed"],
+    text: str,
+    problem: str,
+) -> TurnStopped:
+    """Always gives an answer, so the page never waits forever, even if the disk refuses."""
+    try:
+        story.stop_move(move.id, status, text, problem)
+    except sqlite3.Error:
+        log.exception("Couldn't save that a turn stopped. It is freed on the next request.")
+    return TurnStopped(replace(move, status=status, partial_reply=text, problem=problem))
+
+
 class TurnRunner:
     def __init__(self, gateway: Gateway, app_db: AppDb) -> None:
         self._gateway = gateway
@@ -70,13 +86,18 @@ class TurnRunner:
 
         def finished(_: asyncio.Task[None]) -> None:
             if live.result is None:  # cancelled before it could begin
-                story.stop_move(move.id, "interrupted", "", "stopped")
-                live.result = TurnStopped(story.move(move.id))
+                live.result = _stop(story, move, "interrupted", "", "stopped")
                 live.notify()
             if self._live.get(key) is live:
                 del self._live[key]
 
         live.task.add_done_callback(finished)
+
+    def recover(self, story_id: str, story: StoryFile) -> None:
+        """Free a move that is marked as running when nothing is running it."""
+        move = story.open_move()
+        if move and move.status == "running" and (story_id, move.id) not in self._live:
+            _stop(story, move, "interrupted", move.partial_reply, "closed")
 
     async def stop(self, story_id: str, move_id: int) -> None:
         live = self._live.get((story_id, move_id))
@@ -97,6 +118,8 @@ class TurnRunner:
         live = self._live.get((story_id, move_id))
         if live is None:
             move = story.move(move_id)
+            if move.status == "running":  # nothing is running it, and the disk refused to say so
+                move = replace(move, status="interrupted", problem="closed")
             if move.status != "done":
                 yield TurnStopped(move)
                 return
@@ -125,8 +148,7 @@ class TurnRunner:
         cut_off = False
 
         def stop(status: Literal["interrupted", "failed"], problem: str) -> None:
-            story.stop_move(move.id, status, live.text.strip(), problem)
-            live.result = TurnStopped(story.move(move.id))
+            live.result = _stop(story, move, status, live.text.strip(), problem)
 
         try:
             turns = story.turns(move.parent_id)

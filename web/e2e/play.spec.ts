@@ -114,6 +114,17 @@ test("text survives when the app can't be reached", async ({ page }) => {
   await expect(page.getByText(FIRST_REPLY_END)).toBeVisible();
 });
 
+test("a refused stream is picked up again", async ({ page }) => {
+  await start(page);
+  let refusals = 0;
+  await page.route("**/stream", (route) =>
+    refusals++ < 2 ? route.fulfill({ status: 500, body: "{}" }) : route.continue(),
+  );
+  await send(page, "I wait.");
+  await expect(page.getByText("Reconnecting")).toBeVisible();
+  await expect(page.getByText(FIRST_REPLY_END)).toBeVisible();
+});
+
 test("a second tab catches up instead of overwriting", async ({ page, context }) => {
   await start(page);
   const other = await context.newPage();

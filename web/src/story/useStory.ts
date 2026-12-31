@@ -155,25 +155,27 @@ export function useStory(id: string) {
 
   // Follow the reply. The browser reconnects by itself, and the server then sends the whole text
   // so far, so a dropped connection never leaves a gap.
-  const following = state.live && !state.live.saved ? state.live.move.id : null;
+  // Reopening the story gives a new move object, which starts a new connection.
+  const following = state.live && !state.live.saved ? state.live.move : null;
   useEffect(() => {
     if (following === null) return;
-    const source = new EventSource(api.streamUrl(id, following));
+    const source = new EventSource(api.streamUrl(id, following.id));
     let reopening = 0;
     source.onmessage = (message: MessageEvent<string>) => {
       const event = JSON.parse(message.data) as StreamEvent;
-      dispatch({ type: "stream", moveId: following, event });
+      dispatch({ type: "stream", moveId: following.id, event });
       if (event.type === "saved" || event.type === "stopped") source.close();
     };
     source.onerror = () => {
       dispatch({ type: "connection", connected: false });
       if (source.readyState === EventSource.CLOSED) {
-        reopening = window.setTimeout(() => void open(), 2000);
+        window.clearInterval(reopening);
+        reopening = window.setInterval(() => void open(), 2000); // until one works
       }
     };
     return () => {
       source.close();
-      window.clearTimeout(reopening);
+      window.clearInterval(reopening);
     };
   }, [id, following, open]);
 

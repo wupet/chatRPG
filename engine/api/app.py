@@ -118,6 +118,11 @@ class Services:
         self.library.close()
         self.app_db.close()
 
+    def story(self, story_id: str) -> StoryFile:
+        story = self.library.get(story_id)
+        self.runner.recover(story_id, story)
+        return story
+
     def narrator(self) -> Profile:
         return PROFILES.get(self.app_db.setting("narrator", PRACTICE.id), PRACTICE)
 
@@ -197,7 +202,7 @@ def create_app(
         for story_id in services.library.ids():
             last = opened.get(story_id)
             try:
-                story = services.library.get(story_id)
+                story = services.story(story_id)
                 summaries.append(view.story_summary(story_id, story, last))
             except (StoryError, sqlite3.Error, ValueError, OSError) as error:
                 code = _problem_code(error)[1]
@@ -218,7 +223,7 @@ def create_app(
 
     @app.get("/api/stories/{story_id}")
     async def read_story(story_id: str) -> view.StoryView:
-        story = services.library.get(story_id)
+        story = services.story(story_id)
         services.app_db.touch_story(story_id)
         return view.story_view(story_id, story)
 
@@ -226,13 +231,13 @@ def create_app(
 
     @app.post("/api/stories/{story_id}/moves", status_code=202)
     async def send_move(story_id: str, body: NewMove) -> view.MoveView:
-        story = services.library.get(story_id)
+        story = services.story(story_id)
         move = story.begin_move(body.text, body.expected_turn)
         return services.start(story_id, story, move.id)
 
     @app.post("/api/stories/{story_id}/moves/{move_id}/retry", status_code=202)
     async def retry_move(story_id: str, move_id: int) -> view.MoveView:
-        story = services.library.get(story_id)
+        story = services.story(story_id)
         story.retry_move(move_id)
         return services.start(story_id, story, move_id)
 
@@ -242,7 +247,7 @@ def create_app(
 
     @app.delete("/api/stories/{story_id}/moves/{move_id}", status_code=204)
     async def discard_move(story_id: str, move_id: int) -> None:
-        services.library.get(story_id).discard_move(move_id)
+        services.story(story_id).discard_move(move_id)
 
     @app.get(
         "/api/stories/{story_id}/moves/{move_id}/stream",
@@ -250,7 +255,7 @@ def create_app(
         responses={200: {"model": StreamEventBody, "description": "Server-sent events"}},
     )
     async def stream_move(story_id: str, move_id: int) -> StreamingResponse:
-        story = services.library.get(story_id)
+        story = services.story(story_id)
         story.move(move_id)
         return StreamingResponse(
             _server_sent(services.runner, story_id, story, move_id),

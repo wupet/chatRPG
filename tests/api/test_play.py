@@ -9,6 +9,7 @@ from engine.api.app import create_app
 from engine.models.adapter import Delta, Finished, ModelError
 from engine.models.practice import REPLIES
 from engine.paths import REPO, DataFolder
+from engine.story.file import StoryFile
 
 from ..conftest import ScriptedClient, StartApp, new_story, play, stream
 
@@ -131,6 +132,26 @@ def _forever_after(calls: int) -> Any:
         await (asyncio.Event().wait() if count > calls else real(0))
 
     return sleep
+
+
+def test_a_disk_error_never_leaves_a_move_stuck(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_: Any, **__: Any) -> None:
+        raise sqlite3.OperationalError("database is locked")
+
+    story_id = new_story(client)["id"]
+    with monkeypatch.context() as broken:
+        for method in ("finish_move", "stop_move", "save_partial"):
+            broken.setattr(StoryFile, method, refuse)
+        ended = play(client, story_id, "Go.")
+    assert ended["type"] == "stopped"
+    assert ended["move"]["problem"]
+
+    left = client.get(f"/api/stories/{story_id}").json()["open_move"]
+    assert left["problem"]["code"] == "closed"
+    assert client.delete(f"/api/stories/{story_id}/moves/{left['id']}").status_code == 204
+    assert play(client, story_id, "Go on.")["type"] == "saved"
 
 
 def test_a_second_tab_cannot_overwrite_the_first(client: TestClient) -> None:
