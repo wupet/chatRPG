@@ -76,6 +76,172 @@
         }
       }
     },
+    "/api/personas": {
+      "get": {
+        "summary": "List Personas",
+        "operationId": "list_personas_api_personas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonaView"
+                  },
+                  "type": "array",
+                  "title": "Response List Personas Api Personas Get"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Persona",
+        "operationId": "add_persona_api_personas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPersona"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonaView"
+                  },
+                  "type": "array",
+                  "title": "Response Add Persona Api Personas Post"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/personas/{persona_id}": {
+      "put": {
+        "summary": "Change Persona",
+        "operationId": "change_persona_api_personas__persona_id__put",
+        "parameters": [
+          {
+            "name": "persona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Persona Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPersona"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonaView"
+                  },
+                  "title": "Response Change Persona Api Personas  Persona Id  Put"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Persona",
+        "operationId": "delete_persona_api_personas__persona_id__delete",
+        "parameters": [
+          {
+            "name": "persona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Persona Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonaView"
+                  },
+                  "title": "Response Delete Persona Api Personas  Persona Id  Delete"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
     "/api/worlds": {
       "get": {
         "summary": "List Worlds",
@@ -1837,6 +2003,12 @@
             "maxLength": 400,
             "title": "Meaning",
             "default": ""
+          },
+          "type": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Type",
+            "default": ""
           }
         },
         "additionalProperties": false,
@@ -2001,6 +2173,29 @@
         ],
         "title": "NewMove"
       },
+      "NewPersona": {
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/PlayerCharacter"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          }
+        },
+        "type": "object",
+        "required": [
+          "character"
+        ],
+        "title": "NewPersona"
+      },
       "NewSettings": {
         "properties": {
           "expected_turn": {
@@ -2155,6 +2350,29 @@
         ],
         "title": "PersonView"
       },
+      "PersonaView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "character": {
+            "$ref": "#/components/schemas/PlayerCharacter"
+          },
+          "default": {
+            "type": "boolean",
+            "title": "Default"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "character",
+          "default"
+        ],
+        "title": "PersonaView",
+        "description": "One of the player's own characters, to start stories with."
+      },
       "PlanView": {
         "properties": {
           "thread": {
@@ -2208,6 +2426,24 @@
       },
       "PlayerCharacter": {
         "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Name",
+            "default": ""
+          },
+          "about": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "About",
+            "default": ""
+          },
+          "abilities": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "Abilities",
+            "default": ""
+          },
           "personality": {
             "type": "string",
             "maxLength": 1500,
@@ -2236,7 +2472,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PlayerCharacter",
-        "description": "Who the player's character is, in the player's words. All of it is optional."
+        "description": "Who the player's character is, in the player's words. All of it is optional.\n\nA story has its own copy. The player's library and the worlds hold the ones to copy from."
       },
       "Problem": {
         "properties": {
@@ -2582,11 +2818,6 @@
             "title": "Blend",
             "default": ""
           },
-          "player_control": {
-            "type": "string",
-            "title": "Player Control",
-            "default": "expand"
-          },
           "length": {
             "type": "string",
             "title": "Length",
@@ -2605,6 +2836,9 @@
           "character": {
             "$ref": "#/components/schemas/PlayerCharacter",
             "default": {
+              "name": "",
+              "about": "",
+              "abilities": "",
               "personality": "",
               "goals": "",
               "background": "",
@@ -2613,7 +2847,7 @@
           },
           "guidance": {
             "type": "string",
-            "maxLength": 1500,
+            "maxLength": 6000,
             "title": "Guidance",
             "default": ""
           },
@@ -3010,6 +3244,13 @@
             "type": "array",
             "title": "Characters"
           },
+          "protagonists": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerCharacter"
+            },
+            "type": "array",
+            "title": "Protagonists"
+          },
           "content_notes": {
             "items": {
               "type": "string"
@@ -3057,6 +3298,7 @@
           "description",
           "tone",
           "characters",
+          "protagonists",
           "content_notes",
           "settings",
           "choices",

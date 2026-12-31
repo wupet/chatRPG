@@ -40,6 +40,7 @@ export function Sidebar({ route }: { route: Route }) {
       {item(to.worlds, "plus", "New chat", false, "new")}
       {item(to.worlds, "worlds", "Worlds", page === "worlds" || page === "world")}
       {item(to.chats, "chats", "My chats", page === "chats")}
+      {item(to.characters, "person", "My characters", page === "characters")}
       <div className="recent">
         {recent.length > 0 && <h2>Recent</h2>}
         <ul>

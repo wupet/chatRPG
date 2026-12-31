@@ -4,6 +4,7 @@ import { api, problemOf, type Problem } from "../api";
 import { Icon, IconButton } from "../ui/icons";
 import { Notice } from "../ui/Notice";
 import { Ideas, MOST_EARLIER } from "./Beside";
+import { onDeleted, readDraft, saveDraft } from "./drafts";
 
 interface Props {
   storyId: string;
@@ -12,6 +13,8 @@ interface Props {
   writing: boolean;
   /** Something else has to be settled before a new move, and this says what. */
   waitingFor: string | null;
+  /** Another change, such as an undo, is on its way. A move sent now would miss it. */
+  busy: boolean;
   onSend: (text: string) => Promise<boolean>;
   onStop: () => void;
   /** Sits below the text, before Send. */
@@ -30,15 +33,16 @@ interface Helped {
 const touch = () => window.matchMedia("(pointer: coarse)").matches;
 
 export function Composer(props: Props) {
-  const { storyId, restored, writing, waitingFor, onSend, onStop, children } = props;
-  const key = `draft:${storyId}`;
-  const [text, setText] = useState(() => localStorage.getItem(key) ?? "");
+  const { storyId, restored, writing, waitingFor, busy, onSend, onStop, children } = props;
+  const [text, setText] = useState(() => readDraft(storyId));
   const [lastRestored, setLastRestored] = useState(restored);
   const [sending, setSending] = useState(false);
   const [helped, setHelped] = useState<Helped | null>(null);
   const [helping, setHelping] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [choosing, setChoosing] = useState(false);
+  /** Set once the chat is deleted in another tab. From then on, nothing typed here is kept. */
+  const deleted = useRef(false);
   /** Counts the requests for help, so that a cancelled one can't change the text. */
   const request = useRef(0);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -50,19 +54,31 @@ export function Composer(props: Props) {
   }
 
   useEffect(() => {
-    if (text) localStorage.setItem(key, text);
-    else localStorage.removeItem(key);
+    saveDraft(storyId, deleted.current ? "" : text);
     const element = box.current;
     if (!element) return;
     element.style.height = "auto";
     element.style.height = `${element.scrollHeight}px`;
-  }, [key, text]);
+  }, [storyId, text]);
+
+  useEffect(
+    () =>
+      onDeleted(storyId, () => {
+        deleted.current = true;
+        request.current++; // help that is still on its way must not fill the box again
+        saveDraft(storyId, "");
+        setText("");
+        setHelped(null);
+        setHelping(false);
+      }),
+    [storyId],
+  );
 
   useEffect(() => {
     if (!touch()) box.current?.focus({ preventScroll: true });
   }, [restored]);
 
-  const ready = text.trim() !== "" && !writing && !waitingFor && !sending && !helping;
+  const ready = text.trim() !== "" && !writing && !waitingFor && !busy && !sending && !helping;
 
   async function send() {
     if (!ready) return;

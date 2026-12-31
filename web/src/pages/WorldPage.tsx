@@ -4,6 +4,7 @@ import { api, problemOf, type Options, type Problem, type WorldDetails } from ".
 import { ChatList } from "../chats/ChatList";
 import { to } from "../routes";
 import { useShelf } from "../shelf";
+import { StartFrom } from "../story/StartFrom";
 import { CharacterForm, WorldChoices, WritingForm } from "../story/StorySettingsForm";
 import { Cover } from "../ui/Cover";
 import { Icon } from "../ui/icons";
@@ -81,14 +82,21 @@ export function WorldPage({ id }: { id: string }) {
               <p className="meta">
                 All of this is optional, and you can change it later in the story’s settings.
               </p>
-              <div className="world-choices">
-                <WorldChoices value={value} choices={world.choices} onChange={setValue} />
-              </div>
+              {world.choices.length > 0 && (
+                <div className="world-choices">
+                  <WorldChoices value={value} choices={world.choices} onChange={setValue} />
+                </div>
+              )}
+              <StartFrom
+                character={value.character}
+                offered={world.protagonists}
+                onChange={(character) => setValue({ ...value, character })}
+              />
               <details>
                 <summary>Your character</summary>
                 <CharacterForm
-                  value={value}
-                  set={(part) => setValue({ ...value, ...part })}
+                  value={value.character}
+                  onChange={(character) => setValue({ ...value, character })}
                 />
               </details>
               <details>

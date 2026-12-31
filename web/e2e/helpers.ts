@@ -10,6 +10,7 @@ export async function start(page: Page, world = "isekai") {
 
 export async function send(page: Page, text: string) {
   await page.getByLabel("Your move").fill(text);
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
   await page.getByLabel("Your move").press("Enter");
 }
 

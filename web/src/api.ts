@@ -13,6 +13,8 @@ export type CoverInfo = Schemas["CoverView"];
 export type Settings = Schemas["SettingsView"];
 export type SettingsChange = Schemas["SettingsChange"];
 export type StorySettings = Schemas["StorySettings"];
+export type Character = Schemas["PlayerCharacter"];
+export type Persona = Schemas["PersonaView"];
 export type Label = Schemas["Label"];
 export type Choice = Schemas["ChoiceView"];
 export type Options = Schemas["OptionsView"];
@@ -74,6 +76,15 @@ export const api = {
   worlds: () => call<World[]>("GET", "/worlds"),
   world: (id: string) => call<WorldDetails>("GET", `/worlds/${encodeURIComponent(id)}`),
   stories: () => call<StorySummary[]>("GET", "/stories"),
+  personas: () => call<Persona[]>("GET", "/personas"),
+  addPersona: (character: Character, isDefault?: boolean) =>
+    call<Persona[]>("POST", "/personas", { character, default: isDefault }),
+  changePersona: (id: string, character: Character, isDefault?: boolean) =>
+    call<Persona[]>("PUT", `/personas/${encodeURIComponent(id)}`, {
+      character,
+      default: isDefault,
+    }),
+  deletePersona: (id: string) => call<Persona[]>("DELETE", `/personas/${encodeURIComponent(id)}`),
   options: () => call<Options>("GET", "/story-options"),
   createStory: (worldId: string, settings: StorySettings) =>
     call<Story>("POST", "/stories", { world_id: worldId, settings }),
@@ -112,7 +123,10 @@ export const api = {
     }),
   /** Moves to choose from, or one fuller version of `text`. `earlier` holds those already seen. */
   drafts: (id: string, text: string, earlier: string[]) =>
-    call<{ drafts: string[] }>("POST", `${story(id)}/drafts`, { text, earlier }),
+    call<{ drafts: string[] }>("POST", `${story(id)}/drafts`, {
+      text,
+      earlier,
+    }),
   plan: (id: string, turnId: number) => call<Plan>("GET", `${story(id)}/turns/${turnId}/plan`),
   lookUp: (id: string, turnId: number, words: string) =>
     call<{ text: string }>("POST", `${story(id)}/lookup`, {

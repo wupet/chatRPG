@@ -91,9 +91,9 @@ export function SettingsPage() {
             <details>
               <summary>Planning and checking replies</summary>
               <p className="meta">
-                A plan keeps a scene on its subject, and makes you wait a few seconds longer. The
-                check fixes lines that speak or decide for you, after the reply is written. Both
-                cost a little.
+                The check fixes lines that speak or decide for you, after the reply is written. A plan
+                is made before it, and makes you wait a few seconds longer. In our comparison, replies
+                without a plan were better, so it starts turned off. Both cost a little.
               </p>
               <table className="helpers">
                 <thead>

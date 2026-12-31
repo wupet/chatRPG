@@ -38,6 +38,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/personas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Personas */
+        get: operations["list_personas_api_personas_get"];
+        put?: never;
+        /** Add Persona */
+        post: operations["add_persona_api_personas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/personas/{persona_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Persona */
+        put: operations["change_persona_api_personas__persona_id__put"];
+        post?: never;
+        /** Delete Persona */
+        delete: operations["delete_persona_api_personas__persona_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/worlds": {
         parameters: {
             query?: never;
@@ -631,6 +667,11 @@ export interface components {
              * @default
              */
             meaning: string;
+            /**
+             * Type
+             * @default
+             */
+            type: string;
         };
         /** LookupView */
         LookupView: {
@@ -687,6 +728,12 @@ export interface components {
             /** Expected Turn */
             expected_turn: number;
             text: components["schemas"]["MoveText"];
+        };
+        /** NewPersona */
+        NewPersona: {
+            character: components["schemas"]["PlayerCharacter"];
+            /** Default */
+            default?: boolean | null;
         };
         /** NewSettings */
         NewSettings: {
@@ -747,6 +794,17 @@ export interface components {
             wants: string;
         };
         /**
+         * PersonaView
+         * @description One of the player's own characters, to start stories with.
+         */
+        PersonaView: {
+            /** Id */
+            id: string;
+            character: components["schemas"]["PlayerCharacter"];
+            /** Default */
+            default: boolean;
+        };
+        /**
          * PlanView
          * @description What was planned before a reply. Sent only while spoilers are on.
          */
@@ -767,8 +825,25 @@ export interface components {
         /**
          * PlayerCharacter
          * @description Who the player's character is, in the player's words. All of it is optional.
+         *
+         *     A story has its own copy. The player's library and the worlds hold the ones to copy from.
          */
         PlayerCharacter: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * About
+             * @default
+             */
+            about: string;
+            /**
+             * Abilities
+             * @default
+             */
+            abilities: string;
             /**
              * Personality
              * @default
@@ -925,11 +1000,6 @@ export interface components {
              */
             blend: string;
             /**
-             * Player Control
-             * @default expand
-             */
-            player_control: string;
-            /**
              * Length
              * @default natural
              */
@@ -946,6 +1016,9 @@ export interface components {
             inner_voice: string;
             /**
              * @default {
+             *       "name": "",
+             *       "about": "",
+             *       "abilities": "",
              *       "personality": "",
              *       "goals": "",
              *       "background": "",
@@ -1075,6 +1148,8 @@ export interface components {
             tone: string;
             /** Characters */
             characters: components["schemas"]["CharacterView"][];
+            /** Protagonists */
+            protagonists: components["schemas"]["PlayerCharacter"][];
             /** Content Notes */
             content_notes: string[];
             settings: components["schemas"]["StorySettings"];
@@ -1158,6 +1233,134 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_personas_api_personas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonaView"][];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_persona_api_personas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPersona"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonaView"][];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_persona_api_personas__persona_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                persona_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPersona"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonaView"][];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_persona_api_personas__persona_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                persona_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonaView"][];
+                };
             };
             /** @description Client Error */
             "4XX": {

@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 
+import { CharactersPage } from "./pages/CharactersPage";
 import { ChatsPage } from "./pages/ChatsPage";
 import { GuidePage } from "./pages/GuidePage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -16,7 +17,13 @@ function subscribe(changed: () => void) {
   return () => window.removeEventListener("hashchange", changed);
 }
 
-const TITLES = { worlds: "Worlds", chats: "My chats", settings: "Settings", guide: "Guide" };
+const TITLES = {
+  worlds: "Worlds",
+  chats: "My chats",
+  characters: "My characters",
+  settings: "Settings",
+  guide: "Guide",
+};
 
 export function App() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
@@ -46,6 +53,8 @@ function CurrentPage({ route }: { route: Route }) {
       return <WorldsPage />;
     case "chats":
       return <ChatsPage />;
+    case "characters":
+      return <CharactersPage />;
     case "settings":
       return <SettingsPage />;
     case "guide":

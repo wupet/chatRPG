@@ -229,6 +229,7 @@ export function StoryPage({ id }: { id: string }) {
           waitingFor={
             failed ? "Try the last move again, or change it, before you send another" : null
           }
+          busy={busy}
           onSend={page.send}
           onStop={page.stop}
         >
