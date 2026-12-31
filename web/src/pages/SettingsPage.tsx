@@ -72,6 +72,40 @@ export function SettingsPage() {
             />
             <p className="meta">Chats you already have keep their own model.</p>
           </section>
+          <section aria-labelledby="advanced">
+            <h2 id="advanced">Advanced</h2>
+            <details>
+              <summary>Models for the other jobs</summary>
+              <p className="meta">
+                Each one uses the chat’s own model unless you choose another here.
+              </p>
+              {settings.jobs.map((job) => (
+                <div className="setting" key={job.id}>
+                  <label htmlFor={`job-${job.id}`}>
+                    {job.name}
+                    <span className="meta">{job.about}</span>
+                  </label>
+                  <select
+                    id={`job-${job.id}`}
+                    className="field"
+                    value={job.model ?? ""}
+                    onChange={(event) =>
+                      void save({
+                        job_models: { [job.id]: event.target.value || null },
+                      })
+                    }
+                  >
+                    <option value="">Same as the chat</option>
+                    {settings.models.map((model) => (
+                      <option key={model.id} value={model.id}>
+                        {model.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </details>
+          </section>
           <section aria-labelledby="key">
             <h2 id="key">OpenRouter key</h2>
             <KeyHelp settings={settings} onCheck={() => void reload()} />
