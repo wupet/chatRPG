@@ -1,0 +1,16 @@
+# What each genre means to the narrator. A world or a player can add more, or change a meaning.
+- { name: Action, meaning: "Momentum and physical stakes. Problems arrive fast, and choices are made while moving." }
+- { name: Adventure, meaning: "Going somewhere new and paying for it. Curiosity is rewarded, and every place wants something." }
+- { name: Comedy, meaning: "Look for what is absurd in people, plans and rules, and play it straight. Jokes come from character, never from winking at the reader." }
+- { name: Crime, meaning: "People doing wrong for reasons that make sense to them. Loyalty, money and pressure move the plot." }
+- { name: Drama, meaning: "Relationships carry the weight. What people want from each other matters more than what happens to them." }
+- { name: Fantasy, meaning: "The impossible is part of ordinary life here, with its own costs, habits and history. Treat wonders as real things that people live beside." }
+- { name: Historical, meaning: "The period decides what people can do, know and say. Let customs, tools and rank shape each scene." }
+- { name: Horror, meaning: "Dread builds from small wrong details and from what is not explained. Keep safety uncertain and give fear time to grow." }
+- { name: Mystery, meaning: "Something is unknown and can be worked out. Show evidence plainly, let people hide things, and never explain what a clue means." }
+- { name: Romance, meaning: "Attraction and trust are the main events. Attention, timing and what goes unsaid matter as much as any plot." }
+- { name: Science fiction, meaning: "Take one idea about technology or the future seriously and follow what it does to ordinary people." }
+- { name: Slice of life, meaning: "Small days, noticed closely. Meals, work, weather and friendships are enough to be the story." }
+- { name: Thriller, meaning: "Time is short and someone is a step ahead. Each answer makes the situation tighter." }
+- { name: Tragedy, meaning: "Good intentions and old flaws lead to loss. Let people see it coming and choose anyway." }
+- { name: Western, meaning: "Wide land, thin law, and people measured by what they do when nobody could stop them." }

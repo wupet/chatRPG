@@ -1,0 +1,80 @@
+# Every story setting that is a choice from a list. `about` is for the player and `narrator` is
+# what the narrator is told. The page is built from this file.
+- id: player_control
+  name: Your character
+  about: How far the story may go when it writes about your character.
+  default: expand
+  options:
+    - id: strict
+      name: Only what I write
+      about: The story shows what your move leads to and adds nothing to it.
+      narrator: >-
+        The player's character does and says exactly what the player wrote, and nothing more. Show
+        what comes of it. Do not perform the move at greater length, and never write their speech,
+        thoughts, feelings, decisions or any further action, not even a small gesture.
+    - id: expand
+      name: Expand what I write
+      about: The story can describe your stated actions in detail and connect them to your last move. It never invents what you say, feel, decide or do next.
+      narrator: >-
+        You may show the player's stated actions as they play out, in detail: how they are done, how
+        they look and sound, what they touch. You may bridge the gap since the last move in a clause
+        or two, such as the walk there. Stop at the edge of what the player wrote. Never add a
+        decision, a spoken or summarized line, an opinion, a feeling or a new action of theirs. If
+        they said something without giving the words, keep it as short as they did. When the scene
+        needs an answer from them, stop there and let them give it.
+    - id: free
+      name: Play along freely
+      about: The story may also add small actions, words and reactions for you, and leaves the big decisions to you.
+      narrator: >-
+        You may write small actions, reactions and lines of dialogue for the player's character, in
+        keeping with how the player has played them, so that a scene can keep moving. Leave every
+        decision that matters to the player: promises, risks, whom to trust, and where to go next.
+- id: length
+  name: Reply length
+  about: Replies fit the moment. This shifts them shorter or longer.
+  default: natural
+  options:
+    - id: shorter
+      name: Shorter
+      about: Quick back and forth. Big moments still get room.
+      narrator: >-
+        Lean short. An exchange of words needs one to three short paragraphs. Use more only for a new
+        place, a major event or a move with several parts, and even then stay brisk.
+    - id: natural
+      name: Fits the moment
+      about: Short for quick talk, longer for new places, big events and moves with several parts.
+      narrator: >-
+        Let the moment decide the length. Quick dialogue needs only a few lines, around 60 to 130
+        words. An ordinary move needs two to four paragraphs. A new place, a major event or a move
+        with several parts deserves more, up to about 450 words. Never pad a small moment, and never
+        rush a big one.
+    - id: longer
+      name: Longer
+      about: Fuller scenes. Quick talk still stays quick.
+      narrator: >-
+        Lean long. Give ordinary moves a full scene, and give new places, major events and moves with
+        several parts as much room as they can fill, up to about 700 words. Quick dialogue can still
+        be short.
+- id: description
+  name: Description
+  about: How much the story lingers on places, people and things.
+  default: balanced
+  options:
+    - id: lighter
+      name: Lighter
+      about: A telling detail or two, then on with the scene.
+      narrator: >-
+        Describe sparingly. One or two telling details place the reader, and action and talk do the
+        rest.
+    - id: balanced
+      name: Balanced
+      about: Enough to picture the scene, without slowing it down.
+      narrator: >-
+        Describe enough to picture the scene: where things are, the light, a sound or a smell, what
+        people are doing with their hands. Choose details that only this place would have.
+    - id: richer
+      name: Richer
+      about: Lingering, atmospheric description.
+      narrator: >-
+        Describe richly. Build places and people through all the senses, and let the reader linger,
+        as long as every detail earns its place.
