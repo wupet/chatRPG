@@ -228,11 +228,11 @@
           return turn.move ? [bubble(turn.move), reply] : [reply];
         });
         const last = pair.before.at(-1);
-        if (last.move) earlier.push(bubble(last.move));
+        if (last?.move) earlier.push(bubble(last.move));
         at("earlier").replaceChildren(...earlier);
         document.querySelector("details").hidden = earlier.length === 0;
         document.querySelector("details").open = false;
-        fill(at("last"), last.reply);
+        fill(at("last"), last ? last.reply : pair.setting);
         at("move").textContent = pair.move;
         fill(at("left"), pair.left);
         fill(at("right"), pair.right);

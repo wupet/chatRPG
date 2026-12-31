@@ -5,7 +5,8 @@ uv run python scripts/compare.py --results  joins the answers with the key, and 
 
 Everything it reads and writes stays in the `compare` folder of the player's data, because it can
 hold real chats:
-- pairs.json: a list of {id, before: [{move, reply}], move, left, right}
+- pairs.json: a list of {id, before: [{move, reply}], move, left, right}. When the two sides had
+  different openings, `before` is empty and `setting` says where the story stands instead.
 - key.json: for each id, {set, kind, left, right}, which says what wrote each reply. The page never
   gets any of it.
 - answers.json: for each id, {pick: "left", "right" or "tie", note}
