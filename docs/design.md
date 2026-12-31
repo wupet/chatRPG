@@ -4,6 +4,14 @@ Dec 30, 2026 · @Peter
 
 A self-hosted, text-only engine for roleplay and storytelling in any genre. Characters act on what they believe, not on what is true. The world moves without the player, and secrets stay hidden unless the player asks to see them.
 
+## Two principles
+
+**Aim for great writing.** Vivid scenes, characters worth caring about, and events that follow from each other. "Good enough for AI" is never the target.
+
+**Let the player adjust it.** Great means different things to different people, so adaptability is the main strength of this project. Between two designs, prefer the one the player can adjust, with defaults good enough that nobody has to.
+
+One rule is fixed, and it is the only exception to the second principle: **no sexual content involving minors**, in any world, mode or model. No setting, tag, world or message can turn it off.
+
 ## How one turn works
 
 The story database holds facts, beliefs, secrets and plans, each tied to the turn that created it. Steps run in this order:
@@ -49,7 +57,11 @@ The markup also decides who can perceive what, so it feeds the belief system dir
 
 **The out-of-character chat** can change settings, edit facts, steer the story or answer questions. It avoids spoilers unless they are switched on, and shows each change before making it.
 
-**Writing controls:** regenerate with a note, switch versions, reroll (story mode), continue, edit, undo, branch, and “write my part”, which puts 2 or 3 drafts in the input box.
+**Writing controls:** regenerate with a note, switch versions, reroll (story mode), continue, edit, undo, branch, and “write my part”, which offers 3 drafts and puts the chosen one in the input box.
+
+**Word lookup.** Select a word or phrase in the story for a short explanation that fits the scene. It runs only when asked, knows only the story up to that turn, and never becomes part of the story.
+
+**Refusals.** If a model refuses, the page says so plainly and offers to try again or choose another model. A refusal is never saved as story text.
 
 ## Beliefs
 
@@ -188,12 +200,31 @@ Define every setting once, in a single schema with a name, type, range, default 
 - **Mid-story changes:** any setting can change later, by hand or by asking in the out-of-character chat.
 - **Two scopes:** story settings follow branches and undo. App settings, such as models, spending limits and the spoiler level, don’t.
 
+### How the story is told
+
+These are story settings, so they follow branches and undo. A world suggests them, and the player can change them before starting and at any time after.
+
+| Setting | Choices |
+| --- | --- |
+| Your character | Strict: only what I wrote happens. Expand what I wrote (default): my stated actions play out in detail, and nothing else is added. Free: small actions and lines are added, and big decisions stay mine. |
+| Reply length | Shorter, fits the moment (default), longer. It shifts a tendency and never fixes a word count. |
+| Description | Lighter, balanced (default), richer |
+| Genres and tags | See below |
+| The world's own choices | For example, how strong the hero is compared to everyone else |
+| Notes for the narrator | Anything else, in the player's words |
+
 ## Genres
 
-The engine itself knows nothing about magic, swords or spaceships. All of that lives in a **world pack**, a folder people can edit and share:
+The engine itself knows nothing about magic, swords or spaceships. All of that lives in a **world pack**, a folder people can edit and share.
+
+**Genres and tags.** Each world has one main genre, optional further genres, and tags such as Isekai or Slow burn. The main genre sets the overall feel and the rest add flavor. They nudge the prose and events and are never hard rules: a comedy can have serious moments, and a romance can be funny. The narrator receives a short plain meaning for each, and the author's note on how to blend them and how far to go. The meanings are data (`packs/genres.yaml`, `packs/tags.yaml`), and worlds and players can add their own or change one.
+
+**Choices.** A world can ask its own questions at the start, each with a list of answers and what each answer tells the narrator. Nothing else in the world may force one of them.
+
+A world pack holds:
 
 - World facts and rules, each with its own hardness
-- Characters, with their beliefs, goals and relationships
+- Characters, each with a voice, wants, opinions and an attitude toward the player, and later their beliefs and relationships
 - Things to track, such as gold, sanity, fuel or reputation
 - Tone, writing style and opening scene
 - Suggested settings
@@ -277,6 +308,8 @@ None of this is built yet, and none of it belongs to the checkpoint that comes n
 - **Mood colors:** checkpoint 3, as part of the extractor's call. Text must stay readable against its background, and reduced-motion settings are respected. A mood may change only the story colors in `web/src/tokens.css`.
 - **Sound:** goal 2 or later. A library with clear reuse licenses, volume and mute controls, and off by default.
 - **Images:** later. First a "Generate image" button with an optional request, then automatic images with a spending cap and consistent character looks.
+
+**World editor.** Every part of any world can be changed, including downloaded ones. Editing makes the player's own copy, so the original stays intact and updates never overwrite the player's changes. The editor hides secrets unless the player chooses to see them.
 
 **Sharing worlds:** goal 3 or later. First import and export a world as one file, then import from a link, then an online browser.
 
