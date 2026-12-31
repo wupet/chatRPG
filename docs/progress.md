@@ -1,6 +1,30 @@
 # Progress
 
-Checkpoint 1 is merged. Checkpoint 1b, the design pass, is waiting for Peter to review. Checkpoint 2 must not start before that. `features.json` holds the status of each goal check, and `docs/evidence/` holds the output behind it.
+Checkpoint 1 is merged. Checkpoint 1b (design) and checkpoint 2 (story controls) each have an open pull request, and 1b has to be merged first. Checkpoint 3 must not start before Peter has played checkpoint 2. `features.json` holds the status of each goal check, and `docs/evidence/` holds the output behind it.
+
+## Checkpoint 2: story controls
+
+**Works, with tests**
+
+- Undo, redo, branches, edit, continue, new reply with or without a note, and versions. A property test plays hundreds of random sequences against a separate, simple model of the tree.
+- Markup for actions, speech and reasons. Reasons reach only the narrator.
+- Story settings before the start and at any time after: genres, tags, the world's own choices, control over the player's character, length, description and notes. They follow undo and branches.
+- Write my part, talk outside the story, and word lookup. They get what the player has seen and nothing else, and never enter the story. Each can have its own model.
+- Refusals are named and never saved. The fixed rule goes with every call and is checked in code.
+- Light mode. The new browser test measures painted colors and fails on the old build.
+- Chats from checkpoints 1 and 1b open, play on, undo and branch.
+
+**Writing**
+
+- The same 10 moves are in `docs/samples` in three unlabeled versions. `key.md` says which is which.
+- Seen in single runs, so take them as impressions: moves with several parts are told in order, places are clear, characters act for their own reasons, and no status window appeared without a reason.
+- Still weak: odd details that lead nowhere, too many comparisons, new minor people in most scenes, and small things that contradict earlier turns. Recorded facts in checkpoint 3 address the last one.
+
+**Not done**
+
+- Neither world has secrets. They are written in checkpoint 3, as `plan.md` section 9 describes.
+- The code check for the fixed rule knows English only, and can't catch an age that is only implied or was stated many turns earlier.
+- The Gemma model hasn't been tried with the new instructions.
 
 ## Checkpoint 1b: design pass
 
@@ -14,11 +38,6 @@ Checkpoint 1 is merged. Checkpoint 1b, the design pass, is waiting for Peter to 
 - At the bottom of a chat, the last line sits clear of the text box.
 - Chats made by checkpoint 1 open, play on and can be deleted. The test uses real files made by that version, in `tests/fixtures/checkpoint-1`.
 
-**Not done**
-
-- **Neither world has a `secrets.yaml`.** An attempt to have one written out of Peter's sight was stopped by a safety filter, and it wasn't retried. The loader, its checks and the leak test are ready. The files are needed before checkpoint 3's reveal step.
-- The new world hasn't been played with a real model.
-
 ## Checkpoint 1: thin slice
 
 - Start, send, stream, close, reopen, stop, retry and change a move. Two tabs can't overwrite each other.
@@ -28,9 +47,11 @@ Checkpoint 1 is merged. Checkpoint 1b, the design pass, is waiting for Peter to 
 
 ## For the next checkpoint
 
-- Story file: `engine/story/schema.py` holds the migrations, and `engine/appdb.py` those of `app.db`. Add a new one and never edit an old one. Test it on the checkpoint 1 fixture.
-- One branch, "Main", is assumed: `StoryFile` uses the branch with ID 1.
-- `plan.md` section 9 says where the new controls go.
-- Moves are shown exactly as typed. The narrator is asked for plain prose until the markup parser exists.
-- Practice model: `[slow]`, `[drop]`, `[fail]`, `[empty]` or `[cut]` in a move causes that problem.
+- Story file: `engine/story/schema.py` holds the migrations, and `engine/appdb.py` those of `app.db`. Add a new one and never edit an old one. Test it on the fixtures of checkpoints 1 and 1b, and make a fixture with this version first.
+- A version copies its move (decision 48), so the ruling and the draw have to be copied too.
+- `expected_turn` in the API is the ID of the current step, which can be a settings change and not a turn.
+- `CharacterAdded` events hold notes only for the narrator. `view.py` has no field for them, and character cards must not add one.
+- The loader, its checks and the leak test for `secrets.yaml` are ready. An earlier attempt to have the files written out of Peter's sight was stopped by a safety filter.
+- Practice model: `[slow]`, `[drop]`, `[fail]`, `[empty]`, `[cut]` or `[refuse]` in a move causes that problem. "shorter" in a question outside the story gets a suggestion to accept.
+- `scripts/play_moves.py` plays a list of moves on a real model, with its own database and spending limit.
 - GLM-5.3 always reasons, so watch its time to the first word and its cost.

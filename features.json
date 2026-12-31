@@ -34,7 +34,7 @@
     "check": "Markup is parsed by code",
     "proof": "Unit tests cover nesting, unclosed marks and quotes inside actions",
     "checkpoint": 2,
-    "command": null,
+    "command": "uv run pytest -v -p no:cacheprovider tests/unit/test_markup.py",
     "status": "failing",
     "evidence": null,
     "checked": null
