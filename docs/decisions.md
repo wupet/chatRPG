@@ -1,0 +1,65 @@
+# Decisions
+
+Departures from the original design, with the reason for each. Add new ones at the end with the next number. `plan.md` has the details.
+
+## Approved December 30, 2026
+
+### State and undo
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 1 | Events are the only record. State is calculated by replaying them. | Separate tables for facts, beliefs, secrets and settings beside an events table | Two copies of the truth can disagree, and undo would have to fix both |
+| 2 | Code checks tracked state (who can act, places, items, counts). A model checks all other details. | One kind of fact with subject, relation and value | Cheap models name the same relation in different ways, so code can't compare free-form facts reliably |
+| 3 | A turn is saved at once. Replaced replies stay as versions until the next turn is saved, then are deleted with their events. | Rejected versions never reach the database | Closing the app must not lose a reply, and regenerating by accident shouldn't either. Unchosen versions never affect state, but rows for them do exist until the next turn. |
+| 4 | Changing an older turn creates a branch, presented as one action | Not specified | History that never changes keeps undo exact |
+| 5 | No stored snapshots. Recent states are kept in memory. | A snapshot every 25 turns | Replaying 499 turns took about 0.1 seconds |
+| 6 | "Check again" adds its events in an edit node at the current turn. Later turns win. | Not specified | Saved nodes never change |
+| 7 | Prompts, costs and app settings live in `app.db`. Story settings are events. | Everything in one file per story | The monthly limit spans stories, shared files shouldn't carry prompt logs, and undo shouldn't change your model or spoiler level |
+
+### Truth and secrets
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 8 | Dialogue is a claim, whoever says it. Only narration and accepted player details become facts. Code rejects facts and conflicts that point to dialogue. | Stated for input only | Otherwise a lie gets "repaired", which breaks lying characters and can expose a secret |
+| 9 | A step that sees secrets returns only IDs | Not specified | A step that can't write text can't leak |
+| 10 | Goal 1 has a reveal step using clues written in the world pack. Code checks each clue and its conditions, and a failed call means no clue. | Clues only from the planner, in goal 2 | Makes the mystery world playable in goal 1 |
+| 11 | With spoilers off, nothing shows that something is hidden | A covered placeholder at every level | A placeholder reveals that a secret exists |
+| 12 | The model judging the move picks who hears a whisper, and code checks the choice | Code decides from the markup | It needs language understanding |
+
+### Checking and repairs
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 13 | Replies stream first. A bad passage is then replaced with a plain "revised" mark that gives no reason. | Repair the text quietly | The player may have already read it, and a reason could hint at a secret |
+| 14 | If repair fails, recorded state wins. Later prompts replace the wrong passage with the correct fact, or leave it out if the fact is hidden. | Not specified | Otherwise the narrator reads its own mistake back as truth |
+| 15 | Hard rules ask, then obey. An impossible action can still fail in the story. | "Hard rules can refuse" in the modes table | The design said both |
+| 16 | Judging the odds and checking the input are one call | Two jobs | Saves a call per turn. Splits again if cheap models do it badly. |
+
+### Chance
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 17 | The near-miss band is the smallest of 10, the odds, and half the chance of failing | Always 10 | At 95% nothing could fail, and 5% became 15% |
+| 18 | Regenerating keeps the draw. Story mode also offers an explicit reroll, which roleplay mode hides. | Not specified | Regenerating shouldn't be a hidden reroll |
+| 19 | A shift or skipped draw must name a visible fact or earlier turn. Softened stakes need a reason. All are saved and covered. | "It must be earned", as a request to the model | Code can enforce it. The chapter goal and tension level arrive in goal 2. |
+
+### Models and spending
+
+| # | Decision | Why |
+| --- | --- | --- |
+| 20 | OpenRouter, using only hosts on its zero-data-retention list. Hosts are pinned and logged for story tests. | One key and one cap, private prompts, comparable results |
+| 21 | GLM-5.3 runs at fp8 on `sail-research/us`. The other two use `deepinfra/fp8`. | GLM is the quality ceiling, so precision matters more than using one company for all three |
+| 22 | A small planted-error set runs on all three models in checkpoint 3, and Peter sees the results before checkpoint 4 | The approach depends on cheap models noticing errors, so test that early |
+| 23 | Median time to the first word is reported per model, and flagged over 5 seconds | Steps before the narrator could make the app feel slow |
+
+### Left out of goal 1
+
+24. Elapsed story time, relationships as numbers, and memory search. At 50 turns, recent text and recorded facts should be enough.
+
+## Working rules
+
+These replace the matching lines in `goal-1.md`.
+
+- **Spending:** up to $1 on real-model runs in each of checkpoints 1 to 4, and $4 in checkpoint 5. Ask before going over. The $10 monthly limit still applies.
+- **Merging:** open each pull request and wait for Peter to merge. If Peter is away, build at most one checkpoint ahead on the unmerged branch.
+- **Stops:** Peter plays checkpoint 1 before checkpoint 2, and sees the planted-error results before checkpoint 4.
