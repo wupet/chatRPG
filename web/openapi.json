@@ -1,0 +1,976 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "engine",
+    "version": "1"
+  },
+  "paths": {
+    "/api/worlds": {
+      "get": {
+        "summary": "List Worlds",
+        "operationId": "list_worlds_api_worlds_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorldView"
+                  },
+                  "type": "array",
+                  "title": "Response List Worlds Api Worlds Get"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stories": {
+      "get": {
+        "summary": "List Stories",
+        "operationId": "list_stories_api_stories_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StorySummary"
+                  },
+                  "type": "array",
+                  "title": "Response List Stories Api Stories Get"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Story",
+        "operationId": "create_story_api_stories_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewStory"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}": {
+      "get": {
+        "summary": "Read Story",
+        "operationId": "read_story_api_stories__story_id__get",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}/moves": {
+      "post": {
+        "summary": "Send Move",
+        "operationId": "send_move_api_stories__story_id__moves_post",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMove"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}/moves/{move_id}/retry": {
+      "post": {
+        "summary": "Retry Move",
+        "operationId": "retry_move_api_stories__story_id__moves__move_id__retry_post",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          },
+          {
+            "name": "move_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Move Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}/moves/{move_id}/stop": {
+      "post": {
+        "summary": "Stop Move",
+        "operationId": "stop_move_api_stories__story_id__moves__move_id__stop_post",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          },
+          {
+            "name": "move_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Move Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}/moves/{move_id}": {
+      "delete": {
+        "summary": "Discard Move",
+        "operationId": "discard_move_api_stories__story_id__moves__move_id__delete",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          },
+          {
+            "name": "move_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Move Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}/moves/{move_id}/stream": {
+      "get": {
+        "summary": "Stream Move",
+        "operationId": "stream_move_api_stories__story_id__moves__move_id__stream_get",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          },
+          {
+            "name": "move_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Move Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-sent events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamEventBody"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}/moves/{move_id}/timing": {
+      "post": {
+        "summary": "Page Timing",
+        "operationId": "page_timing_api_stories__story_id__moves__move_id__timing_post",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          },
+          {
+            "name": "move_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Move Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageTiming"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/settings": {
+      "get": {
+        "summary": "Read Settings",
+        "operationId": "read_settings_api_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change Settings",
+        "operationId": "change_settings_api_settings_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DeltaEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "delta",
+            "title": "Type",
+            "default": "delta"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "DeltaEvent"
+      },
+      "ModelView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "about": {
+            "type": "string",
+            "title": "About"
+          },
+          "needs_key": {
+            "type": "boolean",
+            "title": "Needs Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "about",
+          "needs_key"
+        ],
+        "title": "ModelView"
+      },
+      "MoveView": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "input": {
+            "type": "string",
+            "title": "Input"
+          },
+          "partial": {
+            "type": "string",
+            "title": "Partial"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Problem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "input",
+          "partial",
+          "problem"
+        ],
+        "title": "MoveView",
+        "description": "A move with no saved reply yet. `problem` is empty while it is being written."
+      },
+      "NewMove": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Text"
+          },
+          "expected_turn": {
+            "type": "integer",
+            "title": "Expected Turn"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "expected_turn"
+        ],
+        "title": "NewMove"
+      },
+      "NewStory": {
+        "properties": {
+          "world_id": {
+            "type": "string",
+            "title": "World Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "world_id"
+        ],
+        "title": "NewStory"
+      },
+      "PageTiming": {
+        "properties": {
+          "first_word_ms": {
+            "type": "integer",
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "First Word Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first_word_ms"
+        ],
+        "title": "PageTiming"
+      },
+      "Problem": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "help": {
+            "type": "string",
+            "title": "Help"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title",
+          "help"
+        ],
+        "title": "Problem",
+        "description": "Something went wrong: what happened, and what to do about it."
+      },
+      "SavedEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "saved",
+            "title": "Type",
+            "default": "saved"
+          },
+          "turn": {
+            "$ref": "#/components/schemas/TurnView"
+          }
+        },
+        "type": "object",
+        "required": [
+          "turn"
+        ],
+        "title": "SavedEvent"
+      },
+      "SettingsChange": {
+        "properties": {
+          "narrator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Narrator"
+          },
+          "monthly_limit_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Limit Usd"
+          }
+        },
+        "type": "object",
+        "title": "SettingsChange"
+      },
+      "SettingsView": {
+        "properties": {
+          "narrator": {
+            "type": "string",
+            "title": "Narrator"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelView"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "key_status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "missing",
+              "unreadable"
+            ],
+            "title": "Key Status"
+          },
+          "key_file": {
+            "type": "string",
+            "title": "Key File"
+          },
+          "spent_usd": {
+            "type": "number",
+            "title": "Spent Usd"
+          },
+          "monthly_limit_usd": {
+            "type": "number",
+            "title": "Monthly Limit Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "narrator",
+          "models",
+          "key_status",
+          "key_file",
+          "spent_usd",
+          "monthly_limit_usd"
+        ],
+        "title": "SettingsView"
+      },
+      "SnapshotEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "snapshot",
+            "title": "Type",
+            "default": "snapshot"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "SnapshotEvent"
+      },
+      "StoppedEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "stopped",
+            "title": "Type",
+            "default": "stopped"
+          },
+          "move": {
+            "$ref": "#/components/schemas/MoveView"
+          }
+        },
+        "type": "object",
+        "required": [
+          "move"
+        ],
+        "title": "StoppedEvent"
+      },
+      "StorySummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "world": {
+            "type": "string",
+            "title": "World"
+          },
+          "turn_count": {
+            "type": "integer",
+            "title": "Turn Count"
+          },
+          "last_line": {
+            "type": "string",
+            "title": "Last Line"
+          },
+          "last_opened": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Opened"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Problem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "world",
+          "turn_count",
+          "last_line",
+          "last_opened",
+          "problem"
+        ],
+        "title": "StorySummary"
+      },
+      "StoryView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "world": {
+            "type": "string",
+            "title": "World"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnView"
+            },
+            "type": "array",
+            "title": "Turns"
+          },
+          "open_move": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoveView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "world",
+          "turns",
+          "open_move"
+        ],
+        "title": "StoryView"
+      },
+      "StreamEvent": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SnapshotEvent"
+          },
+          {
+            "$ref": "#/components/schemas/DeltaEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SavedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/StoppedEvent"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "delta": "#/components/schemas/DeltaEvent",
+            "saved": "#/components/schemas/SavedEvent",
+            "snapshot": "#/components/schemas/SnapshotEvent",
+            "stopped": "#/components/schemas/StoppedEvent"
+          }
+        }
+      },
+      "StreamEventBody": {
+        "$ref": "#/components/schemas/StreamEvent",
+        "title": "StreamEventBody",
+        "description": "One message of the reply stream."
+      },
+      "TurnView": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "move_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move Id"
+          },
+          "input": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input"
+          },
+          "reply": {
+            "type": "string",
+            "title": "Reply"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "move_id",
+          "input",
+          "reply"
+        ],
+        "title": "TurnView"
+      },
+      "WorldView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "first_line": {
+            "type": "string",
+            "title": "First Line"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "summary",
+          "first_line"
+        ],
+        "title": "WorldView"
+      }
+    }
+  }
+}
