@@ -95,8 +95,8 @@
     "proof": "Runs stop at the configured cost limit",
     "checkpoint": 1,
     "command": "uv run pytest -v -p no:cacheprovider tests/api/test_spending.py",
-    "status": "failing",
-    "evidence": null,
-    "checked": null
+    "status": "passing",
+    "evidence": "docs/evidence/spending-is-limited.txt",
+    "checked": "2026-12-31T05:32:54+00:00"
   }
 ]
