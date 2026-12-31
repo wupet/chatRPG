@@ -10,7 +10,14 @@ from pydantic import BaseModel, Field
 from .markup import Kind, parse
 from .models.profiles import Profile
 from .packs import Motif, Pack
-from .settings import Choice, Label, StorySettings, built_in, offered_choices
+from .settings import (
+    Choice,
+    Label,
+    PlayerCharacter,
+    StorySettings,
+    built_in,
+    offered_choices,
+)
 from .story.file import Branch, Move, MoveKind, OocMessage, StoryFile, Turn
 from .turn.plan import ScenePlan
 from .turn.runner import Progress, TextAdded, TextSoFar, TurnSaved
@@ -166,10 +173,20 @@ class SettingView(BaseModel):
     value: str
 
 
+class PersonaView(BaseModel):
+    """One of the player's own characters, to start stories with."""
+
+    id: str
+    character: PlayerCharacter
+    default: bool
+
+
 class WorldDetailsView(WorldView):
     description: str
     tone: str
     characters: list[CharacterView]
+    protagonists: list[PlayerCharacter]
+    """Characters to play as, made for this world."""
     content_notes: list[str]
     settings: StorySettings
     choices: list[ChoiceView]
@@ -305,8 +322,13 @@ _PROBLEMS: dict[str, tuple[str, str]] = {
     ),
     "fixed_rule": (
         "This app never writes that",
-        "Sexual content involving anyone under 18 is ruled out in every world, with every model "
-        "and every setting. If you meant something else, word it differently.",
+        "Sexual content is ruled out when it involves anyone under 18, or anyone who seems like a "
+        "child, in every world and with every setting. It is also left out when that isn't clear.",
+    ),
+    "unchecked": (
+        "This couldn't be checked, so it wasn't written",
+        "Some words in it need a quick check that everyone involved is an adult, and the check "
+        "didn't work. Try again. It needs a real model, so the practice model can't do it.",
     ),
     "bad_answer": (
         "The model's answer couldn't be used",
@@ -357,6 +379,10 @@ _PROBLEMS: dict[str, tuple[str, str]] = {
     ),
     "move_not_found": ("That move is gone", "It may have been changed in another tab."),
     "world_not_found": ("That world isn't here", "Its folder may have been moved or renamed."),
+    "persona_not_found": (
+        "That character isn't in your library",
+        "They may have been deleted in another tab. Your stories keep their own copies.",
+    ),
     "delete_failed": (
         "The chat couldn't be deleted",
         "Another program may be using its file. Close it, then try again.",
@@ -507,7 +533,7 @@ def changes_view(
     if before.guidance != after.guidance:
         changes.append(
             ChangeView(
-                name="Notes for the narrator",
+                name="Notes for the storyteller",
                 before=before.guidance or _SAME,
                 after=after.guidance or _SAME,
             )
@@ -590,7 +616,7 @@ def broken_summary(story_id: str, code: str, last_opened: str | None) -> StorySu
     )
 
 
-def world_details(pack: Pack) -> WorldDetailsView:
+def world_details(pack: Pack, start_with: StorySettings) -> WorldDetailsView:
     about, suggested = pack.about, pack.about.suggested_settings
     settings: list[SettingView] = []
     if suggested.play_style:
@@ -605,7 +631,8 @@ def world_details(pack: Pack) -> WorldDetailsView:
         tone=about.tone,
         characters=[CharacterView(name=c.name, about=c.about) for c in pack.characters],
         content_notes=about.content_notes,
-        settings=pack.settings,
+        protagonists=pack.protagonists,
+        settings=start_with,
         choices=[choice_view(one) for one in about.choices],
         suggested_settings=settings,
         author=about.author,

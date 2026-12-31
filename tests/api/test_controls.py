@@ -165,19 +165,27 @@ def test_a_world_suggests_settings_and_the_player_decides(
     world = client.get("/api/worlds/isekai").json()
     settings = world["settings"]
     assert settings["genre"]["name"] == "Comedy" and settings["genre"]["meaning"]
-    assert "narrator" not in json.dumps(world["choices"])
-    settings["genre"] = {"name": "Teahouse gothic", "meaning": "Dread, served politely."}
-    settings["tags"] = [{"name": "Slow burn", "meaning": "Mine."}]
-    settings["choices"] = {"strength": "equals"}
-    settings["player_control"] = "strict"
+    for one in ("isekai", "mystery"):
+        choices = client.get(f"/api/worlds/{one}").json()["choices"]
+        assert "narrator" not in json.dumps(choices)
+    settings["genre"] = {
+        "name": "Teahouse gothic",
+        "meaning": "Dread, served politely.",
+        "type": "",
+    }
+    settings["tags"] = [{"name": "Slow burn", "meaning": "Mine.", "type": "pacing"}]
+    settings["inner_voice"] = "off"
     chat = Chat(client, settings=settings)
     assert chat.now["settings"] == settings
     client.patch(chat.url, json={"model": "deepseek-v4.1-flash"})
     chat.say("I wait.")
     told = paid.requests[-1].messages[0].content
-    assert "Teahouse gothic" in told and "Dread, served politely." in told and "Mine." in told
-    assert "a real match for the player's character" in told
-    assert "stays far above everyone" not in told and "Isekai" not in told
+    assert (
+        "Teahouse gothic" in told
+        and "Dread, served politely." in told
+        and "Slow burn (pacing). Mine." in told
+    )
+    assert "Isekai" not in told
     # What a player makes up is offered to their other chats.
     offered = client.get("/api/story-options").json()
     assert settings["genre"] in offered["genres"]
@@ -202,8 +210,9 @@ def test_changing_settings_is_a_step_that_undo_covers(client: TestClient) -> Non
 @pytest.mark.parametrize(
     "wrong",
     [
-        {"player_control": "possess"},
-        {"choices": {"strength": "infinite"}},
+        {"player_control": "expand"},  # removed
+        {"inner_voice": "loud"},
+        {"choices": {"strength": "equals"}},  # removed
         {"choices": {"weather": "rain"}},
         {"genre": {"name": "x" * 41}},
         {"surprise": True},

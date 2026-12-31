@@ -5,7 +5,7 @@ settings.yaml here, in the genre and tag files beside the worlds, and in each wo
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from functools import cache
 from pathlib import Path
 from typing import Annotated, Any, Self
@@ -28,6 +28,7 @@ FILE = Path(__file__).with_name("settings.yaml")
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 Sentence = Annotated[str, StringConstraints(strip_whitespace=True, max_length=400)]
 Paragraph = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1500)]
+Notes = Annotated[str, StringConstraints(strip_whitespace=True, max_length=6000)]
 
 
 class _Strict(BaseModel):
@@ -67,11 +68,19 @@ class Label(_Strict):
 
     name: Short
     meaning: Sentence = ""
+    # What kind of tag it is, such as a trope, a setting or a tone. Any word will do.
+    type: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] = ""
 
 
 class PlayerCharacter(_Strict):
-    """Who the player's character is, in the player's words. All of it is optional."""
+    """Who the player's character is, in the player's words. All of it is optional.
 
+    A story has its own copy. The player's library and the worlds hold the ones to copy from.
+    """
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] = ""
+    about: Paragraph = ""
+    abilities: Paragraph = ""
     personality: Paragraph = ""
     goals: Paragraph = ""
     background: Paragraph = ""
@@ -79,6 +88,9 @@ class PlayerCharacter(_Strict):
 
     def told(self) -> str:
         parts = {
+            "Name": self.name,
+            "Who they are": self.about,
+            "What they can do": self.abilities,
             "Personality": self.personality,
             "Goals": self.goals,
             "Background": self.background,
@@ -105,12 +117,12 @@ class StorySettings(_Strict):
     more_genres: Annotated[tuple[Label, ...], Field(max_length=5)] = ()
     tags: Annotated[tuple[Label, ...], Field(max_length=15)] = ()
     blend: Paragraph = ""
-    player_control: Annotated[str, _known("player_control")] = "expand"
     length: Annotated[str, _known("length")] = "natural"
     description: Annotated[str, _known("description")] = "balanced"
     inner_voice: Annotated[str, _known("inner_voice")] = "light"
     character: PlayerCharacter = PlayerCharacter()
-    guidance: Paragraph = ""
+    # Notes for the storyteller. They start as the author's, and the player can change them.
+    guidance: Notes = ""
     # The world's own choices: which option was picked for each.
     choices: dict[str, str] = {}
 
@@ -128,9 +140,49 @@ class StorySettings(_Strict):
 def read_settings(saved: Mapping[str, str]) -> StorySettings:
     """Anything an older story never recorded has its default."""
     found = {key: json.loads(saved[key]) for key in StorySettings.model_fields if key in saved}
-    if "inner_voice" not in found and found.get("player_control") == "strict":
-        found["inner_voice"] = "off"  # chosen before this setting existed, when strict meant both
+    if "inner_voice" not in found and saved.get("player_control") == '"strict"':
+        found["inner_voice"] = "off"  # from a setting that is gone, where strict meant this too
     return StorySettings.model_validate(found)
+
+
+def known_settings(saved: Mapping[str, Any]) -> StorySettings:
+    """Settings that were saved whole, without the ones that have since been removed."""
+    return StorySettings.model_validate(
+        {key: value for key, value in saved.items() if key in StorySettings.model_fields}
+    )
+
+
+def notes_by_author(saved: Mapping[str, str]) -> tuple[str, str]:
+    """The notes for the storyteller, split into the lines the world came with and the player's."""
+    notes = read_settings(saved).guidance
+    given = {line.strip() for line in json.loads(saved.get("author_notes", '""')).splitlines()}
+    lines = [line for line in notes.splitlines() if line.strip()]
+    return (
+        "\n".join(line for line in lines if line.strip() in given),
+        "\n".join(line for line in lines if line.strip() not in given),
+    )
+
+
+def drop_choices(saved: Mapping[str, str], dropped: Collection[str]) -> Mapping[str, str]:
+    """Settings of an older chat, where its world has since stopped asking some of its choices.
+
+    What the player had chosen becomes a line in the notes, in the words they chose it by.
+    """
+    offered = offered_choices(saved)
+    gone = [choice for choice in offered if choice.id in dropped]
+    if not gone:
+        return saved
+    answers: dict[str, str] = json.loads(saved.get("choices", "{}"))
+    lines = [json.loads(saved.get("guidance", '""'))]
+    for choice in gone:
+        chosen = choice.option(answers.pop(choice.id, choice.default))
+        lines.append(f"{choice.name} {chosen.name}. {chosen.about}".strip())
+    return {
+        **saved,
+        "world_choices": dump_choices(tuple(c for c in offered if c not in gone)).value,
+        "choices": json.dumps(answers),
+        "guidance": json.dumps("\n".join(line for line in lines if line), ensure_ascii=False),
+    }
 
 
 def offered_choices(saved: Mapping[str, str]) -> tuple[Choice, ...]:

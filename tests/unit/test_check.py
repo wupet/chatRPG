@@ -2,19 +2,15 @@
 
 import pytest
 
-from engine.settings import StorySettings
 from engine.story.file import Move, Repair
 from engine.turn.check import Findings, Taken, lines_for_the_player, repair
 
 MOVE = 'I nod. "I\u2019ll carry it," I say.'
 
 
-def fix(
-    reply: str, *found: Taken, control: str = "expand", move_text: str = MOVE
-) -> tuple[str, list[Repair]]:
+def fix(reply: str, *found: Taken, move_text: str = MOVE) -> tuple[str, list[Repair]]:
     move = Move(1, 1, move_text, "running", "", None)
-    settings = StorySettings(player_control=control)
-    return repair(reply, Findings(problems=list(found)), move, settings)
+    return repair(reply, Findings(problems=list(found)), move)
 
 
 @pytest.mark.parametrize(
@@ -103,8 +99,3 @@ def test_what_isnt_there_or_would_empty_the_reply_is_left_alone() -> None:
     assert fix(reply, Taken(quote="")) == (reply, [])
     whole = Taken(quote="You decide to stay, and you sit down by the fire.")
     assert fix(reply, whole) == (reply, [])
-
-
-def test_a_player_who_allows_lines_keeps_them() -> None:
-    reply = '"Never," you say. She writes that down.'
-    assert fix(reply, control="free") == (reply, [])

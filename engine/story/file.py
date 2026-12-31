@@ -7,15 +7,15 @@ are versions to switch between. Changing an earlier turn makes a branch instead.
 import json
 import re
 import sqlite3
-from collections.abc import Generator, Sequence
+from collections.abc import Collection, Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from ..settings import StorySettings, read_settings, setting_events
-from ..state.events import Event, UnknownEvent, dump_event, load_event
+from ..settings import StorySettings, drop_choices, read_settings, setting_events
+from ..state.events import Event, SettingChanged, UnknownEvent, dump_event, load_event
 from ..state.replay import State, replay
 from .schema import APPLICATION_ID, MIGRATIONS
 
@@ -124,6 +124,8 @@ class StoryFile:
         self.path = path
         self._db = db
         self._states: dict[int, State] = {}  # nodes never change, so this can't go stale
+        self.dropped_choices: Collection[str] = ()
+        """Choices that this story's world asked once and doesn't anymore."""
 
     # Opening and closing
 
@@ -355,6 +357,28 @@ class StoryFile:
         ]
 
     def state(self, node_id: int | None = None) -> State:
+        state = self._recorded(node_id)
+        return replace(state, settings=drop_choices(state.settings, self.dropped_choices))
+
+    def _settings_changed(self, new: StorySettings, node_id: int | None = None) -> list[Event]:
+        """What to record after a node so that these settings hold.
+
+        A choice that was turned into a note on reading is recorded that way here. From then on the
+        note is the player's own, to change or remove.
+        """
+        recorded, now = self._recorded(node_id).settings, self.state(node_id).settings
+        changed = setting_events(new, read_settings(now))
+        if recorded == now or not changed:
+            return [*changed]
+        keys = {event.key for event in changed}
+        turned = [
+            SettingChanged(key=key, value=now[key])
+            for key in ("world_choices", "choices", "guidance")
+            if key not in keys
+        ]
+        return [*turned, *changed]
+
+    def _recorded(self, node_id: int | None = None) -> State:
         wanted = self.head() if node_id is None else node_id
         missing: list[int] = []
         at: int | None = wanted
@@ -543,7 +567,7 @@ class StoryFile:
         branch = self.branch()
         if target not in self.path_to(branch.head):
             raise StoryMovedOn
-        carried = setting_events(self.settings(), self.settings(move.parent_id))
+        carried = self._settings_changed(self.settings(), move.parent_id)
         followed = self._is_followed(target)
         node = self._add_node(
             move.parent_id,
@@ -637,7 +661,7 @@ class StoryFile:
             settings = self.settings()
             newest = max([turn_id, *self._below(turn_id)])  # with the changes made after it
             self._point(self.branch().id, newest, newest)
-            self._edit(setting_events(settings, self.settings(newest)))
+            self._edit(self._settings_changed(settings, newest))
 
     def choose_branch(self, branch_id: int) -> None:
         with self._transaction():
@@ -661,7 +685,7 @@ class StoryFile:
         """Saved as a step of its own, so that undo covers it."""
         with self._transaction():
             self._start(expected_head)
-            self._edit(setting_events(settings, self.settings()))
+            self._edit(self._settings_changed(settings))
 
     def _edit(self, events: Sequence[Event]) -> None:
         """A step without a turn, on top of the current one. Anything undone stays reachable."""
@@ -702,7 +726,7 @@ class StoryFile:
             if changed.rowcount != 1:
                 raise NothingThere("That suggestion was already settled.")
             if settings:
-                self._edit(setting_events(settings, self.settings()))
+                self._edit(self._settings_changed(settings))
 
     def _add_node(
         self,

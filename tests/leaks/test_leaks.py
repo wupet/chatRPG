@@ -13,7 +13,7 @@ from engine.models.adapter import ModelError
 from engine.models.practice import PracticeClient
 from engine.paths import PACKS, DataFolder
 
-from ..conftest import ScriptedClient, new_story, play
+from ..conftest import ScriptedClient, new_story, plan_replies, play
 
 MARKER = "zq-hidden-marker"
 PLANNED = "zq-planned-marker"
@@ -49,6 +49,7 @@ def test_hidden_facts_and_keys_stay_inside(
         client.send = recording  # pyright: ignore
         story_id = new_story(client, "mystery")["id"]
         client.patch(f"/api/stories/{story_id}", json={"model": "glm-5.3"})
+        plan_replies(client, "glm-5.3")
         paid.plan = json.dumps({"thread": PLANNED, "people": [{"name": "P", "wants": PLANNED}]})
         play(client, story_id, "I look around.")
         paid.script = [ModelError("host_failed")]

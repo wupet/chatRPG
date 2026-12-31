@@ -12,7 +12,7 @@ from engine.models.adapter import Delta, ModelError
 from engine.models.profiles import PROFILES
 from engine.paths import DataFolder
 
-from ..conftest import ScriptedClient, StartApp, new_story, play
+from ..conftest import ScriptedClient, StartApp, new_story, plan_replies, play
 
 MODEL = "deepseek-v4.1-flash"
 
@@ -27,6 +27,7 @@ def rows(data: DataFolder, sql: str) -> list[Any]:
 
 def set_up(client: TestClient, limit: float) -> str:
     client.patch("/api/settings", json={"default_model": MODEL, "monthly_limit_usd": limit})
+    plan_replies(client, MODEL)
     return new_story(client)["id"]
 
 
@@ -118,9 +119,7 @@ def test_the_worst_case_is_on_the_books_before_the_model_is_called(
 def test_a_model_without_a_price_is_never_called(
     client: TestClient, paid: ScriptedClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from dataclasses import replace
-
-    monkeypatch.setitem(PROFILES, MODEL, replace(PROFILES[MODEL], ceiling_out=None))
+    monkeypatch.setitem(PROFILES, MODEL, PROFILES[MODEL].model_copy(update={"ceiling_out": None}))
     ended = play(client, set_up(client, 1000), "Go.")
     assert ended["move"]["problem"]["code"] == "spending_limit"
     assert paid.requests == paid.behind == []

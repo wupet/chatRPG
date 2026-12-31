@@ -115,15 +115,9 @@ def _is_the_players(place: str, instead: str) -> bool:
 def check_request(
     profile: Profile, settings: StorySettings, move: Move, reply: str
 ) -> ModelRequest:
-    def told(choice_id: str) -> str:
-        return built_in()[choice_id].option(getattr(settings, choice_id)).narrator
-
-    certain = (
-        lines_for_the_player(reply, move.raw_input) if settings.player_control != "free" else []
-    )
+    certain = lines_for_the_player(reply, move.raw_input)
     system = Template((PROMPTS / "check.md").read_text("utf-8")).substitute(
-        player_control=told("player_control"),
-        inner_voice=told("inner_voice"),
+        inner_voice=built_in()["inner_voice"].option(settings.inner_voice).narrator,
         found=_ASK_ABOUT.format("\n".join(f"- {line}" for line in certain)) if certain else "",
         move=as_told(move.raw_input, move.kind),
     )
@@ -134,16 +128,13 @@ def check_request(
     )
 
 
-def repair(
-    reply: str, found: Findings, move: Move, settings: StorySettings
-) -> tuple[str, list[Repair]]:
+def repair(reply: str, found: Findings, move: Move) -> tuple[str, list[Repair]]:
     """Change only the places that were found. Everything else stays word for word."""
     text, repairs = reply, list[Repair]()
-    free = settings.player_control == "free"
 
     def change(before: str, after: str) -> None:
         nonlocal text
-        after = "" if not free and lines_for_the_player(after, move.raw_input) else after
+        after = "" if lines_for_the_player(after, move.raw_input) else after
         if after and _find(after, text.replace(before, "", 1)):
             after = ""  # models sometimes offer a sentence that the reply already has
         changed = _tidy(text.replace(before, after, 1))
@@ -156,7 +147,7 @@ def repair(
         place = None if covered else _find(one.quote, text)
         if place and _is_the_players(place, one.instead):
             change(place, one.instead)
-    if not free and not says_without_words(move.raw_input):
+    if not says_without_words(move.raw_input):
         for line in lines_for_the_player(text, move.raw_input):
             change(line, "")
     return text, repairs

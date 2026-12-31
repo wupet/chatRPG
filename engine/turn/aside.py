@@ -7,9 +7,9 @@ scene plans.
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from string import Template
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -17,7 +17,7 @@ from ..markup import parse
 from ..models.adapter import Message, ModelRequest
 from ..models.profiles import Profile
 from ..paths import PROMPTS
-from ..settings import Choice, Label, Paragraph, Short, StorySettings, built_in
+from ..settings import Choice, Label, Notes, Short, StorySettings, built_in
 from ..story.file import OocMessage, Turn
 from .check import says_without_words
 from .narrate import story_so_far
@@ -42,10 +42,9 @@ class Change(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    player_control: str | None = None
     length: str | None = None
     description: str | None = None
-    guidance: Paragraph | None = None
+    guidance: Notes | None = None
     add_tags: list[Short] = []
     remove_tags: list[str] = []
     choices: dict[str, str] = {}
@@ -62,16 +61,23 @@ class Change(BaseModel):
             for name in self.add_tags
             if name.lower() not in have
         ]
-        simple = self.model_dump(
-            include={"player_control", "length", "description", "guidance"}, exclude_none=True
-        )
+        simple = self.model_dump(include={"length", "description", "guidance"}, exclude_none=True)
+        asked = {one.id for one in offered}
         merged = {
             **settings.model_dump(),
             **simple,
             "tags": [tag.model_dump() for tag in (*kept, *added)],
-            "choices": {**settings.choices, **self.choices},
+            "choices": {
+                **settings.choices,
+                **{key: value for key, value in self.choices.items() if key in asked},
+            },
         }
         return StorySettings.model_validate(merged).check_choices(offered)
+
+
+def saved_change(saved: Mapping[str, Any]) -> Change:
+    """A suggestion from before, without what can no longer be changed."""
+    return Change.model_validate({k: v for k, v in saved.items() if k in Change.model_fields})
 
 
 class AsideAnswer(BaseModel):

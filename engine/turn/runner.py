@@ -209,7 +209,7 @@ class TurnRunner:
             # The reply is whole by now, so stopping keeps it instead of throwing it away.
             if task := asyncio.current_task():
                 task.uncancel()
-        return repair(reply, found, move, settings)
+        return repair(reply, found, move)
 
     async def _run(
         self,
@@ -227,7 +227,7 @@ class TurnRunner:
 
         def stop(status: Literal["interrupted", "failed"], problem: str) -> None:
             # A refusal, or text that breaks the fixed rule, never becomes part of the story.
-            text = "" if problem in ("refused", "fixed_rule") else live.text.strip()
+            text = "" if problem in ("refused", "fixed_rule", "unchecked") else live.text.strip()
             live.result = _stop(story, move, status, text, problem)
 
         try:
