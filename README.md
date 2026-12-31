@@ -2,7 +2,7 @@
 
 A self-hosted, text-only engine for roleplay and storytelling in any genre. The project has no final name yet.
 
-It is at checkpoint 1b of [goal 1](docs/goal-1.md): you can choose a world, play a story, close the app and carry on later. The [guide](docs/guide.md) explains the controls. See [progress](docs/progress.md) for what works, and [the design](docs/design.md) for where it is going.
+It is at checkpoint 2 of [goal 1](docs/goal-1.md): you can choose a world and adjust how its story is told, play, undo, branch, edit and rewrite, close the app and carry on later. The [guide](docs/guide.md) explains the controls. See [progress](docs/progress.md) for what works, and [the design](docs/design.md) for where it is going.
 
 ## Play
 
