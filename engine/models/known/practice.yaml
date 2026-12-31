@@ -1,0 +1,9 @@
+id: practice
+label: Practice model
+about: Scripted replies. Free, offline, and it doesn't read what you write.
+client: practice
+order: 0
+ceiling_in: 0
+ceiling_out: 0
+max_output: 1800
+reasoning: { enabled: false }

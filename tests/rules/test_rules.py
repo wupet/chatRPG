@@ -41,6 +41,15 @@ def test_engine_has_no_genre_words() -> None:
     assert found == []
 
 
+def test_only_the_model_files_name_a_model() -> None:
+    """What holds for one model belongs in its file, so that no other model is forgotten."""
+    names = "|".join(sorted({re.split(r"[^a-z]", one)[0] for one in PROFILES if one != "practice"}))
+    assert names == "deepseek|gemma|glm"
+    files = [p for p in ENGINE.rglob("*") if p.suffix in (".py", ".md", ".sql", ".yaml")]
+    named = {p for p in files if re.search(names, p.read_text("utf-8"), re.IGNORECASE)}
+    assert named and {p.parent for p in named} == {ENGINE / "models" / "known"}
+
+
 def test_state_imports_nothing_else_from_the_engine() -> None:
     for path in (ENGINE / "state").glob("*.py"):
         for node in ast.walk(ast.parse(path.read_text("utf-8"))):

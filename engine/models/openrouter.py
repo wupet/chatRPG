@@ -16,6 +16,9 @@ BASE_URL = "https://openrouter.ai/api/v1"
 FIRST_WORD_SECONDS = 90
 QUIET_SECONDS = 45
 
+# Jobs where a model writes for the reader. The others have a right answer.
+WRITING = ("narrator", "draft", "aside", "lookup")
+
 _STATUS_PROBLEMS: dict[int, Problem] = {
     401: "key_rejected",
     402: "no_credit",
@@ -78,25 +81,28 @@ class OpenRouterClient:
 def request_body(request: ModelRequest) -> dict[str, Any]:
     profile = request.profile
     routing: dict[str, Any] = {
-        "order": [profile.host],
         "allow_fallbacks": True,
         "data_collection": "deny",
         "zdr": True,
         "require_parameters": True,
         "max_price": {"prompt": profile.ceiling_in, "completion": profile.ceiling_out},
     }
+    if profile.host:
+        routing["order"] = [profile.host]
     if profile.precisions:
         routing["quantizations"] = list(profile.precisions)
     body: dict[str, Any] = {
         "model": profile.model,
         "messages": [{"role": m.role, "content": m.content} for m in request.messages],
         "max_tokens": profile.max_output,
-        "reasoning": profile.reasoning,
         "stream": True,
         "usage": {"include": True},
         "provider": routing,
     }
-    if request.json:
+    if profile.reasoning:
+        body["reasoning"] = profile.reasoning
+    body |= profile.sampling if request.job in WRITING else profile.steady
+    if request.json and profile.json_mode:
         body["response_format"] = {"type": "json_object"}
     return body
 
