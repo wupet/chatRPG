@@ -13,7 +13,7 @@ export default defineConfig({
   // All tests share one server, so those that need the whole library or change its settings run
   // on their own, before and after the rest.
   fullyParallel: true,
-  workers: 3,
+  workers: process.env.CI ? 3 : 6,
   timeout: 30_000,
   expect: { timeout: 10_000 },
   projects: [

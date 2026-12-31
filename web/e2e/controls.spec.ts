@@ -1,0 +1,251 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { FIRST_REPLY_END, send, start } from "./helpers";
+
+const SECOND_REPLY_END = "when you take the other end.";
+const moves = (page: Page) => page.locator(".move p");
+const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
+
+async function twoTurns(page: Page) {
+  await start(page);
+  await send(page, "I wait.");
+  await expect(page.getByText(FIRST_REPLY_END)).toBeVisible();
+  await send(page, "I knock.");
+  await expect(page.getByText(SECOND_REPLY_END)).toBeVisible();
+  await expect(button(page, "Continue")).toBeEnabled();
+}
+
+test("undo and redo, also after a reload", async ({ page }) => {
+  await twoTurns(page);
+  await button(page, "Undo the last turn").click();
+  await expect(moves(page)).toHaveText([/I wait\./]);
+  await page.reload();
+  await expect(moves(page)).toHaveText([/I wait\./]);
+  await button(page, "Undo the last turn").click();
+  await expect(moves(page)).toHaveCount(0);
+  await expect(button(page, "Undo the last turn")).toBeDisabled();
+  await button(page, "Redo the next turn").click();
+  await button(page, "Redo the next turn").click();
+  await expect(moves(page)).toHaveCount(2);
+  await expect(button(page, "Redo the next turn")).toBeDisabled();
+});
+
+test("new replies are versions, with a note if wanted", async ({ page }) => {
+  await start(page);
+  await send(page, "I wait.");
+  await expect(page.getByText(FIRST_REPLY_END)).toBeVisible();
+  await button(page, "New reply").click();
+  await expect(page.getByText("2 of 2")).toBeVisible();
+  await expect(page.getByText(FIRST_REPLY_END)).toHaveCount(0);
+  await button(page, "With a note").click();
+  await page.getByLabel("What should be different?").fill("Quieter, please");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("3 of 3")).toBeVisible();
+  await expect(page.getByText("Your note: Quieter, please")).toBeVisible();
+  await button(page, "Earlier version").click();
+  await expect(page.getByText("2 of 3")).toBeVisible();
+  await button(page, "Earlier version").click();
+  await expect(page.getByText(FIRST_REPLY_END)).toBeVisible();
+  await expect(button(page, "Earlier version")).toBeDisabled();
+  await expect(moves(page)).toHaveCount(1);
+});
+
+test("editing an earlier move keeps the original in its own branch", async ({ page }) => {
+  await twoTurns(page);
+  const first = page.locator(".turn", { hasText: "I wait." });
+  await first.hover();
+  await first.getByRole("button", { name: "Edit this move" }).click();
+  await expect(page.getByText("The original stays as it is")).toBeVisible();
+  await page.getByLabel("Your move, edited").fill("I run.");
+  await button(page, "Write from here").click();
+  await expect(moves(page)).toHaveText([/I run\./]);
+  await expect(page.getByText("The original is kept as “Main”")).toBeVisible();
+  await button(page, "Go back to it").click();
+  await expect(moves(page)).toHaveText([/I wait\./, /I knock\./]);
+
+  await button(page, "Branch: Main").click();
+  const list = page.getByRole("dialog");
+  await expect(list).toContainText("splits off at the opening");
+  await list.getByRole("button", { name: "Rename I run." }).click();
+  await list.getByLabel("Branch name").fill("The fast way");
+  await page.keyboard.press("Enter");
+  await list.getByRole("button", { name: /^The fast way/ }).click();
+  await expect(moves(page)).toHaveText([/I run\./]);
+  await expect(button(page, "Branch: The fast way")).toBeVisible();
+});
+
+test("going another way after undo says where the rest went", async ({ page }) => {
+  await twoTurns(page);
+  await button(page, "Undo the last turn").click();
+  await send(page, "I leave.");
+  await expect(page.getByText("What you undid is kept as a branch, “I knock.”")).toBeVisible();
+});
+
+test("a failed rewrite can be dropped for the original", async ({ page }) => {
+  await twoTurns(page);
+  const second = page.locator(".turn", { hasText: "I knock." });
+  await second.getByRole("button", { name: "Edit this move" }).click();
+  await page.getByLabel("Your move, edited").fill("I kick it. [fail]");
+  await button(page, "Write from here").click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await button(page, "Keep the original").click();
+  await expect(moves(page)).toHaveText([/I wait\./, /I knock\./]);
+  await expect(page.getByText(SECOND_REPLY_END)).toBeVisible();
+});
+
+test("continue goes on without a move", async ({ page }) => {
+  await start(page);
+  await button(page, "Continue").click();
+  await expect(page.getByText(FIRST_REPLY_END)).toBeVisible();
+  await expect(moves(page)).toHaveCount(0);
+  await expect(page.locator(".turn")).toHaveCount(2);
+});
+
+test("a move shows its actions, speech and reasons apart", async ({ page }) => {
+  await start(page);
+  await send(page, '*nods* "Fine." (I am lying.)');
+  await expect(page.locator(".part-action")).toHaveText("nods");
+  await expect(page.locator(".part-speech")).toHaveText('"Fine."');
+  await expect(page.locator(".part-context")).toHaveText("(I am lying.)");
+  await expect(page.getByText(FIRST_REPLY_END)).toBeVisible();
+  await expect(page.getByText("opened and never closed")).toHaveCount(0);
+  await send(page, "*waves at them");
+  await expect(page.getByText("opened and never closed")).toBeVisible();
+});
+
+test("a draft goes into the box and is never sent by itself", async ({ page }) => {
+  await start(page);
+  await page.getByLabel("Your move").fill("Maybe I");
+  await button(page, "Write my part").click();
+  const drafts = page.locator(".drafts button");
+  await expect(drafts).toHaveCount(3);
+  const words = await drafts.nth(1).innerText();
+  await drafts.nth(1).click();
+  await expect(page.getByLabel("Your move")).toHaveValue(words);
+  await expect(moves(page)).toHaveCount(0);
+  await button(page, "Put my own text back").click();
+  await expect(page.getByLabel("Your move")).toHaveValue("Maybe I");
+});
+
+test("talk outside the story stays outside, and can change settings", async ({ page }) => {
+  await start(page);
+  const reply = await page.locator(".reply").innerText();
+  await button(page, "Ask outside the story").click();
+  await page.getByLabel("Your question").fill("Please write shorter replies.");
+  await page.keyboard.press("Enter");
+  const log = page.getByRole("log");
+  await expect(log).toContainText("Reply length");
+  await log.getByRole("button", { name: "Change it" }).click();
+  await expect(log).toContainText("Changed");
+  await button(page, "Back to the story").click();
+  await expect(page.locator(".reply")).toHaveText(reply, { useInnerText: true });
+  await expect(moves(page)).toHaveCount(0);
+  await button(page, "Story settings").click();
+  await expect(page.getByRole("radio", { name: /^Shorter/ })).toBeChecked();
+  await button(page, "Cancel").click();
+  await button(page, "Undo the settings change").click();
+  await expect(page.getByText("The change to the story settings is undone.")).toBeVisible();
+  await button(page, "Story settings").click();
+  await expect(page.getByRole("radio", { name: /^Shorter/ })).not.toBeChecked();
+});
+
+test("a world's choices, genres and tags can be changed before starting", async ({ page }) => {
+  await page.goto("/#/world/isekai");
+  await page.getByRole("radio", { name: /There are real equals/ }).check();
+  await page.getByText("Genres, tags and writing").click();
+  await button(page, "Remove Isekai").click();
+  await page.getByLabel("Add a tag").fill("Talking cats");
+  await page.keyboard.press("Enter");
+  await page.getByLabel("What Talking cats means here").fill("They have opinions.");
+  await page.getByLabel("Another main genre").fill("Horror");
+  await button(page, "Change").click();
+  await page.getByRole("radio", { name: /^Strict/ }).check();
+  await button(page, "Start a chat").click();
+  await button(page, "Story settings").click();
+  await expect(page.getByRole("radio", { name: /There are real equals/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^Strict/ })).toBeChecked();
+  await expect(page.getByLabel("What Talking cats means here")).toHaveValue("They have opinions.");
+  await expect(page.getByLabel("What Horror means here")).toBeVisible();
+  await expect(page.getByLabel("What Isekai means here")).toHaveCount(0);
+  // They can still change once the story is going.
+  await button(page, "Remove Talking cats").click();
+  await button(page, "Save changes").click();
+  await expect(page.getByText("The story settings are changed")).toBeVisible();
+  await page.reload();
+  await button(page, "Story settings").click();
+  await expect(page.getByLabel("What Horror means here")).toBeVisible();
+  await expect(page.getByLabel("What Talking cats means here")).toHaveCount(0);
+});
+
+test("selected words are explained only when asked", async ({ page }) => {
+  await start(page);
+  let asked = 0;
+  page.on("request", (request) => void (asked += request.url().endsWith("/lookup") ? 1 : 0));
+  await page.locator(".reply p").first().dblclick({ position: { x: 60, y: 12 } });
+  const words = (await page.evaluate(() => getSelection()!.toString())).trim();
+  expect(words).not.toBe("");
+  await expect(button(page, "Explain")).toBeVisible();
+  expect(asked).toBe(0);
+  await button(page, "Explain").click();
+  await expect(page.locator(".explanation")).toContainText(`“${words}” is explained here`);
+  expect(asked).toBe(1);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".explanation")).toHaveCount(0);
+  await expect(moves(page)).toHaveCount(0);
+});
+
+test("a refusal is named, and another model can be chosen", async ({ page }) => {
+  await start(page);
+  await send(page, "I wait. [refuse]");
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("The model refused to write this");
+  await expect(page.getByText("I can't continue with this scene")).toHaveCount(0);
+  await button(page, "Choose another model").click();
+  await expect(page.getByRole("dialog")).toContainText("Model for this chat");
+  await button(page, "Done").click();
+  await button(page, "Try again").click();
+  await expect(alert).toContainText("The model refused to write this");
+  await button(page, "Change my move").click();
+  await expect(page.getByLabel("Your move")).toHaveValue("I wait. [refuse]");
+});
+
+test("each job can have its own model", { tag: "@settings" }, async ({ page }) => {
+  await page.goto("/#/settings");
+  await page.getByText("Models for the other jobs").click();
+  const job = page.getByLabel(/^Word lookup/);
+  await expect(job).toHaveValue("");
+  await job.selectOption({ label: "Practice model" });
+  await page.reload();
+  await page.getByText("Models for the other jobs").click();
+  await expect(job).toHaveValue("practice");
+  await job.selectOption({ label: "Same as the chat" });
+  await expect(job).toHaveValue("");
+});
+
+test("every control works on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await twoTurns(page);
+  const fits = async () =>
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+  await fits();
+  await page.locator(".turn", { hasText: "I wait." }).getByLabel("Edit this move").click();
+  await page.getByLabel("Your move, edited").fill("I run.");
+  await fits();
+  await button(page, "Write from here").click();
+  await expect(button(page, "Branch: I run.")).toBeVisible();
+  await fits();
+  for (const [name, inside] of [
+    ["Story settings", "Main genre"],
+    ["Ask outside the story", "Nobody in the story hears this"],
+    ["Write my part", "Other ideas"],
+    ["Branch: I run.", "splits off"],
+  ] as const) {
+    await expect(button(page, name)).toBeInViewport();
+    await button(page, name).click();
+    await expect(page.getByRole("dialog").getByText(inside).first()).toBeVisible();
+    await fits();
+    await page.keyboard.press("Escape");
+  }
+});
