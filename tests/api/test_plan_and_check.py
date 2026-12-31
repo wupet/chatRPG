@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from engine.models.adapter import ModelRequest
 
-from ..conftest import ScriptedClient
+from ..conftest import ScriptedClient, plan_replies
 from .test_controls import Chat
 
 PAID = "deepseek-v4.1-flash"
@@ -28,6 +28,7 @@ PLAN = {
 def chat(client: TestClient, paid: ScriptedClient) -> Chat:
     chat = Chat(client)
     client.patch(chat.url, json={"model": PAID})
+    plan_replies(client, PAID, "glm-5.3")
     paid.plan = json.dumps(PLAN)
     return chat
 
@@ -83,9 +84,9 @@ def test_each_model_can_go_without_either(chat: Chat, paid: ScriptedClient) -> N
     client.patch("/api/settings", json={"helpers": {PAID: {"plan": True, "check": False}}})
     chat.say("Go.")
     assert [request.job for request in paid.behind] == ["check", "plan"]
-    client.patch(chat.url, json={"model": "gemma-4-31b"})  # this one still has both
+    client.patch(chat.url, json={"model": "gemma-4-31b"})  # this one has what its file says
     chat.say("Go.")
-    assert [request.job for request in paid.behind][2:] == ["plan", "check"]
+    assert [request.job for request in paid.behind][2:] == ["check"]
     assert client.patch("/api/settings", json={"helpers": {"none": {}}}).status_code == 422
 
 
@@ -156,13 +157,15 @@ def test_stopping_during_the_check_keeps_the_finished_reply(
 
 def test_the_character_reaches_the_narrator_and_the_plan(chat: Chat, paid: ScriptedClient) -> None:
     settings = chat.now["settings"]
-    who = {"personality": "ZQ8 timid", "background": "", "goals": "", "speech": "ZQ9 mumbles"}
+    who = dict.fromkeys(settings["character"], "")
+    who |= {"name": "ZQ0 Ada", "personality": "ZQ8 timid", "speech": "ZQ9 mumbles"}
     chat.do("settings", settings={**settings, "character": who, "inner_voice": "rich"})
     chat.say("I nod.")
     for request in (paid.requests[-1], paid.behind[0]):
         assert "ZQ8 timid" in request.messages[0].content
         assert "Background:" not in request.messages[0].content
     assert "pass through the player's character" in paid.requests[-1].messages[0].content
-    assert "This is a short move" in last(paid.requests[-1])
+    assert "This move is brief" in last(paid.requests[-1])
+    assert '"You" are ZQ0 Ada.' in last(paid.requests[-1])
     assert chat.do("undo")  # the turn
     assert chat.do("undo")["settings"]["character"] == settings["character"]

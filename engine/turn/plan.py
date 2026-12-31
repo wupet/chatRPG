@@ -6,7 +6,6 @@ bring the right ones back.
 """
 
 from collections.abc import Sequence
-from dataclasses import replace
 from string import Template
 from typing import Annotated
 
@@ -87,5 +86,5 @@ def plan_request(profile: Profile, state: State, turns: Sequence[Turn], move: Mo
 def brief(profile: Profile, tokens: int) -> Profile:
     """A lower limit for a short answer, unless the model thinks first and needs the room."""
     if profile.reasoning.get("enabled") is False:
-        return replace(profile, max_output=min(tokens, profile.max_output))
+        return profile.model_copy(update={"max_output": min(tokens, profile.max_output)})
     return profile

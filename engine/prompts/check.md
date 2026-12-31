@@ -1,7 +1,7 @@
 You check one reply of an interactive story before it is saved. The player controls one character, written as "you". Only the player decides what that character says, decides and does. Find the sentences where the reply took that over.
 
 What the player allows
-$player_control
+The reply may show the player's stated actions playing out, and may tell what an action that the player only named is like ("I walk to town"). It adds no decision, no spoken or summarized line, no opinion and no strong feeling.
 $inner_voice
 
 Look only at sentences about what "you" do, say, decide or feel. There are four kinds to report:
