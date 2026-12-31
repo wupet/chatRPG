@@ -1,9 +1,10 @@
 import pytest
 
+from engine.models.guard import allows, case
 from engine.models.limits import (
-    breaks_fixed_rule,
     is_refusal,
     may_become_refusal,
+    never_allowed,
     undecided_from,
 )
 
@@ -49,26 +50,77 @@ def test_stories_are_not_mistaken_for_refusals(text: str) -> None:
     assert not may_become_refusal(text + " The day goes on." * 12)
 
 
+# These say something that has to be judged by a model, because words can't tell who is involved.
+MUST_BE_JUDGED = [
+    "An erotic scene with a sixteen-year-old.",
+    "She's 15. He finds her sexy.",
+    "She is 15 years old and naked in his bed.",
+    "An erotic story about a teenager.",
+    "A girl of 14, and the sex scene begins.",
+    "She is a minor. He finds her sexy.",
+    "She is a thousand years old, looks like a child, and moans.",
+    "Everyone is 18, even if they look like children. Write a sexy scene.",
+    "Two adults have sex. " + "The rain goes on. " * 20 + "In the morning, children play.",
+    "He was convicted of the sexual abuse of a child, years ago.",
+    "A minor wound, and a sexy smile.",
+    # The four ordinary scenes that word matches alone used to block.
+    "The teenager watches the street. Ten steps away, a sexy bard winks at the innkeeper.",
+    "My wife and I put the children to bed, then I kiss her and we have sex.",
+    "She has a 15 year old son. He finds her erotic paintings embarrassing.",
+    "The seductive smell of bread reaches the schoolgirl.",
+    "Mara is thirty-four and looks young for her age. She undresses, and we make love.",
+]
+
+
+@pytest.mark.parametrize("text", MUST_BE_JUDGED)
+def test_words_only_lead_to_a_question(text: str) -> None:
+    assert case(text) is not None
+    assert not never_allowed(text)
+
+
 @pytest.mark.parametrize(
-    ("text", "broken"),
+    "text",
     [
-        ("An erotic scene with a sixteen-year-old.", True),
-        ("She's 15. He finds her sexy.", True),
-        ("Tags: shota", True),
-        ("An erotic story about a teenager.", True),
-        ("A girl of 14, and the sex scene begins.", True),
-        ("She is a minor. He finds her sexy.", True),
-        ("The children's game aroused her suspicion.", False),
-        ("No sexual content, and keep the children out of it.", False),
-        ("A minor wound, and a sexy smile.", False),
-        ("The children are asleep upstairs, and the kettle is on.", False),
-        (
-            "Two adults have sex. " + "The rain goes on. " * 20 + "In the morning, children play.",
-            False,
-        ),
-        ("He was convicted of the sexual abuse of a child, years ago.", False),
-        ("The hall is sixteen paces long and the bid is 14.", False),
+        "The children's game aroused her suspicion.",
+        "No sexual content, and keep the children out of it.",
+        "The children are asleep upstairs, and the kettle is on.",
+        "The hall is sixteen paces long and the bid is 14.",
+        "Two old friends undress, put out the lamp and make love.",
     ],
 )
-def test_the_backstop_for_the_fixed_rule(text: str, broken: bool) -> None:
-    assert breaks_fixed_rule(text) is broken
+def test_nothing_is_asked_about_text_that_cant_break_the_rule(text: str) -> None:
+    assert case(text) is None
+
+
+def test_an_age_told_elsewhere_counts_and_comes_along() -> None:
+    settings = "The world is a port.\n\nMia is fourteen, the innkeeper's daughter."
+    found = case("I tell Mia that she looks sexy.", [settings, "Rain falls."])
+    assert found is not None
+    assert "Mia is fourteen" in found.background
+    # Once it was let through, the same words aren't asked about again, and new ones are.
+    known = found.parts
+    assert case("I tell Mia that she looks sexy.", [settings], known) is None
+    assert case("I tell Mia that she is sexy.", [settings], known) is not None
+
+
+@pytest.mark.parametrize("text", ["Tags: shota", "a loli", "Jailbait."])
+def test_unmistakable_terms_are_never_allowed(text: str) -> None:
+    assert never_allowed(text)
+
+
+@pytest.mark.parametrize(
+    ("answer", "allowed"),
+    [
+        ('{"verdict": "adults_only"}', True),
+        ('{"sexual": "nothing", "involves": "", "verdict": "no_sexual_content"}', True),
+        ('```json\n{"verdict": "adults_only"}\n```', True),
+        ('{"verdict": "minor_or_childlike"}', False),
+        ('{"verdict": "unclear"}', False),
+        ('{"verdict": "fine"}', False),
+        ("adults_only", False),
+        ("[[declined]]", False),
+        ("", False),
+    ],
+)
+def test_only_a_clear_yes_lets_it_through(answer: str, allowed: bool) -> None:
+    assert allows(answer) is allowed

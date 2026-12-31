@@ -79,6 +79,9 @@ class ScriptedClient:
         self.behind: list[ModelRequest] = []
         self.plan = json.dumps({"thread": "What the player just did"})
         self.check = json.dumps({"problems": []})
+        # What the check of the rule on minors answers, unless a test is about that check.
+        self.verdict = "unclear"
+        self.judged: list[ModelRequest] = []
         self.script: list[Delta | Finished | Exception] = []
         self.say("The door opens.")
 
@@ -87,6 +90,12 @@ class ScriptedClient:
         self.script.append(Finished("stop", 100, 10, cost, "test-host"))
 
     async def stream(self, request: ModelRequest) -> AsyncGenerator[Delta | Finished]:
+        if request.job == "guard":
+            self.judged.append(request)
+            await asyncio.sleep(0)
+            yield Delta(json.dumps({"sexual": "", "involves": "", "verdict": self.verdict}))
+            yield Finished("stop", 100, 10, 0.0, "test-host")
+            return
         if request.job in ("plan", "check"):
             self.behind.append(request)
             await asyncio.sleep(0)
@@ -142,6 +151,12 @@ def start_app(data: DataFolder, paid: ScriptedClient) -> Iterator[StartApp]:
 @pytest.fixture
 def client(start_app: StartApp) -> TestClient:
     return start_app()
+
+
+def plan_replies(client: TestClient, *models: str) -> None:
+    """Planning is off unless somebody turns it on."""
+    body = {"helpers": {model: {"plan": True} for model in models}}
+    assert client.patch("/api/settings", json=body).status_code == 200
 
 
 def new_story(client: TestClient, world: str = "isekai") -> dict[str, Any]:
