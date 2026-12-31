@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Checkpoint 1b: three directions</title><style>
+body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#d9dcdf;color:#1c2126}form{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:.6rem 1.75rem;padding:.8rem 1.5rem;background:#fff}fieldset{display:flex;gap:.9rem;margin:0;padding:0;border:0}label{display:flex;gap:.35rem;align-items:center;cursor:pointer}a{margin-left:auto;color:inherit}
+#f{display:flex;gap:1.5rem;padding:1.5rem;align-items:flex-start}.d{overflow:hidden;border-radius:8px;box-shadow:0 4px 18px rgb(0 0 0/.2)}iframe{border:0;transform-origin:0 0;background:#fff;display:block}
+</style><form><fieldset><legend hidden>Direction</legend><label><input type="radio" name="d" value="a" checked>A: Conversation</label><label><input type="radio" name="d" value="b">B: Reading desk</label><label><input type="radio" name="d" value="c">C: Stage</label></fieldset>
+<fieldset><legend hidden>Page</legend><label><input type="radio" name="view" value="worlds" checked>Worlds</label><label><input type="radio" name="view" value="chats">My chats</label><label><input type="radio" name="view" value="story">Story</label></fieldset>
+<fieldset><legend hidden>Theme</legend><label><input type="radio" name="theme" value="light" checked>Light</label><label><input type="radio" name="theme" value="dark">Dark</label></fieldset>
+<label><input type="checkbox" name="later" value="1">Checkpoint 2 controls</label><label><input type="checkbox" name="many" value="1">More worlds</label><a id="o" target="_blank">Open full size</a></form>
+<div id="f"><div class="d" data-w="1366" data-h="768"><iframe title="Laptop"></iframe></div><div class="d" data-w="390" data-h="780"><iframe title="Phone"></iframe></div></div>
+<script>
+const f=document.forms[0],frames=[...document.querySelectorAll(".d")];
+function fit(){const s=Math.min(1,(innerWidth-72)/(1366+390));frames.forEach(d=>{const i=d.firstChild,w=+d.dataset.w,h=+d.dataset.h;i.width=w;i.height=h;i.style.transform=`scale(${s})`;d.style.width=w*s+"px";d.style.height=h*s+"px"})}
+function load(){const n=new URLSearchParams(new FormData(f)),d=n.get("d");n.delete("d");const u=d+".html?"+n;frames.forEach(x=>x.firstChild.src=u);document.getElementById("o").href=u}
+f.onchange=load;onresize=fit;fit();load();
+</script></html>
