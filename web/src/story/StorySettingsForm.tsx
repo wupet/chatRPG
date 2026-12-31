@@ -16,6 +16,7 @@ export function StorySettingsForm({ value, choices, options, onChange }: FormPro
   return (
     <>
       <WorldChoices value={value} choices={choices} onChange={onChange} />
+      <CharacterForm value={value} set={set} />
       <WritingForm value={value} options={options} set={set} />
     </>
   );
@@ -34,6 +35,41 @@ export function WorldChoices({
       onChange={(id) => onChange({ ...value, choices: { ...value.choices, [choice.id]: id } })}
     />
   ));
+}
+
+const ABOUT_THE_CHARACTER = [
+  ["personality", "Personality", "For example, brave until somebody shouts."],
+  ["goals", "Goals", "What they want, now and in the long run."],
+  ["background", "Background", "Where they come from, and what they know how to do."],
+  ["speech", "Way of speaking", "For example, short sentences and bad jokes."],
+] as const;
+
+/** Who the player's character is. Short moves lean on it, and so does the writing help. */
+export function CharacterForm({
+  value,
+  set,
+}: {
+  value: StorySettings;
+  set: (part: Partial<StorySettings>) => void;
+}) {
+  return (
+    <fieldset className="form-part character">
+      <legend>Your character</legend>
+      <p className="meta">
+        Fill in as much or as little as you like. It helps the narrator most when your move is
+        short. The people in the story don’t know any of it by themselves.
+      </p>
+      {ABOUT_THE_CHARACTER.map(([part, title, about]) => (
+        <LongText
+          key={part}
+          title={title}
+          about={about}
+          value={value.character[part]}
+          onChange={(text) => set({ character: { ...value.character, [part]: text } })}
+        />
+      ))}
+    </fieldset>
+  );
 }
 
 export function WritingForm({

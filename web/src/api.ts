@@ -19,6 +19,8 @@ export type Options = Schemas["OptionsView"];
 export type Branch = Schemas["BranchView"];
 export type Part = Schemas["PartView"];
 export type Aside = Schemas["AsideView"];
+export type Repair = Schemas["RepairView"];
+export type Plan = Schemas["PlanView"];
 export type StreamEvent = Schemas["StreamEvent"];
 
 /** An error whose message is ready to show. */
@@ -108,8 +110,10 @@ export const api = {
       settings,
       expected_turn: head,
     }),
-  drafts: (id: string, text: string) =>
-    call<{ drafts: string[] }>("POST", `${story(id)}/drafts`, { text }),
+  /** Moves to choose from, or one fuller version of `text`. `earlier` holds those already seen. */
+  drafts: (id: string, text: string, earlier: string[]) =>
+    call<{ drafts: string[] }>("POST", `${story(id)}/drafts`, { text, earlier }),
+  plan: (id: string, turnId: number) => call<Plan>("GET", `${story(id)}/turns/${turnId}/plan`),
   lookUp: (id: string, turnId: number, words: string) =>
     call<{ text: string }>("POST", `${story(id)}/lookup`, {
       turn_id: turnId,

@@ -686,6 +686,29 @@ h2 {
 .note {
   margin-top: var(--s3);
 }
+.behind {
+  margin-top: var(--s3);
+  color: var(--muted);
+  font-size: var(--small);
+}
+.behind summary {
+  font-weight: 500;
+}
+.behind li + li,
+.behind dd + dt {
+  margin-top: var(--s2);
+}
+.behind dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+.behind dd {
+  margin: 0;
+}
+.behind ins {
+  color: var(--ink);
+  text-decoration: none;
+}
 .turn-tools,
 .versions,
 .note-form,
@@ -881,9 +904,15 @@ h2 {
 .branch-chip {
   max-width: 12rem;
 }
-.put-back {
+.helped {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s4);
   margin: 0 1rem;
   font-size: var(--small);
+}
+.composer > .notice {
+  margin: 0 var(--s3);
 }
 .send {
   margin-left: auto;
@@ -989,8 +1018,7 @@ h2 {
 
 /* How a story is told */
 
-.form-part + .form-part,
-.world-choices + details {
+.form-part + .form-part {
   margin-top: var(--s5);
 }
 .form-part > :is(legend, label:not(.choice)) {
@@ -1000,6 +1028,35 @@ h2 {
 .form-part textarea {
   margin-top: var(--s2);
   resize: vertical;
+}
+/* The summary above it says the same. */
+details > .character > legend {
+  display: none;
+}
+.character > .form-part {
+  margin-top: var(--s4);
+}
+.world-choices + details,
+.before-start details + details {
+  margin-top: var(--s3);
+}
+.helpers {
+  width: 100%;
+  margin-top: var(--s3);
+  border-collapse: collapse;
+}
+.helpers :is(th, td) {
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.helpers th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+.helpers input {
+  width: 1.15rem;
+  height: 1.15rem;
 }
 .labels {
   margin-top: var(--s2);
@@ -1091,7 +1148,7 @@ details .setting {
   flex: 0 1 15rem;
   min-width: 9rem;
 }
-input:is([type="range"], [type="radio"]) {
+input:is([type="range"], [type="radio"], [type="checkbox"]) {
   accent-color: var(--accent);
 }
 .segments {

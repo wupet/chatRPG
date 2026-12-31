@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { IconButton } from "../ui/icons";
-import { WriteMyPart } from "./Beside";
+import { api, problemOf, type Problem } from "../api";
+import { Icon, IconButton } from "../ui/icons";
+import { Notice } from "../ui/Notice";
+import { Ideas, MOST_EARLIER } from "./Beside";
 
 interface Props {
   storyId: string;
@@ -16,6 +18,15 @@ interface Props {
   children: ReactNode;
 }
 
+/** What the writing help did to the text in the box. */
+interface Helped {
+  original: string;
+  /** Every version so far, so that another try is different. The last one is in the box. */
+  tries: string[];
+  /** What to go back to after the original, if the help was used on helped text. */
+  before: Helped | null;
+}
+
 const touch = () => window.matchMedia("(pointer: coarse)").matches;
 
 export function Composer(props: Props) {
@@ -24,8 +35,12 @@ export function Composer(props: Props) {
   const [text, setText] = useState(() => localStorage.getItem(key) ?? "");
   const [lastRestored, setLastRestored] = useState(restored);
   const [sending, setSending] = useState(false);
-  /** What was typed before a draft took its place. */
-  const [mine, setMine] = useState<string | null>(null);
+  const [helped, setHelped] = useState<Helped | null>(null);
+  const [helping, setHelping] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  /** Counts the requests for help, so that a cancelled one can't change the text. */
+  const request = useRef(0);
   const box = useRef<HTMLTextAreaElement>(null);
 
   if (restored !== lastRestored) {
@@ -47,7 +62,7 @@ export function Composer(props: Props) {
     if (!touch()) box.current?.focus({ preventScroll: true });
   }, [restored]);
 
-  const ready = text.trim() !== "" && !writing && !waitingFor && !sending;
+  const ready = text.trim() !== "" && !writing && !waitingFor && !sending && !helping;
 
   async function send() {
     if (!ready) return;
@@ -55,11 +70,34 @@ export function Composer(props: Props) {
     // The text stays in the box until the server has saved it.
     if (await onSend(text)) {
       setText((now) => (now === text ? "" : now));
-      setMine(null);
+      setHelped(null);
+      setProblem(null);
     }
     setSending(false);
     if (!touch()) box.current?.focus({ preventScroll: true });
   }
+
+  /** Writes the text out more fully, in its place. It is never sent by itself. */
+  async function fleshOut(original: string, earlier: string[], before: Helped | null) {
+    const mine = ++request.current;
+    setHelping(true);
+    setProblem(null);
+    try {
+      const [fuller] = (await api.drafts(storyId, original, earlier)).drafts;
+      if (mine !== request.current || fuller === undefined) return;
+      setText(fuller);
+      setHelped({ original, tries: [...earlier, fuller].slice(-MOST_EARLIER), before });
+    } catch (error) {
+      if (mine === request.current) setProblem(problemOf(error));
+    } finally {
+      if (mine === request.current) {
+        setHelping(false);
+        if (!touch()) box.current?.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  const untouched = helped !== null && text === helped.tries.at(-1);
 
   return (
     <form
@@ -75,6 +113,8 @@ export function Composer(props: Props) {
         value={text}
         maxLength={20000}
         aria-label="Your move"
+        readOnly={helping}
+        aria-busy={helping}
         placeholder={waitingFor ?? "What do you do?"}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
@@ -85,30 +125,75 @@ export function Composer(props: Props) {
           }
         }}
       />
-      {mine !== null && (
-        <button
-          type="button"
-          className="link put-back"
-          onClick={() => {
-            setText(mine);
-            setMine(null);
-          }}
-        >
-          Put my own text back
-        </button>
+      {problem && (
+        <Notice problem={problem}>
+          <button type="button" className="link" onClick={() => setProblem(null)}>
+            Dismiss
+          </button>
+        </Notice>
+      )}
+      {(helping || helped) && (
+        <div className="helped" role="status">
+          {helping ? (
+            <>
+              <span className="meta">Writing it out more fully…</span>
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  request.current++;
+                  setHelping(false);
+                }}
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            helped && (
+              <>
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    setText(helped.original);
+                    setHelped(helped.before);
+                  }}
+                >
+                  Put my own text back
+                </button>
+                {untouched && !writing && !waitingFor && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => void fleshOut(helped.original, helped.tries, helped.before)}
+                  >
+                    Try again
+                  </button>
+                )}
+              </>
+            )
+          )}
+        </div>
       )}
       <div className="composer-tools">
         {children}
         {!writing && !waitingFor && (
-          <WriteMyPart
-            storyId={storyId}
-            text={text}
-            onChoose={(draft) => {
-              setMine(text.trim() ? text : null);
-              setText(draft);
-              box.current?.focus({ preventScroll: true });
+          <button
+            type="button"
+            className="chip"
+            aria-label="Help me write"
+            disabled={helping}
+            onClick={() => {
+              if (text.trim()) void fleshOut(text, [], helped);
+              else setChoosing(true);
             }}
-          />
+          >
+            <Icon name="quill" />
+            <span className="long">Help me write</span>
+            <span className="short" aria-hidden="true">
+              Help
+            </span>
+          </button>
         )}
         {writing ? (
           <IconButton
@@ -131,6 +216,18 @@ export function Composer(props: Props) {
           />
         )}
       </div>
+      {choosing && (
+        <Ideas
+          storyId={storyId}
+          onClose={() => setChoosing(false)}
+          onChoose={(idea) => {
+            setChoosing(false);
+            setHelped(null);
+            setText(idea);
+            box.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
     </form>
   );
 }

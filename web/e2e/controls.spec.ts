@@ -113,18 +113,60 @@ test("a move shows its actions, speech and reasons apart", async ({ page }) => {
   await expect(page.getByText("opened and never closed")).toBeVisible();
 });
 
-test("a draft goes into the box and is never sent by itself", async ({ page }) => {
+test("ideas go into an empty box and are never sent by themselves", async ({ page }) => {
   await start(page);
-  await page.getByLabel("Your move").fill("Maybe I");
-  await button(page, "Write my part").click();
-  const drafts = page.locator(".drafts button");
-  await expect(drafts).toHaveCount(3);
-  const words = await drafts.nth(1).innerText();
-  await drafts.nth(1).click();
+  await button(page, "Help me write").click();
+  const ideas = page.locator(".drafts button");
+  await expect(ideas).toHaveCount(3);
+  await button(page, "Other ideas").click();
+  await expect(ideas).toHaveCount(3);
+  const words = await ideas.nth(1).innerText();
+  await ideas.nth(1).click();
   await expect(page.getByLabel("Your move")).toHaveValue(words);
   await expect(moves(page)).toHaveCount(0);
+});
+
+test("typed text is written out more fully, and comes back in one click", async ({ page }) => {
+  await start(page);
+  const box = page.getByLabel("Your move");
+  await box.fill('I nod. "Fine."');
+  await button(page, "Help me write").click();
+  await expect(box).toHaveValue(/looks around once more.*I nod\. "Fine\."$/);
+  await expect(moves(page)).toHaveCount(0);
+  await button(page, "Try again").click();
+  await expect(button(page, "Try again")).toBeVisible();
+  // Once it is edited, another try would throw the edits away, so there is none.
+  await box.press("End");
+  await box.pressSequentially(" Maybe.");
+  await expect(button(page, "Try again")).toHaveCount(0);
   await button(page, "Put my own text back").click();
-  await expect(page.getByLabel("Your move")).toHaveValue("Maybe I");
+  await expect(box).toHaveValue('I nod. "Fine."');
+  await expect(button(page, "Put my own text back")).toHaveCount(0);
+});
+
+test("a line that speaks for the player is taken out, and it says so", async ({ page }) => {
+  await start(page);
+  await send(page, "I wait. [speak]");
+  await page.getByText("1 line changed").click();
+  await expect(page.locator(".behind del")).toHaveText('"Fine, I agree," you say.');
+  await expect(page.locator(".turn .reply").last()).not.toContainText("I agree");
+});
+
+test("the character can be described before the start and at any time", async ({ page }) => {
+  await page.goto("/#/world/isekai");
+  await page.getByText("Your character", { exact: true }).first().click();
+  await page.getByLabel("Personality").fill("Easily flustered.");
+  await button(page, "Start a chat").click();
+  await button(page, "Story settings").click();
+  await expect(page.getByLabel("Personality")).toHaveValue("Easily flustered.");
+  await page.getByLabel("Way of speaking").fill("Rambles.");
+  await page.getByRole("radio", { name: /^Rich A/ }).check();
+  await button(page, "Save changes").click();
+  await expect(page.getByText("The story settings are changed")).toBeVisible();
+  await page.reload();
+  await button(page, "Story settings").click();
+  await expect(page.getByLabel("Way of speaking")).toHaveValue("Rambles.");
+  await expect(page.getByRole("radio", { name: /^Rich A/ })).toBeChecked();
 });
 
 test("talk outside the story stays outside, and can change settings", async ({ page }) => {
@@ -209,6 +251,24 @@ test("a refusal is named, and another model can be chosen", async ({ page }) => 
   await expect(page.getByLabel("Your move")).toHaveValue("I wait. [refuse]");
 });
 
+test("the plan shows only with spoilers on", { tag: "@settings" }, async ({ page }) => {
+  await start(page);
+  await send(page, "I wait.");
+  await expect(page.getByText(FIRST_REPLY_END)).toBeVisible();
+  await expect(button(page, "Continue")).toBeEnabled();
+  await expect(page.getByText("Plan behind this reply")).toHaveCount(0);
+  const story = page.url();
+  await page.goto("/#/settings");
+  await page.getByLabel(/^Show the plan behind each reply/).check();
+  await page.getByText("Planning and checking replies").click();
+  await expect(page.getByLabel(/^Plan replies by DeepSeek/)).toBeChecked();
+  await page.goto(story);
+  await page.getByText("Plan behind this reply").click();
+  await expect(page.getByText("Finding out who is behind the door")).toBeVisible();
+  await page.goto("/#/settings");
+  await page.getByLabel(/^Show the plan behind each reply/).uncheck();
+});
+
 test("each job can have its own model", { tag: "@settings" }, async ({ page }) => {
   await page.goto("/#/settings");
   await page.getByText("Models for the other jobs").click();
@@ -218,7 +278,7 @@ test("each job can have its own model", { tag: "@settings" }, async ({ page }) =
   await page.reload();
   await page.getByText("Models for the other jobs").click();
   await expect(job).toHaveValue("practice");
-  await job.selectOption({ label: "Same as the chat" });
+  await job.selectOption({ label: "Chosen by the app" });
   await expect(job).toHaveValue("");
 });
 
@@ -239,7 +299,7 @@ test("every control works on a phone", async ({ page }) => {
   for (const [name, inside] of [
     ["Story settings", "Main genre"],
     ["Ask outside the story", "Nobody in the story hears this"],
-    ["Write my part", "Other ideas"],
+    ["Help me write", "Other ideas"],
     ["Branch: I run.", "splits off"],
   ] as const) {
     await expect(button(page, name)).toBeInViewport();

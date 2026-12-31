@@ -1,7 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
-import type { Move, Part, Story, Turn } from "../api";
+import {
+  api,
+  problemOf,
+  type Move,
+  type Part,
+  type Plan,
+  type Problem,
+  type Repair,
+  type Story,
+  type Turn,
+} from "../api";
 import { to } from "../routes";
+import { useShelf } from "../shelf";
 import { IconButton, Icon } from "../ui/icons";
 import { Notice } from "../ui/Notice";
 import { AskOutside } from "./Beside";
@@ -15,6 +26,7 @@ import { turnsBefore, useStory, type Live } from "./useStory";
 
 export function StoryPage({ id }: { id: string }) {
   const page = useStory(id);
+  const spoilers = useShelf().settings?.spoilers ?? false;
   const { story, live, blocked, notice, busy } = page;
   const [restored, setRestored] = useState<{ text: string } | null>(null);
   const [open, setOpen] = useState<"details" | "settings" | "model" | null>(null);
@@ -128,7 +140,9 @@ export function StoryPage({ id }: { id: string }) {
         {turns.map((turn, index) => (
           <SavedTurn
             key={turn.id}
+            storyId={id}
             turn={turn}
+            spoilers={spoilers}
             last={index === lastIndex ? last : undefined}
             editing={editing === turn.id && settled}
             onEdit={settled ? () => setEditing(turn.id) : undefined}
@@ -300,8 +314,76 @@ function PlayerMove({ parts, onEdit }: { parts: Part[]; onEdit?: () => void }) {
   );
 }
 
+/** Lines that spoke or decided for the player, and what stands there now. */
+function Repairs({ repairs }: { repairs: Repair[] }) {
+  if (repairs.length === 0) return null;
+  return (
+    <details className="behind">
+      <summary>
+        {repairs.length === 1 ? "1 line" : `${repairs.length} lines`} changed, to not speak or
+        decide for you
+      </summary>
+      <ul>
+        {repairs.map((repair, index) => (
+          <li key={index}>
+            <del>{repair.before}</del> {repair.after ? <ins>{repair.after}</ins> : "(taken out)"}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** Only for players who asked for spoilers. It is loaded when it is opened. */
+function PlanBehind({ storyId, turnId }: { storyId: string; turnId: number }) {
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const load = () => {
+    setProblem(null);
+    api.plan(storyId, turnId).then(setPlan, (error: unknown) => setProblem(problemOf(error)));
+  };
+  return (
+    <details
+      className="behind"
+      onToggle={(event) => event.currentTarget.open && plan === null && load()}
+    >
+      <summary>Plan behind this reply</summary>
+      {problem && <Notice problem={problem} />}
+      {plan && !plan.thread && <p>This reply was written without a plan.</p>}
+      {plan?.thread && (
+        <dl>
+          <dt>About</dt>
+          <dd>{plan.thread}</dd>
+          <dt>What changes</dt>
+          {plan.changes.map((change) => (
+            <dd key={change}>{change}</dd>
+          ))}
+          {plan.people.length > 0 && <dt>What people want</dt>}
+          {plan.people.map((person) => (
+            <dd key={person.name}>
+              {person.name}: {person.wants}
+            </dd>
+          ))}
+          {plan.explain.length > 0 && <dt>What you need to know</dt>}
+          {plan.explain.map((point) => (
+            <dd key={point}>{point}</dd>
+          ))}
+          {plan.new && <dt>New in this scene</dt>}
+          {plan.new && <dd>{plan.new}</dd>}
+          {plan.open.length > 0 && <dt>Still open</dt>}
+          {plan.open.map((matter) => (
+            <dd key={matter}>{matter}</dd>
+          ))}
+        </dl>
+      )}
+    </details>
+  );
+}
+
 function SavedTurn({
+  storyId,
   turn,
+  spoilers,
   last,
   editing,
   branches,
@@ -310,7 +392,9 @@ function SavedTurn({
   onRewrite,
   children,
 }: {
+  storyId: string;
   turn: Turn;
+  spoilers: boolean;
   last?: React.RefObject<HTMLElement | null>;
   editing: boolean;
   /** Changing it starts a new branch, because something follows it. */
@@ -341,6 +425,8 @@ function SavedTurn({
         <Prose text={turn.reply} />
       </div>
       {turn.note && <p className="meta note">Your note: {turn.note}</p>}
+      <Repairs repairs={turn.repairs} />
+      {spoilers && turn.move_id !== null && <PlanBehind storyId={storyId} turnId={turn.id} />}
       {children}
     </article>
   );

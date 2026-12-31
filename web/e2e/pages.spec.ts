@@ -135,10 +135,13 @@ test("every icon button has a name and shows it on hover", async ({ page }) => {
     await page.goto(path);
     await expect(page.locator(".icon-button:visible").first()).toBeVisible();
     for (const button of await page.locator(".icon-button:visible").all()) {
-      const name = await button.getAttribute("aria-label");
-      expect(name).toBeTruthy();
       await button.hover({ force: true });
-      const tip = await button.evaluate((el) => getComputedStyle(el, "::after").content);
+      // Read together, because chats that other tests start can move this list at any moment.
+      const [name, tip] = await button.evaluate((el) => [
+        el.getAttribute("aria-label"),
+        getComputedStyle(el, "::after").content,
+      ]);
+      expect(name).toBeTruthy();
       expect(tip).toBe(`"${name}"`);
     }
   }

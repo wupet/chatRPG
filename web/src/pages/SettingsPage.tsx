@@ -72,12 +72,67 @@ export function SettingsPage() {
             />
             <p className="meta">Chats you already have keep their own model.</p>
           </section>
+          <section aria-labelledby="spoilers">
+            <h2 id="spoilers">Spoilers</h2>
+            <label className="choice">
+              <input
+                type="checkbox"
+                checked={settings.spoilers}
+                onChange={(event) => void save({ spoilers: event.target.checked })}
+              />
+              <span>
+                <strong>Show the plan behind each reply</strong>
+                <span>It says what each person wants, so it can give things away.</span>
+              </span>
+            </label>
+          </section>
           <section aria-labelledby="advanced">
             <h2 id="advanced">Advanced</h2>
             <details>
+              <summary>Planning and checking replies</summary>
+              <p className="meta">
+                A plan keeps a scene on its subject, and makes you wait a few seconds longer. The
+                check fixes lines that speak or decide for you, after the reply is written. Both
+                cost a little.
+              </p>
+              <table className="helpers">
+                <thead>
+                  <tr>
+                    <th scope="col">Model</th>
+                    <th scope="col">Plan</th>
+                    <th scope="col">Check</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {settings.models.map((model) => (
+                    <tr key={model.id}>
+                      <th scope="row">{model.label}</th>
+                      {(["plan", "check"] as const).map((step) => (
+                        <td key={step}>
+                          <input
+                            type="checkbox"
+                            aria-label={
+                              step === "plan"
+                                ? `Plan replies by ${model.label}`
+                                : `Check replies by ${model.label}`
+                            }
+                            checked={model[step]}
+                            onChange={(event) =>
+                              void save({ helpers: { [model.id]: { [step]: event.target.checked } } })
+                            }
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+            <details>
               <summary>Models for the other jobs</summary>
               <p className="meta">
-                Each one uses the chat’s own model unless you choose another here.
+                Each one uses the chat’s own model unless you choose another here. For slow models,
+                planning and checking use a faster one.
               </p>
               {settings.jobs.map((job) => (
                 <div className="setting" key={job.id}>
@@ -95,7 +150,7 @@ export function SettingsPage() {
                       })
                     }
                   >
-                    <option value="">Same as the chat</option>
+                    <option value="">Chosen by the app</option>
                     {settings.models.map((model) => (
                       <option key={model.id} value={model.id}>
                         {model.label}

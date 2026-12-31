@@ -4,7 +4,7 @@ import { api, problemOf, type Options, type Problem, type WorldDetails } from ".
 import { ChatList } from "../chats/ChatList";
 import { to } from "../routes";
 import { useShelf } from "../shelf";
-import { WorldChoices, WritingForm } from "../story/StorySettingsForm";
+import { CharacterForm, WorldChoices, WritingForm } from "../story/StorySettingsForm";
 import { Cover } from "../ui/Cover";
 import { Icon } from "../ui/icons";
 import { Notice } from "../ui/Notice";
@@ -84,6 +84,13 @@ export function WorldPage({ id }: { id: string }) {
               <div className="world-choices">
                 <WorldChoices value={value} choices={world.choices} onChange={setValue} />
               </div>
+              <details>
+                <summary>Your character</summary>
+                <CharacterForm
+                  value={value}
+                  set={(part) => setValue({ ...value, ...part })}
+                />
+              </details>
               <details>
                 <summary>Genres, tags and writing</summary>
                 <WritingForm
