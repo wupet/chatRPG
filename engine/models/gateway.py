@@ -1,13 +1,20 @@
-"""The only way the engine reaches a model. Every call is limited, logged and paid for here."""
+"""The only way the engine reaches a model.
+
+Every call is limited, logged and paid for here, and carries the one rule nothing can turn off.
+"""
 
 import json
 import time
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import aclosing
+from dataclasses import replace
 from typing import Any
 
+from pydantic import BaseModel, ValidationError
+
 from ..appdb import AppDb, SpendingLimitReached
-from .adapter import Delta, Finished, ModelClient, ModelError, ModelRequest
+from .adapter import Delta, Finished, Message, ModelClient, ModelError, ModelRequest
+from .limits import breaks_fixed_rule, is_refusal, with_fixed_rule
 
 DEFAULT_MONTHLY_LIMIT = 10.0
 
@@ -30,6 +37,11 @@ class Gateway:
         self, request: ModelRequest, *, story_id: str, move_id: int
     ) -> AsyncGenerator[Delta | Finished]:
         client = self._clients[request.profile.client]
+        # What the player and the world contribute is in the first and last messages. Everything
+        # between them has been through here before.
+        if any(breaks_fixed_rule(m.content) for m in {request.messages[0], request.messages[-1]}):
+            raise ModelError("fixed_rule", billed=False)
+        request = replace(request, messages=with_fixed_rule(request.messages))
         try:
             call = self._db.reserve_call(
                 limit_usd=self._db.setting("monthly_limit_usd", DEFAULT_MONTHLY_LIMIT),
@@ -52,6 +64,9 @@ class Gateway:
                 async for item in items:
                     if isinstance(item, Delta):
                         reply.append(item.text)
+                        if breaks_fixed_rule("".join(reply)):
+                            reply.clear()  # not shown, not saved and not logged
+                            raise ModelError("fixed_rule")
                     else:
                         outcome = {
                             "status": "ok",
@@ -77,6 +92,50 @@ class Gateway:
                 **outcome,
             )
 
+    async def complete(self, request: ModelRequest, *, story_id: str) -> str:
+        """The whole answer at once, for jobs that aren't part of the story."""
+        parts: list[str] = []
+        async with aclosing(self.stream(request, story_id=story_id, move_id=0)) as items:
+            async for item in items:
+                if isinstance(item, Delta):
+                    parts.append(item.text)
+        answer = "".join(parts).strip()
+        if is_refusal(answer):
+            raise ModelError("refused", "said so in words")
+        if not answer:
+            raise ModelError("empty_reply")
+        return answer
+
+    async def structured[T: BaseModel](
+        self, request: ModelRequest, shape: type[T], *, story_id: str
+    ) -> T:
+        """An answer in a fixed shape. An invalid one gets a single second chance."""
+        request = replace(request, json=True)
+        answer = await self.complete(request, story_id=story_id)
+        try:
+            return _read(shape, answer)
+        except ValidationError as error:
+            again = Message(
+                "user",
+                f"That answer couldn't be used: {_reasons(error)}. Send only the corrected JSON.",
+            )
+        messages = (*request.messages, Message("assistant", answer), again)
+        answer = await self.complete(replace(request, messages=messages), story_id=story_id)
+        try:
+            return _read(shape, answer)
+        except ValidationError as error:
+            raise ModelError("bad_answer", _reasons(error)) from error
+
     async def close(self) -> None:
         for client in self._clients.values():
             await client.close()
+
+
+def _read[T: BaseModel](shape: type[T], answer: str) -> T:
+    """Models like to wrap JSON in a code block or a sentence."""
+    start, end = answer.find("{"), answer.rfind("}")
+    return shape.model_validate_json(answer[start : end + 1] if start >= 0 else answer)
+
+
+def _reasons(error: ValidationError) -> str:
+    return "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors()[:3])

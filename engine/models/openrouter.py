@@ -87,7 +87,7 @@ def request_body(request: ModelRequest) -> dict[str, Any]:
     }
     if profile.precisions:
         routing["quantizations"] = list(profile.precisions)
-    return {
+    body: dict[str, Any] = {
         "model": profile.model,
         "messages": [{"role": m.role, "content": m.content} for m in request.messages],
         "max_tokens": profile.max_output,
@@ -96,6 +96,9 @@ def request_body(request: ModelRequest) -> dict[str, Any]:
         "usage": {"include": True},
         "provider": routing,
     }
+    if request.json:
+        body["response_format"] = {"type": "json_object"}
+    return body
 
 
 async def _read(response: httpx.Response) -> AsyncGenerator[Delta | Finished]:
@@ -128,7 +131,10 @@ async def _read(response: httpx.Response) -> AsyncGenerator[Delta | Finished]:
         usage = chunk.get("usage") or usage
         for choice in cast(list[dict[str, Any]], chunk.get("choices") or []):
             reason = choice.get("finish_reason") or reason
-            text = cast(dict[str, Any], choice.get("delta") or {}).get("content")
+            delta = cast(dict[str, Any], choice.get("delta") or {})
+            if delta.get("refusal"):
+                raise ModelError("refused", "the model said no")
+            text = delta.get("content")
             if text:
                 waiting_for_first_word = False
                 yield Delta(text)

@@ -19,7 +19,7 @@ class Profile:
     host: str = ""
     ceiling_in: float | None = None
     ceiling_out: float | None = None
-    max_output: int = 1200
+    max_output: int = 1800
     precisions: tuple[str, ...] = ()
     # Every model here reasons by default or can be made to. Off unless the model forbids that.
     reasoning: dict[str, Any] = field(default_factory=lambda: {"enabled": False})

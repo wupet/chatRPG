@@ -19,6 +19,9 @@ class ModelRequest:
     profile: Profile
     messages: tuple[Message, ...]
     saw_hidden: bool = False
+    json: bool = False
+    # How many times this was asked before. Only the practice model looks at it.
+    attempt: int = 0
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,8 @@ Problem = Literal[
     "no_host",
     "rate_limited",
     "refused",
+    "fixed_rule",
+    "bad_answer",
     "unreachable",
     "too_slow",
     "host_failed",
