@@ -107,4 +107,9 @@ if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
         sys.stderr.reconfigure(encoding="utf-8")  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as error:
+        # Only exit code 2 blocks, so a check that can't run must not look like a pass.
+        print(f"The checks couldn't run: {error!r}", file=sys.stderr)
+        sys.exit(2)
