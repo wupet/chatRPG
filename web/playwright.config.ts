@@ -19,7 +19,7 @@ export default defineConfig({
   projects: [
     { name: "empty", grep: /@empty/ },
     { name: "play", grepInvert: /@empty|@settings/, dependencies: ["empty"] },
-    { name: "settings", grep: /@settings/, dependencies: ["play"] },
+    { name: "settings", grep: /@settings/, dependencies: ["play"], workers: 1 },
   ],
   use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure" },
   webServer: {

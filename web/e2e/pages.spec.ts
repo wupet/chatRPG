@@ -154,3 +154,47 @@ test("on a phone, tabs lead between pages and a chat has a way back", async ({ p
   await page.getByRole("link", { name: "Worlds" }).click();
   await expect(page.locator(".world-card")).toHaveCount(2);
 });
+
+test("choosing a model by keyboard never sends the draft", async ({ page }) => {
+  await start(page);
+  await page.getByLabel("Your move").fill("half a thought");
+  const model = page.getByRole("button", { name: /Practice model/ });
+  await model.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("radio", { name: /Practice model/ }).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  await expect(page.getByLabel("Your move")).toHaveValue("half a thought");
+  await expect(page.locator(".move")).toHaveCount(0);
+});
+
+test("closing a window gives the focus back", async ({ page }) => {
+  await startNamed(page, "Focus and return");
+  await page.getByRole("button", { name: "Chat details" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Chat details" })).toBeFocused();
+
+  await page.goto("/#/chats");
+  const options = page.getByRole("button", { name: "Options for Focus and return" });
+  await options.click();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.keyboard.press("Escape");
+  await expect(options).toBeFocused();
+});
+
+test("a slow load never undoes a newer choice", { tag: "@settings" }, async ({ page }) => {
+  await page.goto("/#/settings");
+  await expect(page.getByRole("radio", { name: /Practice model/ })).toBeChecked();
+  await page.route("**/api/stories", async (route) => {
+    await new Promise((done) => setTimeout(done, 800));
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Check again" }).click();
+  await page.getByRole("radio", { name: /DeepSeek/ }).check();
+  await page.waitForTimeout(1200);
+  await expect(page.getByRole("radio", { name: /DeepSeek/ })).toBeChecked();
+  await page.getByRole("radio", { name: /Practice model/ }).check();
+});

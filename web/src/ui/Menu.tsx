@@ -48,6 +48,8 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
               type="button"
               className={item.danger ? "is-danger" : undefined}
               onClick={() => {
+                // The item is about to go, so the button is where a dialog should return to.
+                element.current?.querySelector("button")?.focus();
                 setOpen(false);
                 item.onSelect();
               }}

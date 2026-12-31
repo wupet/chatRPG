@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   api,
@@ -38,23 +38,28 @@ export function ShelfProvider({ at, children }: { at: string; children: React.Re
   const [settings, setSettings] = useState<Settings | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
 
-  const show = useCallback(([worlds, stories, settings]: Awaited<ReturnType<typeof load>>) => {
-    setWorlds(worlds);
-    setStories(stories);
-    setSettings(settings);
-    setProblem(null);
+  // Answers can arrive out of order. An older one never replaces a newer one.
+  const loads = useRef(0);
+  const edits = useRef(0);
+
+  const reload = useCallback(() => {
+    const mine = ++loads.current;
+    const edit = edits.current;
+    return load().then(
+      ([worlds, stories, settings]) => {
+        if (mine !== loads.current) return;
+        setWorlds(worlds);
+        setStories(stories);
+        if (edit === edits.current) setSettings(settings);
+        setProblem(null);
+      },
+      (error: unknown) => {
+        if (mine === loads.current) setProblem(problemOf(error));
+      },
+    );
   }, []);
 
-  useEffect(() => {
-    let current = true;
-    load().then(
-      (loaded) => current && show(loaded),
-      (error: unknown) => current && setProblem(problemOf(error)),
-    );
-    return () => {
-      current = false;
-    };
-  }, [at, show]);
+  useEffect(() => void reload(), [at, reload]);
 
   const shelf = useMemo<Shelf>(
     () => ({
@@ -62,21 +67,27 @@ export function ShelfProvider({ at, children }: { at: string; children: React.Re
       stories,
       settings,
       problem,
-      reload: () => load().then(show, (error: unknown) => setProblem(problemOf(error))),
+      reload,
       change: async (what) => {
+        const mine = ++edits.current;
         // Show the choice at once, and go back to the old one if it couldn't be saved.
         if (settings && what.default_model)
           setSettings({ ...settings, default_model: what.default_model });
+        let saved = settings;
+        let refused: Problem | null = null;
         try {
-          setSettings(await api.changeSettings(what));
-          return null;
+          saved = await api.changeSettings(what);
         } catch (error) {
-          setSettings(settings);
-          return problemOf(error);
+          refused = problemOf(error);
         }
+        if (mine === edits.current) {
+          edits.current += 1; // a load that began before this answer is out of date too
+          setSettings(saved);
+        }
+        return refused;
       },
     }),
-    [worlds, stories, settings, problem, show],
+    [worlds, stories, settings, problem, reload],
   );
   return <Context value={shelf}>{children}</Context>;
 }

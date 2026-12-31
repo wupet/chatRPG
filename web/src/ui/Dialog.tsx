@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /** A window over the page. Escape and a click outside both close it. */
 export function Dialog({
@@ -13,12 +14,15 @@ export function Dialog({
   const element = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const pressedOutside = useRef(false);
-  useEffect(() => {
+  // A layout effect, because it closes while the dialog is still on the page. Only then does the
+  // browser give the focus back to the button that opened it.
+  useLayoutEffect(() => {
     const dialog = element.current;
     dialog?.showModal();
     return () => dialog?.close();
   }, []);
-  return (
+  // On the body, so that Enter in here can never submit a form around the button that opened it.
+  return createPortal(
     <dialog
       ref={element}
       className="dialog"
@@ -39,6 +43,7 @@ export function Dialog({
         <h2 id={titleId}>{title}</h2>
         {children}
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
