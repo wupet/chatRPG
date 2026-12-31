@@ -81,6 +81,9 @@ class AppDb:
         if version > len(MIGRATIONS):
             self._db.close()
             raise AppDbTooNew("app.db was made by a newer version of the app.")
+        if version == 1:
+            # The first version left traces of old text in the file's free space. This drops them.
+            self._db.execute("VACUUM")
         for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
             self._db.executescript(f"BEGIN;{script};PRAGMA user_version = {number};COMMIT;")
 

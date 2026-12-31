@@ -46,7 +46,10 @@ class Library:
 
     def finish_deleting(self, story_id: str) -> None:
         (self._folder / f"{story_id}.story-journal").unlink(missing_ok=True)
-        (self._folder / f"{story_id}{DELETING}").unlink(missing_ok=True)
+        path = self._folder / f"{story_id}{DELETING}"
+        if path.exists():
+            path.chmod(0o600)  # Windows won't remove a read-only file
+        path.unlink(missing_ok=True)
 
     def names(self, pack_id: str) -> set[str]:
         """The names already used by chats in one world."""

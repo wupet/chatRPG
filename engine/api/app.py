@@ -138,7 +138,11 @@ class Services:
 
     def _forget(self, story_id: str) -> None:
         self.app_db.forget_story(story_id)
-        self.library.finish_deleting(story_id)
+        try:
+            self.library.finish_deleting(story_id)
+        except OSError as error:
+            # It is out of the list and the log already. The next start tries again.
+            log.warning("A deleted chat's file couldn't be removed yet: %s", type(error).__name__)
 
     def default_model(self) -> Profile:
         return PROFILES.get(self.app_db.setting("default_model", PRACTICE.id), PRACTICE)

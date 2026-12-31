@@ -165,4 +165,38 @@ def test_chats_from_checkpoint_1_still_open_and_play(
     client.get(f"/api/stories/the-last-lot/moves/{move_id}/stream")
     lot = client.patch("/api/stories/the-last-lot", json={"title": "Mine"}).json()
     assert (lot["title"], lot["open_move"], len(lot["turns"])) == ("Mine", None, 3)
-    assert client.delete("/api/stories/the-last-lot").status_code == 204
+
+    # Deleting them leaves no trace, not even in the free space of a database this old.
+    for story_id in listed:
+        assert client.delete(f"/api/stories/{story_id}").status_code == 204
+    start_app()
+    left = data.app_db.read_bytes()
+    for text in (b"I walk out along the causeway", b"Saltmere", b"I look at the case"):
+        assert text in (OLD / "app.db").read_bytes()
+        assert text not in left
+
+
+def test_a_read_only_chat_can_be_deleted(start_app: StartApp, data: DataFolder) -> None:
+    client = start_app()
+    file = data.stories / "backup.story"
+    file.write_bytes(b"nonsense" * 200)
+    file.chmod(0o400)
+    assert client.delete("/api/stories/backup").status_code == 204
+    assert list(data.stories.iterdir()) == []
+
+
+def test_a_leftover_file_never_stops_the_app(
+    start_app: StartApp, data: DataFolder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = start_app()
+    (data.stories / "stuck.story").write_bytes(b"nonsense")
+
+    def refuse(self: Path, missing_ok: bool = False) -> None:
+        raise PermissionError
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "unlink", refuse)
+        assert client.delete("/api/stories/stuck").status_code == 204
+        assert start_app().get("/api/stories").json() == []
+    start_app()
+    assert list(data.stories.iterdir()) == []
