@@ -67,6 +67,23 @@ Departures from the original design, with the reason for each. Add new ones at t
 | 29 | Browser tests live in `web/e2e`, not `tests/ui` | Plan section 2 | They need the packages installed in `web` |
 | 30 | `structured()` on the model adapter arrives with the first step that needs it | Plan section 6 | Nothing in checkpoint 1 would use or test it |
 
+## Made in the checkpoint 1b design pass
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 31 | The interface follows chat apps: a sidebar, moves as bubbles on the right, story text in the main column. Chosen by Peter from three mockups. | Moves as notes in the margin | The next step has to be obvious without instructions |
+| 32 | Every color, type size and space has one name in `web/src/tokens.css`. A test rejects colors anywhere else and checks contrast in light and dark. | Values in each style | Moods can later change the story colors without touching components |
+| 33 | Neutral greys with one blue accent. Story text is Source Serif 4, or the interface font Figtree if the player prefers sans serif. | Literata, Hanken Grotesk and warm colors | Peter's choice |
+| 34 | The model belongs to a chat and is stored in `app.db`. Existing chats kept the model that was in use. | One model for everything | Undo must not change it, and a chat may suit a certain model |
+| 35 | Deleting a chat empties its logged prompts and replies and keeps tokens, cost and model. The file is set aside first, so a crash is finished at the next start. | Not specified | Nothing said in a deleted chat should remain, and spending must stay accurate |
+| 36 | Text size, interface size, font, colors and the sidebar are stored in the browser | App settings in `app.db` | They suit a screen, not a person, and must apply before anything loads |
+| 37 | A chat is named from a list in its world, written to match the opening scene | Every chat named after its world | Chats in one world were impossible to tell apart, and this costs no model call |
+| 38 | A paragraph with every line in square brackets shows as a panel | Not specified | Works for any genre and needs no engine change |
+| 39 | A world without a cover gets a drawn one. The genre picks the motif, and the name picks colors and layout. A pack can name a motif. | Not specified | Worlds must look different from each other without an image |
+| 40 | Cover images are served with a policy that blocks scripts | Not specified | An SVG from someone else's world could contain code |
+| 41 | The isekai world replaces the fantasy world. Chats started in the old one still open. | The Drowned Bell | Peter's choice. A chat holds its own copy of its world. |
+| 42 | A world's secrets are never shown in messages, commits, pull requests or screenshots. The leak test uses a planted marker. | Not specified | Peter wants to play both worlds |
+
 ## Working rules
 
 These replace the matching lines in `goal-1.md`.

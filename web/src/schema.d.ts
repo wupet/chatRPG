@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/worlds/{world_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read World */
+        get: operations["read_world_api_worlds__world_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/worlds/{world_id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Cover */
+        get: operations["read_cover_api_worlds__world_id__cover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/worlds": {
         parameters: {
             query?: never;
@@ -48,6 +82,25 @@ export interface paths {
         };
         /** Read Story */
         get: operations["read_story_api_stories__story_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Story */
+        delete: operations["delete_story_api_stories__story_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Story */
+        patch: operations["change_story_api_stories__story_id__patch"];
+        trace?: never;
+    };
+    "/api/stories/{story_id}/suggested-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggest Name */
+        get: operations["suggest_name_api_stories__story_id__suggested_name_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -180,6 +233,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CharacterView */
+        CharacterView: {
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+        };
+        /**
+         * CoverView
+         * @description A picture from the world's folder, or what the page needs to draw one.
+         */
+        CoverView: {
+            /** Url */
+            url: string | null;
+            /** World */
+            world: string;
+            /** Genre */
+            genre: string;
+            /** Motif */
+            motif: ("arches" | "leaves" | "orbits" | "peaks" | "rays" | "threads" | "waves" | "windows") | null;
+        };
         /** DeltaEvent */
         DeltaEvent: {
             /**
@@ -213,6 +287,11 @@ export interface components {
             /** Partial */
             partial: string;
             problem: components["schemas"]["Problem"] | null;
+        };
+        /** NameView */
+        NameView: {
+            /** Name */
+            name: string;
         };
         /** NewMove */
         NewMove: {
@@ -252,17 +331,24 @@ export interface components {
             type: "saved";
             turn: components["schemas"]["TurnView"];
         };
+        /** SettingView */
+        SettingView: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+        };
         /** SettingsChange */
         SettingsChange: {
-            /** Narrator */
-            narrator?: string | null;
+            /** Default Model */
+            default_model?: string | null;
             /** Monthly Limit Usd */
             monthly_limit_usd?: number | null;
         };
         /** SettingsView */
         SettingsView: {
-            /** Narrator */
-            narrator: string;
+            /** Default Model */
+            default_model: string;
             /** Models */
             models: components["schemas"]["ModelView"][];
             /**
@@ -296,6 +382,13 @@ export interface components {
             type: "stopped";
             move: components["schemas"]["MoveView"];
         };
+        /** StoryChange */
+        StoryChange: {
+            /** Title */
+            title?: string | null;
+            /** Model */
+            model?: string | null;
+        };
         /** StorySummary */
         StorySummary: {
             /** Id */
@@ -304,6 +397,9 @@ export interface components {
             title: string;
             /** World */
             world: string;
+            /** World Id */
+            world_id: string | null;
+            cover: components["schemas"]["CoverView"];
             /** Turn Count */
             turn_count: number;
             /** Last Line */
@@ -320,6 +416,15 @@ export interface components {
             title: string;
             /** World */
             world: string;
+            /** World Id */
+            world_id: string | null;
+            cover: components["schemas"]["CoverView"];
+            /** Model */
+            model: string;
+            /** Started */
+            started: string;
+            /** Spent Usd */
+            spent_usd: number;
             /** Turns */
             turns: components["schemas"]["TurnView"][];
             open_move: components["schemas"]["MoveView"] | null;
@@ -341,6 +446,34 @@ export interface components {
             /** Reply */
             reply: string;
         };
+        /** WorldDetailsView */
+        WorldDetailsView: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Summary */
+            summary: string;
+            /** Tags */
+            tags: string[];
+            cover: components["schemas"]["CoverView"];
+            /** Description */
+            description: string;
+            /** Tone */
+            tone: string;
+            /** Characters */
+            characters: components["schemas"]["CharacterView"][];
+            /** Content Notes */
+            content_notes: string[];
+            /** Suggested Settings */
+            suggested_settings: components["schemas"]["SettingView"][];
+            /** Author */
+            author: string;
+            /** License */
+            license: string;
+            /** Version */
+            version: string;
+        };
         /** WorldView */
         WorldView: {
             /** Id */
@@ -349,8 +482,9 @@ export interface components {
             name: string;
             /** Summary */
             summary: string;
-            /** First Line */
-            first_line: string;
+            /** Tags */
+            tags: string[];
+            cover: components["schemas"]["CoverView"];
         };
     };
     responses: never;
@@ -361,6 +495,66 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_world_api_worlds__world_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                world_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldDetailsView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_cover_api_worlds__world_id__cover_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                world_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_worlds_api_worlds_get: {
         parameters: {
             query?: never;
@@ -470,6 +664,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoryView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_story_api_stories__story_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_story_api_stories__story_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoryChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    suggest_name_api_stories__story_id__suggested_name_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameView"];
                 };
             };
             /** @description Client Error */

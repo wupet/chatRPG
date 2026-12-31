@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { Problem } from "./api";
+import type { Problem } from "../api";
 
 export function Notice({ problem, children }: { problem: Problem; children?: ReactNode }) {
   return (

@@ -26,6 +26,11 @@ def test_hidden_facts_and_keys_stay_inside(
     shutil.copytree(PACKS / "mystery", packs / "mystery")
     with (packs / "mystery" / "world.yaml").open("a", encoding="utf-8") as file:
         file.write(f"  - id: {MARKER}\n    text: {MARKER}\n    visibility: hidden\n")
+    (packs / "mystery" / "secrets.yaml").write_text(
+        f"- id: s\n  truth: {MARKER}\n  revealed_after: [c]\n"
+        f"  clues: [{{ id: c, text: {MARKER}, found_by: {MARKER} }}]\n",
+        encoding="utf-8",
+    )
     data.prepare()
     data.config.write_text(f'openrouter_api_key = "{KEY}"\n', encoding="utf-8")
 
@@ -41,12 +46,12 @@ def test_hidden_facts_and_keys_stay_inside(
 
         client.send = recording  # pyright: ignore
         story_id = new_story(client, "mystery")["id"]
-        client.patch("/api/settings", json={"narrator": "glm-5.3"})
+        client.patch(f"/api/stories/{story_id}", json={"model": "glm-5.3"})
         play(client, story_id, "I look around.")
         paid.script = [ModelError("host_failed")]
         play(client, story_id, "I look again.")
-        for path in ("/api/worlds", "/api/stories", f"/api/stories/{story_id}", "/api/settings"):
-            assert client.get(path).status_code == 200
+        for path in ("worlds", "worlds/mystery", "stories", f"stories/{story_id}", "settings"):
+            assert client.get(f"/api/{path}").status_code == 200
 
     # The marker really was in the story, so this test would notice it getting out.
     assert MARKER.encode() in (data.stories / f"{story_id}.story").read_bytes()

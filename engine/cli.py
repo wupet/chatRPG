@@ -56,8 +56,20 @@ def page_is_stale() -> bool:
     built = WEB_DIST / "index.html"
     if not built.is_file():
         return True
-    sources = [*(WEB / "src").rglob("*"), WEB / "index.html", WEB / "package-lock.json"]
+    sources = [
+        *(WEB / "src").rglob("*"),
+        REPO / "docs" / "guide.md",
+        WEB / "index.html",
+        WEB / "package-lock.json",
+    ]
     return max(path.stat().st_mtime for path in sources) > built.stat().st_mtime
+
+
+def packages_are_stale(web: Path) -> bool:
+    """True before the first install, and after an update that changed the packages."""
+    installed = web / "node_modules" / ".package-lock.json"
+    wanted = web / "package-lock.json"
+    return not installed.is_file() or wanted.stat().st_mtime > installed.stat().st_mtime
 
 
 def build_page() -> None:
@@ -65,7 +77,7 @@ def build_page() -> None:
     if npm is None:
         sys.exit("Node.js is needed to build the page. Install it from https://nodejs.org")
     print("Building the page. This only happens after an update.", flush=True)
-    if not (WEB / "node_modules").is_dir():
+    if packages_are_stale(WEB):
         _run([npm, "ci", "--no-audit", "--no-fund"], WEB)
     _run([npm, "run", "--silent", "build"], WEB)
 

@@ -6,7 +6,10 @@ export type Story = Schemas["StoryView"];
 export type Turn = Schemas["TurnView"];
 export type Move = Schemas["MoveView"];
 export type StorySummary = Schemas["StorySummary"];
+export type StoryChange = Schemas["StoryChange"];
 export type World = Schemas["WorldView"];
+export type WorldDetails = Schemas["WorldDetailsView"];
+export type CoverInfo = Schemas["CoverView"];
 export type Settings = Schemas["SettingsView"];
 export type SettingsChange = Schemas["SettingsChange"];
 export type StreamEvent = Schemas["StreamEvent"];
@@ -60,9 +63,13 @@ const move = (id: string, moveId: number) => `${story(id)}/moves/${moveId}`;
 
 export const api = {
   worlds: () => call<World[]>("GET", "/worlds"),
+  world: (id: string) => call<WorldDetails>("GET", `/worlds/${encodeURIComponent(id)}`),
   stories: () => call<StorySummary[]>("GET", "/stories"),
   createStory: (worldId: string) => call<Story>("POST", "/stories", { world_id: worldId }),
   story: (id: string) => call<Story>("GET", story(id)),
+  changeStory: (id: string, change: StoryChange) => call<Story>("PATCH", story(id), change),
+  deleteStory: (id: string) => call<void>("DELETE", story(id)),
+  suggestName: (id: string) => call<{ name: string }>("GET", `${story(id)}/suggested-name`),
   send: (id: string, text: string, expectedTurn: number) =>
     call<Move>("POST", `${story(id)}/moves`, { text, expected_turn: expectedTurn }),
   retry: (id: string, moveId: number) => call<Move>("POST", `${move(id, moveId)}/retry`),

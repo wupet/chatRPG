@@ -133,7 +133,7 @@ def client(start_app: StartApp) -> TestClient:
     return start_app()
 
 
-def new_story(client: TestClient, world: str = "fantasy") -> dict[str, Any]:
+def new_story(client: TestClient, world: str = "isekai") -> dict[str, Any]:
     response = client.post("/api/stories", json={"world_id": world})
     assert response.status_code == 201
     return response.json()

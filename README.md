@@ -2,7 +2,7 @@
 
 A self-hosted, text-only engine for roleplay and storytelling in any genre. The project has no final name yet.
 
-It is at checkpoint 1 of [goal 1](docs/goal-1.md): you can play a story, close the app and carry on later. See [progress](docs/progress.md) for what works, and [the design](docs/design.md) for where it is going.
+It is at checkpoint 1b of [goal 1](docs/goal-1.md): you can choose a world, play a story, close the app and carry on later. The [guide](docs/guide.md) explains the controls. See [progress](docs/progress.md) for what works, and [the design](docs/design.md) for where it is going.
 
 ## Play
 
@@ -14,7 +14,7 @@ uv run play
 
 The first start builds the page, then opens it at http://127.0.0.1:8420. Only this computer can reach it.
 
-It starts with a practice model that is free, works offline and gives scripted replies. For a real one, open the model menu at the top right. It shows which file to paste an [OpenRouter](https://openrouter.ai/settings/keys) key into, what you have spent this month and where it stops.
+It starts with a practice model that is free, works offline and gives scripted replies. For a real one, open Settings. It shows which file to paste an [OpenRouter](https://openrouter.ai/settings/keys) key into, what you have spent this month and where it stops.
 
 Stories, settings and the key live in your user folder, not here: `%LOCALAPPDATA%\chatRPG` on Windows, `~/Library/Application Support/chatRPG` on macOS and `~/.local/share/chatRPG` on Linux. A `.story` file holds a whole story, so you can copy it to keep a backup. `app.db` holds a log of every prompt and reply.
 

@@ -1,8 +1,12 @@
 import { Fragment, memo } from "react";
 
+import { panelLines } from "./panel";
+
 const paragraphs = (text: string) => text.split(/\n\s*\n/).filter((part) => part.trim());
 
 const Paragraph = memo(function Paragraph({ text }: { text: string }) {
+  const panel = panelLines(text);
+  if (panel) return <Panel lines={panel} />;
   return (
     <p>
       {text
@@ -18,12 +22,24 @@ const Paragraph = memo(function Paragraph({ text }: { text: string }) {
   );
 });
 
+function Panel({ lines }: { lines: string[] }) {
+  return (
+    <div className="panel">
+      {lines.map((line, index) => (
+        <span key={index}>{line}</span>
+      ))}
+    </div>
+  );
+}
+
 export const Prose = memo(function Prose({ text }: { text: string }) {
   return paragraphs(text).map((part, index) => <Paragraph key={index} text={part} />);
 });
 
 /** A paragraph still being written. Each word is its own element, so it fades in once. */
-function GrowingParagraph({ text }: { text: string }) {
+function GrowingParagraph({ text, last }: { text: string; last: boolean }) {
+  const panel = panelLines(text, last);
+  if (panel) return <Panel lines={panel} />;
   return (
     <p>
       {text.match(/\S+\s*/g)?.map((word, index) => (
@@ -40,7 +56,7 @@ export function GrowingProse({ text }: { text: string }) {
   return parts.map((part, index) =>
     // The paragraph before the last keeps its words, so their fades can finish.
     index >= parts.length - 2 ? (
-      <GrowingParagraph key={index} text={part} />
+      <GrowingParagraph key={index} text={part} last={index === parts.length - 1} />
     ) : (
       <Paragraph key={index} text={part} />
     ),

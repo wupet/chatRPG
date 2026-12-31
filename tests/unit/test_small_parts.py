@@ -1,12 +1,15 @@
+import os
+import shutil
 from pathlib import Path
 
 import pytest
 
+from engine.cli import packages_are_stale
 from engine.config import ensure_config, read_key
 from engine.models.adapter import Message, ModelRequest
 from engine.models.gateway import worst_case_usd
 from engine.models.profiles import PRACTICE, PROFILES
-from engine.packs import load_packs
+from engine.packs import load_pack, load_packs
 from engine.paths import PACKS
 from engine.state.events import (
     DetailAdded,
@@ -105,9 +108,54 @@ def test_worst_case_is_never_less_than_the_price_of_the_longest_reply() -> None:
 
 def test_every_pack_loads() -> None:
     packs = load_packs(PACKS)
-    assert set(packs) == {"fantasy", "mystery"}
+    assert set(packs) == {"isekai", "mystery"}
     for pack in packs.values():
         ids = [fact.id for fact in pack.about.facts]
         assert len(ids) == len(set(ids))
         assert pack.opening
         assert pack.style
+        assert pack.cover
+        assert pack.about.tags
+        assert pack.characters
+
+
+def test_chat_names_come_from_the_opening_and_never_repeat() -> None:
+    pack = load_packs(PACKS)["isekai"]
+    taken: set[str] = set()
+    for _ in range(len(pack.about.chat_names) + 2):
+        name = pack.suggest_name(taken)
+        assert name not in taken
+        taken.add(name)
+    assert f"{pack.about.chat_names[0]} 3" in taken
+
+
+SECRET = """
+- id: s1
+  truth: T
+  revealed_after: [a]
+  clues: [{ id: a, text: C, found_by: Looking, needs: { present: [x], draw: not_failed } }]
+"""
+
+
+def test_secrets_are_checked_when_a_pack_loads(tmp_path: Path) -> None:
+    folder = tmp_path / "w"
+    shutil.copytree(PACKS / "mystery", folder)
+    file = folder / "secrets.yaml"
+    file.write_text(SECRET, encoding="utf-8")
+    assert load_pack(folder).secrets[0].clues[0].needs.present == ["x"]
+    file.write_text(SECRET.replace("[a]", "[b]"), encoding="utf-8")
+    with pytest.raises(ValueError, match="a clue it doesn't have"):
+        load_pack(folder)
+
+
+def test_packages_are_installed_again_after_an_update(tmp_path: Path) -> None:
+    wanted = tmp_path / "package-lock.json"
+    installed = tmp_path / "node_modules" / ".package-lock.json"
+    wanted.touch()
+    assert packages_are_stale(tmp_path)
+    installed.parent.mkdir()
+    installed.touch()
+    os.utime(wanted, (1000, 1000))
+    assert not packages_are_stale(tmp_path)
+    os.utime(installed, (500, 500))
+    assert packages_are_stale(tmp_path)

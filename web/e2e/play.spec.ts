@@ -1,25 +1,15 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-const FIRST_REPLY_END = "stops, and does not cross back.";
+import { FIRST_REPLY_END, scrollTop, send, start } from "./helpers";
 
-async function start(page: Page, world = "The Drowned Bell") {
-  await page.goto("/");
-  await page.getByRole("button", { name: `Start ${world}` }).click();
-  await expect(page.getByLabel("Your move")).toBeVisible();
-}
-
-async function send(page: Page, text: string) {
-  await page.getByLabel("Your move").fill(text);
-  await page.getByLabel("Your move").press("Enter");
-}
-
-test("an empty library offers both worlds", { tag: "@empty" }, async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Choose where to begin" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Start / })).toHaveCount(2);
+test("with nothing here yet, the way forward is clear", { tag: "@empty" }, async ({ page }) => {
+  await page.goto("/#/chats");
+  await page.getByRole("link", { name: "Browse worlds" }).click();
+  await expect(page.getByRole("heading", { name: "Worlds" })).toBeVisible();
+  await expect(page.locator(".world-card")).toHaveCount(2);
 });
 
 test("send, stream, reload and carry on", async ({ page }) => {
@@ -38,9 +28,8 @@ test("send, stream, reload and carry on", async ({ page }) => {
   await expect(page.getByText("whistling")).toHaveCount(0);
   await expect(page.getByText("when you take the other end.")).toBeVisible();
 
-  await page.getByRole("link", { name: "Stories" }).click();
-  await expect(page.getByRole("heading", { name: "Pick up where you left off" })).toBeVisible();
-  await expect(page.getByText("2 turns").first()).toBeVisible();
+  await page.getByRole("button", { name: "Chat details" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Turns2");
 });
 
 test("reloading in the middle of a reply joins it again", async ({ page }) => {
@@ -58,11 +47,15 @@ test("the page stays still while a reply is written", async ({ page }) => {
   await send(page, "I wait.");
   await expect(page.getByText("You do it before you can talk")).toBeInViewport();
   await page.waitForTimeout(700); // the one scroll to the new turn
-  const before = await page.evaluate(() => window.scrollY);
+  const before = await scrollTop(page);
   await expect(page.getByText(FIRST_REPLY_END)).toHaveCount(1);
-  expect(await page.evaluate(() => window.scrollY)).toBe(before);
-  await page.getByRole("button", { name: "More below" }).click();
-  await expect(page.getByText(FIRST_REPLY_END)).toBeInViewport();
+  expect(await scrollTop(page)).toBe(before);
+
+  // Scrolled to the bottom, the last line sits clear of the text box.
+  await page.locator("main").evaluate((main) => main.scrollTo(0, main.scrollHeight));
+  const line = (await page.getByText(FIRST_REPLY_END).boundingBox())!;
+  const box = (await page.locator(".composer").boundingBox())!;
+  expect(box.y - (line.y + line.height)).toBeGreaterThanOrEqual(12);
 });
 
 test("a failed reply keeps the move, and it can be changed", async ({ page }) => {
@@ -93,12 +86,15 @@ test("stop, then try again", async ({ page }) => {
 
 test("a paid model without a key says where the key goes", { tag: "@settings" }, async ({ page }) => {
   await start(page);
-  await page.getByRole("button", { name: "Practice model" }).click();
+  await page.getByRole("button", { name: /Practice model/ }).click();
   await page.getByRole("radio", { name: /DeepSeek/ }).check();
   await expect(page.getByText("config.toml")).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("button", { name: /DeepSeek.*needs a key/ })).toBeVisible();
-  await page.request.patch("/api/settings", { data: { narrator: "practice" } });
+
+  // Only this chat changed. A new one starts with the default.
+  await start(page);
+  await expect(page.getByRole("button", { name: /Practice model/ })).toBeVisible();
 });
 
 test("text survives when the app can't be reached", async ({ page }) => {
@@ -143,7 +139,7 @@ test("missing and damaged stories explain themselves", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("This story isn't here");
   const folder = process.env.ENGINE_DATA_DIR ?? "";
   writeFileSync(join(folder, "stories", "broken.story"), "nonsense ".repeat(200));
-  await page.getByRole("link", { name: "Back to your stories" }).click();
+  await page.getByRole("link", { name: "Go to my chats" }).click();
   await expect(page.getByText("broken.story")).toBeVisible();
   await expect(page.getByText("The file is damaged")).toBeVisible();
 });
@@ -155,7 +151,15 @@ test("it fits a phone", async ({ page }) => {
   await expect(page.getByText(FIRST_REPLY_END)).toHaveCount(1);
   const overflow = () => document.documentElement.scrollWidth - window.innerWidth;
   expect(await page.evaluate(overflow)).toBeLessThanOrEqual(0);
-  await page.goto("/");
-  await expect(page.getByText("Pick up where you left off")).toBeVisible();
-  expect(await page.evaluate(overflow)).toBeLessThanOrEqual(0);
+  for (const [path, text] of [
+    ["", "Worlds"],
+    ["#/world/mystery", "Start a chat"],
+    ["#/chats", "My chats"],
+    ["#/settings", "Interface size"],
+    ["#/guide", "Write your move"],
+  ] as const) {
+    await page.goto(`/${path}`);
+    await expect(page.getByText(text).first()).toBeVisible();
+    expect(await page.evaluate(overflow), path).toBeLessThanOrEqual(0);
+  }
 });

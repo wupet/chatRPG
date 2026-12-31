@@ -30,11 +30,11 @@ def test_play_close_reopen_and_carry_on(start_app: StartApp) -> None:
     assert summary["last_opened"]
 
 
-@pytest.mark.parametrize("world", ["fantasy", "mystery"])
+@pytest.mark.parametrize("world", ["isekai", "mystery"])
 def test_the_model_reads_the_world_and_the_whole_story(
     client: TestClient, paid: ScriptedClient, world: str
 ) -> None:
-    client.patch("/api/settings", json={"narrator": "deepseek-v4.1-flash"})
+    client.patch("/api/settings", json={"default_model": "deepseek-v4.1-flash"})
     story = new_story(client, world)
     play(client, story["id"], "I knock.")
     paid.say("Nobody ", "answers.")
@@ -44,7 +44,7 @@ def test_the_model_reads_the_world_and_the_whole_story(
 
 
 def test_streamed_text_adds_up_to_the_saved_reply(client: TestClient, paid: ScriptedClient) -> None:
-    client.patch("/api/settings", json={"narrator": "deepseek-v4.1-flash"})
+    client.patch("/api/settings", json={"default_model": "deepseek-v4.1-flash"})
     paid.say("  \n", "The ", "door ", "opens.", "\n")
     story = new_story(client)
     turn = story["turns"][0]["id"]
@@ -70,7 +70,7 @@ def test_streamed_text_adds_up_to_the_saved_reply(client: TestClient, paid: Scri
 def test_failures_keep_the_move_and_can_be_retried(
     client: TestClient, paid: ScriptedClient, script: list[Any], code: str, partial: str
 ) -> None:
-    client.patch("/api/settings", json={"narrator": "deepseek-v4.1-flash"})
+    client.patch("/api/settings", json={"default_model": "deepseek-v4.1-flash"})
     paid.script = script
     story_id = new_story(client)["id"]
     ended = play(client, story_id, "I push.")
@@ -184,7 +184,7 @@ def test_missing_and_damaged_stories(client: TestClient, data: DataFolder) -> No
 
 def test_other_websites_are_refused(client: TestClient) -> None:
     evil = {"origin": "https://example.com"}
-    body = {"world_id": "fantasy"}
+    body = {"world_id": "isekai"}
     assert client.post("/api/stories", json=body, headers=evil).status_code == 403
     assert client.get("/api/stories", headers={"host": "example.com"}).status_code == 400
     assert client.get("/api/stories").json() == []

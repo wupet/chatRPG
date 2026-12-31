@@ -99,6 +99,9 @@ class TurnRunner:
         if move and move.status == "running" and (story_id, move.id) not in self._live:
             _stop(story, move, "interrupted", move.partial_reply, "closed")
 
+    def running(self, story_id: str) -> list[int]:
+        return [move_id for story, move_id in self._live if story == story_id]
+
     async def stop(self, story_id: str, move_id: int) -> None:
         live = self._live.get((story_id, move_id))
         if live and live.task:
