@@ -1,8 +1,10 @@
+import os
 import shutil
 from pathlib import Path
 
 import pytest
 
+from engine.cli import packages_are_stale
 from engine.config import ensure_config, read_key
 from engine.models.adapter import Message, ModelRequest
 from engine.models.gateway import worst_case_usd
@@ -144,3 +146,16 @@ def test_secrets_are_checked_when_a_pack_loads(tmp_path: Path) -> None:
     file.write_text(SECRET.replace("[a]", "[b]"), encoding="utf-8")
     with pytest.raises(ValueError, match="a clue it doesn't have"):
         load_pack(folder)
+
+
+def test_packages_are_installed_again_after_an_update(tmp_path: Path) -> None:
+    wanted = tmp_path / "package-lock.json"
+    installed = tmp_path / "node_modules" / ".package-lock.json"
+    wanted.touch()
+    assert packages_are_stale(tmp_path)
+    installed.parent.mkdir()
+    installed.touch()
+    os.utime(wanted, (1000, 1000))
+    assert not packages_are_stale(tmp_path)
+    os.utime(installed, (500, 500))
+    assert packages_are_stale(tmp_path)
