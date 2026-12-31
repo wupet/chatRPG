@@ -1,0 +1,64 @@
+/*
+ * Every color, type size and space in the interface, by name. Components use these names and never
+ * a value of their own (src/tokens.test.ts checks that). To shift a story's mood later, override
+ * the story colors on [data-mood] and nothing else has to change.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Base: neutral greys */
+  --page: light-dark(#ffffff, #18181a);
+  --side: light-dark(#f4f4f5, #202023);
+  --raised: light-dark(#ffffff, #27272a);
+  --hover: light-dark(#e8e8ea, #313135);
+  --line: light-dark(#dcdce0, #3b3b40);
+  --control: light-dark(#85858d, #7d7d86);
+  --ink: light-dark(#1c1c1f, #e8e8ea);
+  --muted: light-dark(#5d5d66, #a5a5ae);
+
+  /* The one accent */
+  --accent: light-dark(#3551c9, #a3b4ff);
+  --on-accent: light-dark(#ffffff, #141b3f);
+
+  /* Story: what a mood may change */
+  --story-page: var(--page);
+  --story-ink: var(--ink);
+  --mine: light-dark(#e6eafb, #2d3454);
+  --mine-ink: var(--ink);
+  --panel: var(--side);
+  --panel-line: var(--control);
+
+  /* Meaning */
+  --caution: light-dark(#fdf0cd, #3d331b);
+  --danger: light-dark(#b3261e, #ff9d94);
+  --on-danger: light-dark(#ffffff, #3f0a06);
+  --shade: rgb(0 0 0 / 45%);
+  --shadow: rgb(0 0 0 / 14%);
+
+  /* Type. --interface and --text are the two sizes a player can change. */
+  --ui-face: "Figtree Variable", system-ui, sans-serif;
+  --serif-face: "Source Serif 4 Variable", Georgia, serif;
+  --story-face: var(--serif-face);
+  --interface: 1;
+  --text: 18;
+  --small: 0.8125rem;
+  --body: 0.9375rem;
+  --strong: 1.0625rem;
+  --heading: 1.25rem;
+  --title: 1.625rem;
+  --story-size: calc(var(--text) / 16 / var(--interface) * 1rem);
+
+  /* Space and shape */
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  --s6: 2.25rem;
+  --radius-tag: 4px;
+  --radius: 10px;
+  --radius-large: 16px;
+  --measure: 43rem;
+  --wide: 62rem;
+  --bar: 3.5rem;
+}
