@@ -1,6 +1,6 @@
 # Goal 1 plan
 
-December 30, 2026 · Status: approved, not started
+December 30, 2026 · Status: approved. Checkpoint 1 is merged, and checkpoint 1b (design) is in review.
 
 This plan covers goal 1 only. [Section 10](#10-what-changed-in-the-design) lists what changed in the design, and `decisions.md` records each decision with its reason.
 
@@ -38,12 +38,13 @@ engine/              Python package. No genre words, enforced by a test.
   packs.py           World pack loader and validation
   api/               FastAPI routes and streaming
 web/                 TypeScript, React and Vite. API types generated from the backend.
-packs/fantasy/       world.yaml, characters.yaml, secrets.yaml, style.md, opening.md
+                     src/tokens.css holds every color, type size and space.
+packs/isekai/        world.yaml, characters.yaml, secrets.yaml, style.md, opening.md, cover image
 packs/mystery/
 storytests/          Scripted stories and the planted-error set
 tests/               unit/ property/ api/ leaks/ ui/
 scripts/             check.py (all checks), evidence.py (updates features.json)
-docs/                design, goal-1, plan, progress, decisions
+docs/                guide (also shown in the app), design, goal-1, plan, progress, decisions
 features.json  LICENSE  .github/workflows/ci.yml  .claude/settings.json
 ```
 
@@ -277,6 +278,7 @@ class ModelClient(Protocol):
 ```
 
 - **Two implementations:** one OpenAI-compatible client written on httpx, and one fake client that plays scripted replies, delays, errors and malformed output. A local server later needs only a different address.
+- **The narrator's model is chosen per chat**, with a default for new chats. It lives in `app.db`, so undo and branches don't change it.
 - **Eight jobs, each with its own model:** referee, reveal, narrator, extractor, checker, draft ("write my part"), out-of-character chat and setup.
 - **A profile per model** sets its price, output limit, reasoning setting, structured-output mode (schema, plain JSON or prompt only), pinned host and which optional steps are on.
 - **Invalid output:** every reply is validated with Pydantic, even when the host promises a schema, because [OpenRouter says](https://openrouter.ai/docs/guides/routing/provider-selection) its routing doesn't guarantee strict enforcement. One retry includes the validation error, and after that the step counts as failed.
@@ -364,10 +366,22 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 | # | Builds | Goal 1 checks it should turn green |
 | --- | --- | --- |
 | 1. Thin slice | Repository and enforced rules, story file with the tree and events from day one, fake and OpenRouter clients, cost limit, time-to-first-word log, story page with streaming, reopening | Spending is limited |
+| 1b. Design pass | Worlds, world details, My chats, chat and Settings pages; model per chat; rename and delete; text and interface size; generated covers; panels; the isekai world | None |
 | 2. Story controls | Parser, undo, redo, branches, edit, continue, regenerate with a note, versions, drafts, out-of-character chat, model per job | Markup; undo and branches at tree level |
 | 3. World state | Events for facts and claims, referee's item check, extractor, checker, repairs, overruled text, "Check again", hardness, reveal step, state panel, both worlds, small planted-error set on all three models | Branches; undo; rejected replies; new is not wrong; secrets; any genre |
 | 4. Chance and setup | Odds, shifts, skipped draws and softened stakes, reroll, presets, settings page, session zero | Odds come first |
 | 5. Story tests | Story-test command, larger planted-error set, real-model results, final report | State is respected |
+
+**Where checkpoint 2's controls go:**
+
+- Branch name and switcher, undo and redo: the right of the chat's header, before the details button (`.story-tools`).
+- Edit: beside your move. Versions and regenerate: a row under the newest reply.
+- Ask outside the story: beside the model below the text box. Its icon is a speech bubble next to a page, never a question mark. On a phone it keeps a visible word.
+- The full list of branches: in the chat's details.
+
+`docs/mockups/1b/a.html?view=story&later=1` shows them in place. Icons for all of them are in `web/src/ui/icons.tsx`.
+
+**From checkpoint 3, panels show recorded numbers.** The narrator writes status windows freely until then. After that, any number the engine tracks must be filled in from recorded state, and a mismatch counts as a contradiction.
 
 **Stops:** you play checkpoint 1 before checkpoint 2 starts, and see the planted-error results before checkpoint 4 starts. These apply even if you're away.
 

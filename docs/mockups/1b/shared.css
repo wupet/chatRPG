@@ -19,4 +19,4 @@ html:not(.later) .cp2{display:none!important}
 .danger{display:flex;align-items:center;gap:.5rem;padding:.4rem 0;border:0;background:none;color:var(--bad);font-weight:600}
 .writing{display:flex;gap:.3rem;padding:.6rem 0}.writing i{width:.45rem;height:.45rem;border-radius:50%;background:var(--accent);animation:b 1.2s infinite}.writing i:nth-child(2){animation-delay:.15s}.writing i:nth-child(3){animation-delay:.3s}@keyframes b{50%{opacity:.2}}
 .composer .chip[data-tip]::after{display:none}.composer .chip{min-width:0}
-@media(max-width:46rem){.wide{display:none}.composer .chip[data-tip]:is(:hover,:focus-visible)::after{display:block;top:auto;bottom:calc(100% + 6px)}}
+.narrow{display:none}@media(max-width:46rem){.wide{display:none}.narrow{display:inline}.composer .chip[data-tip]:is(:hover,:focus-visible)::after{display:block;top:auto;bottom:calc(100% + 6px)}}

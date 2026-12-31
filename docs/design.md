@@ -198,13 +198,14 @@ The engine itself knows nothing about magic, swords or spaceships. All of that l
 - Tone, writing style and opening scene
 - Suggested settings
 
-Build two packs from the start: a fantasy adventure and a modern murder mystery. If the mystery needs an engine change, something fantasy-specific has leaked in. A mystery is also the hardest test of secrets and beliefs.
+Build two packs from the start: an isekai comedy with an overpowered hero, and a modern murder mystery. If the mystery needs an engine change, something specific to the other world has leaked in. A mystery is also the hardest test of secrets and beliefs.
 
 ## Reader features
 
 - **Why this sentence?** Click a passage to see the facts, beliefs and random draws the narrator was given. Hidden items appear as “1 hidden fact”. It shows what was in the prompt, not proof of what the model used.
 - **Replay as someone else.** Rewrites a past scene using only what another character perceived and believed. It’s saved as a side text and never changes the story. It can expose secrets, so it asks first when spoilers are off.
 - **Behind the curtain.** At the end of a story, or on request, shows the secrets, the dropped plans, what each character got wrong, and events the player never found.
+- **Panels.** A paragraph with every line in square brackets shows as a panel: a status window, a phone screen or a ship's console. The engine doesn't know which. Until checkpoint 3 a panel shows whatever the narrator wrote. From then on, any number the engine tracks must come from recorded state.
 - **Character card import.** Reads SillyTavern cards and turns their text into starting facts and beliefs for review.
 
 ## Data model
@@ -263,7 +264,25 @@ Each milestone is done when its test passes. Claude Code receives them as three 
 
 Long-term memory search arrives with milestone 3, once stories are long enough to need it.
 
-**Left out for now:** generated pictures, voice, blind model comparison, loose-thread tracker, maps, multiplayer and plugins.
+**Left out for now:** voice, blind model comparison, loose-thread tracker, maps, multiplayer and plugins.
+
+## Agreed for later
+
+None of this is built yet, and none of it belongs to the checkpoint that comes next.
+
+**Filters and sorting** for worlds and chats, including clicking a tag to filter by it.
+
+**Scene cues.** After a reply, the AI may choose a mood, a background sound, a one-off sound, and whether the moment deserves an image. It picks from fixed lists, and code does the rest. Cues use only what the player can already see, so they never hint at a secret. Each type can be turned off.
+
+- **Mood colors:** checkpoint 3, as part of the extractor's call. Text must stay readable against its background, and reduced-motion settings are respected. A mood may change only the story colors in `web/src/tokens.css`.
+- **Sound:** goal 2 or later. A library with clear reuse licenses, volume and mute controls, and off by default.
+- **Images:** later. First a "Generate image" button with an optional request, then automatic images with a spending cap and consistent character looks.
+
+**Sharing worlds:** goal 3 or later. First import and export a world as one file, then import from a link, then an online browser.
+
+- Every imported world is untrusted. It is data only and never code, with checks on size, file paths and image types.
+- Its text must not be able to change settings, spending or safety rules.
+- Each world carries an author, license, version and content notes.
 
 ## Open decisions
 
