@@ -1,0 +1,13 @@
+$ uv run pytest -v -p no:cacheprovider tests/api/test_proofs.py -k undo_is_complete
+commit checkpoint-1-80-gb3e1670, 2027-01-01T10:11:09+00:00, exit code 0
+
+============================= test session starts =============================
+platform win32 -- Python 3.13.5, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\code\chatRPG
+configfile: pyproject.toml
+plugins: anyio-4.17.0, hypothesis-6.179.0, platformdirs-4.16.0, xdist-3.9.0
+collected 6 items / 5 deselected / 1 selected
+
+tests\api\test_proofs.py .                                               [100%]
+
+======================= 1 passed, 5 deselected in 1.20s =======================

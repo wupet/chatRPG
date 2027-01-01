@@ -1,5 +1,5 @@
 $ uv run pytest -v -p no:cacheprovider tests/unit/test_markup.py
-commit checkpoint-1-32-g63cf609, 2026-12-31T09:02:33+00:00, exit code 0
+commit checkpoint-1-80-gb3e1670, 2027-01-01T10:11:13+00:00, exit code 0
 
 ============================= test session starts =============================
 platform win32 -- Python 3.13.5, pytest-9.2.0, pluggy-1.7.0
@@ -10,4 +10,4 @@ collected 29 items
 
 tests\unit\test_markup.py .............................                  [100%]
 
-============================= 29 passed in 0.51s ==============================
+============================= 29 passed in 0.52s ==============================

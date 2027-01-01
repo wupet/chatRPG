@@ -5,9 +5,9 @@
     "proof": "A 20-turn story branched at turn 10 has the right facts on both sides",
     "checkpoint": 3,
     "command": "uv run pytest -v -p no:cacheprovider tests/api/test_proofs.py -k branches_stay_separate",
-    "status": "failing",
-    "evidence": null,
-    "checked": null
+    "status": "passing",
+    "evidence": "docs/evidence/branches-stay-separate.txt",
+    "checked": "2027-01-01T10:11:07+00:00"
   },
   {
     "id": "undo-is-complete",
@@ -15,9 +15,9 @@
     "proof": "After undoing 5 turns, state matches a fresh replay to that point",
     "checkpoint": 3,
     "command": "uv run pytest -v -p no:cacheprovider tests/api/test_proofs.py -k undo_is_complete",
-    "status": "failing",
-    "evidence": null,
-    "checked": null
+    "status": "passing",
+    "evidence": "docs/evidence/undo-is-complete.txt",
+    "checked": "2027-01-01T10:11:09+00:00"
   },
   {
     "id": "rejected-replies-leave-nothing",
@@ -25,9 +25,9 @@
     "proof": "Regenerating 3 times creates no extra facts",
     "checkpoint": 3,
     "command": "uv run pytest -v -p no:cacheprovider tests/api/test_proofs.py -k rejected_replies",
-    "status": "failing",
-    "evidence": null,
-    "checked": null
+    "status": "passing",
+    "evidence": "docs/evidence/rejected-replies-leave-nothing.txt",
+    "checked": "2027-01-01T10:11:11+00:00"
   },
   {
     "id": "markup-is-parsed-by-code",
@@ -37,7 +37,7 @@
     "command": "uv run pytest -v -p no:cacheprovider tests/unit/test_markup.py",
     "status": "passing",
     "evidence": "docs/evidence/markup-is-parsed-by-code.txt",
-    "checked": "2026-12-31T09:02:33+00:00"
+    "checked": "2027-01-01T10:11:13+00:00"
   },
   {
     "id": "state-is-respected",
@@ -55,9 +55,9 @@
     "proof": "Player-added details become facts; only real conflicts trigger hardness",
     "checkpoint": 3,
     "command": "uv run pytest -v -p no:cacheprovider tests/api/test_proofs.py -k new_is_not_wrong",
-    "status": "failing",
-    "evidence": null,
-    "checked": null
+    "status": "passing",
+    "evidence": "docs/evidence/new-is-not-wrong.txt",
+    "checked": "2027-01-01T10:11:15+00:00"
   },
   {
     "id": "odds-come-first",
@@ -85,9 +85,9 @@
     "proof": "Both sample worlds run without changes to engine code",
     "checkpoint": 3,
     "command": "uv run pytest -v -p no:cacheprovider tests/api/test_proofs.py tests/rules/test_rules.py -k genre",
-    "status": "failing",
-    "evidence": null,
-    "checked": null
+    "status": "passing",
+    "evidence": "docs/evidence/any-genre-works.txt",
+    "checked": "2027-01-01T10:11:17+00:00"
   },
   {
     "id": "spending-is-limited",
@@ -97,6 +97,6 @@
     "command": "uv run pytest -v -p no:cacheprovider tests/api/test_spending.py",
     "status": "passing",
     "evidence": "docs/evidence/spending-is-limited.txt",
-    "checked": "2026-12-31T09:02:36+00:00"
+    "checked": "2027-01-01T10:11:21+00:00"
   }
 ]
