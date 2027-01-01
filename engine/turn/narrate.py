@@ -1,5 +1,6 @@
 """Builds the narrator's prompt. Hidden facts never get this far."""
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from string import Template
@@ -15,8 +16,11 @@ from ..settings import (
     offered_choices,
     read_settings,
 )
+from ..state.events import YOU
+from ..state.memory import knows, minors, name_of
 from ..state.replay import State
 from ..story.file import Move, MoveKind, Turn
+from .recall import NEVER_TELL, Recall, for_the_narrator
 
 # About 30,000 tokens of story. Older turns drop out in blocks, so that the start of the prompt
 # stays the same from turn to turn and hosts can reuse their cache of it.
@@ -33,6 +37,7 @@ CONTINUE = (
 class NarratorPrompt:
     request: ModelRequest
     facts_given: list[str]
+    left_out: list[str]
 
 
 def build(
@@ -44,9 +49,17 @@ def build(
     earlier_reply: str = "",
     attempt: int = 0,
     plan: str = "",
+    memory: bool = False,
 ) -> NarratorPrompt:
-    """`earlier_reply` is the version being replaced, given only when a note refers to it."""
-    facts = state.visible_details()
+    """`earlier_reply` is the version being replaced, given only when a note refers to it.
+
+    What was recorded for this scene goes in last, with the move. The start of the prompt then
+    stays the same from turn to turn, and it is read right before writing.
+    """
+    facts = [fact.fact_id for fact in state.visible_details() if fact.source == "pack"]
+    recalled, found = (
+        for_the_narrator(state, move.raw_input, turns[-1].reply) if memory else ("", Recall())
+    )
     opening, *rest = turns
     messages = [
         Message("system", system_prompt(state)),
@@ -55,7 +68,7 @@ def build(
     ]
     for turn in _recent(rest):
         messages.append(Message("user", as_told(turn.player_input or "", turn.kind)))
-        messages.append(Message("assistant", turn.reply))
+        messages.append(Message("assistant", as_recorded(state, turn)))
     asked = as_told(move.raw_input, move.kind)
     if move.note and not earlier_reply:
         asked = f"{asked}\n\n[The player's note for this reply: {move.note}]"
@@ -73,10 +86,46 @@ def build(
     )
     if plan:
         note = f"{_PLAN}\n{plan}\n\n{note}"
+    if move.accepted:
+        note = f"{_overruled(move)}\n\n{note}"
+    if recalled:
+        note = f"{recalled}\n\n{note}"
     messages.append(Message("user", f"{asked}\n\n[For the narrator: {note}]"))
     return NarratorPrompt(
-        ModelRequest(job="narrator", profile=profile, messages=tuple(messages), attempt=attempt),
-        [fact.fact_id for fact in facts],
+        ModelRequest(
+            job="narrator",
+            profile=profile,
+            messages=tuple(messages),
+            attempt=attempt,
+            ages=recorded_ages(state),
+        ),
+        [*facts, *(line.ref for line in found.lines)],
+        [line.ref for line in found.left_out],
+    )
+
+
+def _overruled(move: Move) -> str:
+    """The player was warned and wants it like this, so their move is what is true."""
+    rows = [
+        f'- "{one.move}" is true now, and this isn\'t anymore: {one.fact}' for one in move.clashes
+    ]
+    how = f"\nHow it fits, in the player's words: {move.how}" if move.how else ""
+    return "The player's move changes what was true before.\n" + "\n".join(rows) + how
+
+
+def as_recorded(state: State, turn: Turn) -> str:
+    """A reply without the words that lost to what is recorded."""
+    text = turn.reply
+    for one in state.overruled.get(turn.node_id, ()):
+        text = text.replace(one.words, one.instead, 1)
+    return re.sub(r"[^\S\n]{2,}", " ", text)
+
+
+def recorded_ages(state: State) -> str:
+    """Everybody with any sign of being under 18, and every sign there is about them."""
+    return "\n".join(
+        f"- {name_of(state, card)}: " + "; ".join(dict.fromkeys(one.text for one in signs))
+        for card, signs in minors(state).items()
     )
 
 
@@ -122,7 +171,7 @@ def _moment(move: Move, settings: StorySettings) -> str:
 
 def system_prompt(state: State) -> str:
     settings = read_settings(state.settings)
-    facts = "\n".join(f"- {fact.text}" for fact in state.visible_details())
+    facts = _world_facts(state)
     authors, mine = notes_by_author(state.settings)
 
     def told(choice_id: str) -> str:
@@ -143,6 +192,19 @@ def system_prompt(state: State) -> str:
         characters=_characters(state),
         facts=facts or "- None recorded yet.",
     )
+
+
+def _world_facts(state: State) -> str:
+    """What came with the world and still holds. The rest goes in with the move."""
+    rows: list[str] = []
+    hidden = False
+    for fact in state.visible_details():
+        if fact.source != "pack":
+            continue
+        unknown = not knows(state, fact.known_by, YOU)
+        hidden = hidden or unknown
+        rows.append(f"- {fact.text}" + (" (The player's character doesn't know this.)" * unknown))
+    return "\n".join([*rows, *([NEVER_TELL] if hidden else [])])
 
 
 _MINE = (
@@ -171,7 +233,7 @@ def about_the_story(state: State) -> str:
     """The world, its people and the player's choices, for the job that plans the reply."""
     settings = read_settings(state.settings)
     authors, mine = notes_by_author(state.settings)
-    facts = "\n".join(f"- {fact.text}" for fact in state.visible_details())
+    facts = _world_facts(state)
     return "".join(
         (
             _genre(settings, state.settings.get("tone", "")),
