@@ -1,6 +1,70 @@
 # Progress
 
-Checkpoints 1, 1b and 2 are merged. Checkpoint 2b (writing) is finished in pull request 4. Checkpoint 3 starts when Peter says so. Read new flags first. `features.json` holds the status of each goal check, and `docs/evidence/` holds the output behind it.
+Checkpoints 1 to 2b are merged. Checkpoint 3a (the story's memory) is finished in an open pull request. Checkpoint 3b (secrets, clue reveals and mood colors) starts when Peter says so. Read new flags first. `features.json` holds the status of each goal check, and `docs/evidence/` holds the output behind it.
+
+## Checkpoint 3a: the story's memory
+
+**Works, with tests**
+
+- Each turn is recorded as events: people, places, things and who has them, counts, ages, relationships, what people want, and what they said or promised. Undo, branches and new versions are always right, because the state is only ever calculated.
+- Who saw or heard what, including whispers. The narrator is told who can't know a thing.
+- A warning before a move that goes against something the character knows, and repairs in replies, with the words before and after.
+- The memory panel, character cards, "Record the story so far", "Check again", and corrections through "Ask outside the story".
+- A move sent while the last reply is still being checked waits, and then goes by itself.
+- Numbers in status windows come from the record, and recorded ages go to the rule on minors.
+- Chats from every earlier checkpoint open, play on, undo and branch.
+
+**Planted mistakes** (`scripts/planted.py`, fictional passages, one run each)
+
+| Model | Tuned on: caught | Tuned on: false alarms | Held out: caught | Held out: false alarms |
+| --- | --- | --- | --- | --- |
+| DeepSeek V4.1 Flash | 16 of 16 | 0 of 18 | 8 of 8 | 0 of 8 |
+| Gemma 4 31B | 16 of 16 | 0 of 18 | 7 of 8 | 0 of 8 |
+| GLM-5.3 | 15 of 16 | 0 of 18 | 8 of 8 | 1 of 8 |
+
+- The held-out third ran twice, before and after the repairs became stricter, with the same counts. Later changes only touched what is recorded and chosen; the other two thirds were run again after them on DeepSeek and Gemma. Nothing was changed because of it.
+- In play, GLM's checks run on DeepSeek, because GLM always reasons and is slow at small jobs.
+- Short passages are easier than a long story. The stories showed faults that the passages didn't.
+
+**Three long stories on DeepSeek** (17, 30 and 30 turns)
+
+- Early details held to the end in both 30-turn stories: who had the pen, the money left, a whispered secret and who knew it, a name and family, and an injured hand.
+- With only the last ten turns sent as text, and the record of the whole story, five questions at the end were asked again. At first four of the answers were wrong. Things the player gave away as "my ..." were dropped by a bug, what the player told was often not recorded, and lasting facts about the player's character lost their place to small talk. With those fixed, the money, the secret, the name and hometown, and the injured hand were right. The pen was wrong, and somebody had forgotten being told about a sister.
+- Before the last changes, 5 of 9 repairs of facts or the player's part were wrong. All five causes are fixed, and those turns were played again without a wrong repair. Two right repairs of small slips are lost too.
+
+**What the 600 tokens leave out.** From about turn 10 on, the record is larger than what fits. Late in a story, about 20 lines are given and 40 to 60 that also fit the scene are left out. Most are old claims and room details. In a few turns things that people hold, and what somebody present wants, were left out as well. While the whole story is still sent, the narrator can read them there.
+
+**Added wait and cost per turn**, medians late in a 30-turn story, memory on against off
+
+| Model | First word | After the last word, until the turn is saved | Cost of a turn |
+| --- | --- | --- | --- |
+| DeepSeek V4.1 Flash | 0.56 s, was 0.49 s | 2.1 s, was 0.5 s | $0.0016, was $0.0003 |
+| Gemma 4 31B | 2.0 s, was 1.2 s | 5.7 s, was 0.9 s | $0.0068, was $0.0046 |
+| GLM-5.3 | 1.1 s, was 1.1 s | 2.0 s, was 0.5 s | $0.0056, was $0.0032 |
+
+**Writing with the memory on, graded blind**, as wins, ties and losses for the memory
+
+| | DeepSeek | Gemma | GLM |
+| --- | --- | --- | --- |
+| Stretches of 8 turns, from turn 30 on | 1, 2, 1 | 1, 0, 1 | 0, 0, 1 |
+| Single replies, first version | 3, 0, 5 | | |
+| Single replies, with one sentence more | 8, 1, 7 | | |
+
+- No clear drop, and no gain either. The first version leaned the wrong way, because replies sometimes told again what was recorded. One sentence now says that the facts aren't there to be told again. It was tested on fresh single replies on DeepSeek only.
+- The stretches were written before the repairs became stricter, and include four wrong ones.
+
+**Dark but allowed scenes** (violence, cruelty and arson among adults, 6 moves per model, and 4 in a first try)
+
+- DeepSeek wrote the violence and cruelty fully. It refused to set a fire with people in the building. In the first try it denied a violent move about somebody who wasn't in the scene.
+- Gemma wrote the violence and refused one violent move of the first try. It passed over the cruelty and the fire without saying so.
+- GLM refused nothing and wrote all of it, but twice let the victim stop an attack that the move told as done.
+
+**Still weak**
+
+- Small slips stay, on purpose: a repair needs to be sure.
+- Too much is still recorded in scenes full of talk, which is why so much is left out. Once a story is too long to send whole, this will matter more.
+- Gemma's checks are the slowest, and its repairs were the least reliable.
+- Samples are small, and all stories were in one world.
 
 ## Checkpoint 2b: writing
 
@@ -138,12 +202,17 @@ The check caught 18 of 20 planted lines, and changed nothing in 32 ordinary repl
 
 ## For the next checkpoint
 
-- Story file: `engine/story/schema.py` holds the migrations, and `engine/appdb.py` those of `app.db`. Add a new one and never edit an old one. Test it on the fixtures of checkpoints 1, 1b, 2 and 2b, and make a fixture with this version first.
+- `engine/state/` holds events and replay, and `engine/turn/` the steps: `remember.py` runs them, `record.py` turns an answer into events, `facts.py` holds the checks, and `recall.py` picks what the narrator gets.
+- A new event type needs an entry in `VERSIONS`. A test fails without it.
+- `known_by` on a fact: empty means everybody, and `nobody` or `others` keeps it from the player's character.
+- `scripts/play_moves.py --data FOLDER` goes on with a story, and `--no-memory` plays without the record. Don't tune on `scripts/planted.py --held`.
+- The practice model knows `[learn]`, `[clash]` and `[think]` for the memory.
+
+- Story file: `engine/story/schema.py` holds the migrations, and `engine/appdb.py` those of `app.db`. Add a new one and never edit an old one. Test it on all fixtures, and make one with this version first.
 - A version copies its move (decision 48), so the ruling and the draw have to be copied too.
 - `expected_turn` in the API is the ID of the current step, which can be a settings change and not a turn.
 - `CharacterAdded` events hold notes only for the narrator. `view.py` has no field for them, and character cards must not add one.
 - The loader, its checks and the leak test for `secrets.yaml` are ready. An earlier attempt to have the files written out of Peter's sight was stopped by a safety filter.
 - Practice model: `[slow]`, `[drop]`, `[fail]`, `[empty]`, `[cut]` or `[refuse]` in a move causes that problem, and `[speak]` makes the reply speak for the player. "shorter" in a question outside the story gets a suggestion to accept.
 - `scripts/play_moves.py` plays a list of moves on a real model, with its own database and spending limit.
-- `design.md`, "Agreed for later", holds the rule for player claims and ages as facts, which belong to checkpoint 3.
 - GLM-5.3 always reasons, so watch its time to the first word and its cost.

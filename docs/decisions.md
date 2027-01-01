@@ -145,6 +145,24 @@ Departures from the original design, with the reason for each. Add new ones at t
 | 82 | A flag is saved in `app.db` with the reply's place, its version and the version of the instructions. It is deleted with its chat. | Not specified | A flag says nothing in the story, so it doesn't belong in the story file, which can be exported |
 | 83 | The version of the instructions is a short hash of the files that shape the writing | A number raised by hand | Nobody can forget to raise it |
 
+## Made for the story's memory (checkpoint 3a)
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 84 | Checkpoint 3 is split. 3a is the memory: facts, claims, who knows what, checks, the panel and the cards. 3b is secrets, clue reveals and mood colors. | One checkpoint 3 | Peter's choice |
+| 85 | The player's move is compared with the record while the narrator already writes. The reply isn't shown until the comparison is done. | A referee before the narrator | It saves most of the wait. A warned move costs one unused reply. |
+| 86 | Who saw or heard what is saved as events, like everything else | The `perceptions` table | Undo, branches and versions then cover it without code of its own |
+| 87 | A repair shows the words before and after, and never why. All repairs look alike. | A plain "revised" mark | Peter can judge a repair, and nothing hints at something hidden |
+| 88 | World rules (loose, firm, hard) are a story setting now. Firm is the default. | Presets in checkpoint 4 | The warnings need it |
+| 89 | A world can mark facts that the player's character doesn't know. A clash with one never warns, whatever the spoiler setting. The narrator gets the fact and is told not to reveal it. | Not specified | A warning would give it away |
+| 90 | Any sign that somebody is under 18 counts for the rule on minors, also when it is only said. A higher age recorded later doesn't lift it, and unsure blocks. | Ages as plain facts | Peter's choice |
+| 91 | Chats from before the memory have a button, "Record the story so far", which shows the estimated cost first. A turn whose recording failed is saved, with "Check again". | An edit node and `turn_verified` | One way for both. A late event says which turn it belongs to, and newer turns win. |
+| 92 | What people say is saved as claims, and the narrator gets it as claims. That somebody promised something is a fact. | Claims only as a guard against lies | Names, plans and personal details mostly come up in talk |
+| 93 | When the story shows that two cards are one person, they merge from that turn on. Until then nothing hints at it. | Not specified | Peter's choice |
+| 94 | A warning needs a second look by the model that agrees. Without an answer the move goes ahead. | One check | Being stopped for nothing spoils the game |
+| 95 | A reply is changed only if two looks agree, and code has the last word. Code never lets a model do sums, and leaves a number alone if the move names one. What somebody says is never repaired as if it were the player's. Old places and doings don't count against where people are now. | Repair every reported clash | In tests, 5 of 9 repairs were wrong before this. A wrong fix is worse than a small slip. |
+| 96 | The narrator gets at most about 600 tokens of recorded things, picked by who is there, what the move mentions, the place, what is recent, and what the player told the people who are there | Everything | More would cost more, and bury what matters |
+
 ## Working rules
 
 These replace the matching lines in `goal-1.md`.

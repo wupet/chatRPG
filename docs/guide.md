@@ -46,6 +46,18 @@ You can put several things in one move, and the story goes through them in order
 - The pencil beside a move changes it. If the story already went on from there, you get a new branch and the original stays whole.
 - **Branches** appear at the top once there is more than one. Each is a whole story of its own. If you undo and then do something else, what you undid is kept as a branch.
 
+## What the story remembers
+
+The story records what each turn shows: people, places, who has what, how much money is left, promises, and who knows what. The narrator gets the parts that matter for the scene, so that early details still hold later.
+
+- **The memory panel**, at the top of a chat, shows what is recorded. With **Spoilers** on, it can also show what your character doesn't know.
+- **Click a name** in the story to see who that is, how you stand with each other, and when you met. A card holds only what your character knows. What somebody said about themselves is marked as only said.
+- **If something is recorded wrong**, say so under **Ask outside the story**. You see the correction before it counts.
+- **If your move goes against something your character knows**, you get a warning first. You can send it anyway or change it, and you always have the last word. New things are never wrong: say that you have an aunt in Leeds, and you do. **World rules** in the story settings decides how strict this is.
+- **If a reply gets a fact wrong**, it is corrected, and a note below shows the words before and after. Small slips may stay.
+- After a reply, the story takes a few seconds to check and remember it. You can send your next move right away. It waits and then goes by itself.
+- An older chat starts without a memory. **Record the story so far** in the panel fills it in, and shows the estimated cost first. If a turn couldn't be recorded, **Check again** tries once more.
+
 ## Step outside the story
 
 - **Ask outside the story** opens a chat about the story. Ask what happened, how something works, or for the story to be different. It can suggest a change to the settings, and you decide. Nobody in the story hears it.
@@ -53,9 +65,9 @@ You can put several things in one move, and the story goes through them in order
 
 ## How a reply is made
 
-Before a reply is written, a short plan decides what the scene is about. Afterwards, a check looks for lines that speak or decide for you and fixes them. If it changed something, a note below the reply shows what.
+While a reply is written, your move is compared with what is recorded. Afterwards, checks look for lines that speak or decide for you and for mistakes about what is recorded, and the turn is remembered. If something was changed, a note below the reply shows what. A short plan before each reply is possible too, and is off at first.
 
-The plan makes you wait a few seconds longer. You can switch either step off for each model in **Settings**, under **Advanced**. To see the plan behind each reply, turn on **Spoilers** there.
+The plan makes you wait a few seconds longer. You can switch each step off for each model in **Settings**, under **Advanced**. To see the plan behind each reply, turn on **Spoilers** there.
 
 ## If a model refuses
 
