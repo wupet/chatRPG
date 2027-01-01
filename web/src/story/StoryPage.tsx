@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 
 import {
   api,
@@ -20,18 +20,36 @@ import { ChatDetails, ChatModel, ModelDialog } from "./ChatDetails";
 import { Composer } from "./Composer";
 import { FlagReply } from "./FlagReply";
 import { Lookup } from "./Lookup";
-import { GrowingProse, Prose } from "./Prose";
+import { MemoryDialog } from "./Memory";
+import { nameFinder } from "./names";
+import { GrowingProse, Names, Prose } from "./Prose";
 import { Branches, StorySettingsDialog } from "./StoryTools";
 import { useSmoothText } from "./useSmoothText";
 import { turnsBefore, useStory, type Live } from "./useStory";
 
 export function StoryPage({ id }: { id: string }) {
   const page = useStory(id);
-  const spoilers = useShelf().settings?.spoilers ?? false;
+  const settings = useShelf().settings;
+  const spoilers = settings?.spoilers ?? false;
   const { story, live, blocked, notice, busy } = page;
   const [restored, setRestored] = useState<{ text: string } | null>(null);
   const [open, setOpen] = useState<"details" | "settings" | "model" | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
+  /** The memory is open, at one card or at everything. */
+  const [remembered, setRemembered] = useState<{ card: string | null } | null>(null);
+  const known = story?.names;
+  const names = useMemo(
+    () =>
+      known?.length
+        ? { find: nameFinder(known), open: (card: string) => setRemembered({ card }) }
+        : null,
+    [known],
+  );
+  const [lastReturned, setLastReturned] = useState(page.returned);
+  if (page.returned !== lastReturned) {
+    setLastReturned(page.returned);
+    if (page.returned) setRestored(page.returned);
+  }
   const main = useRef<HTMLElement>(null);
   const last = useRef<HTMLElement>(null);
   const opened = useRef(false);
@@ -95,6 +113,7 @@ export function StoryPage({ id }: { id: string }) {
   const lastIndex = unsettled ? -1 : turns.length - 1;
   const writing = live !== null && !live.saved;
   const settled = !writing && !failed && !busy;
+  const remembers = settings?.models.find((one) => one.id === story.model)?.memory ?? true;
   const jump = (go: () => Promise<boolean>) => {
     setEditing(null);
     void go();
@@ -133,10 +152,16 @@ export function StoryPage({ id }: { id: string }) {
             disabled={!settled}
             onClick={() => setOpen("settings")}
           />
+          <IconButton
+            icon="memory"
+            label="What the story remembers"
+            onClick={() => setRemembered({ card: null })}
+          />
           <IconButton icon="more" label="Chat details" onClick={() => setOpen("details")} />
         </>
       }
     >
+      <Names value={names}>
       <div className="turns">
         {turns.map((turn, index) => (
           <SavedTurn
@@ -165,6 +190,18 @@ export function StoryPage({ id }: { id: string }) {
                 onContinue={() => void page.continue()}
               />
             )}
+            {index === lastIndex && remembers && story.unrecorded > 0 && turns.length > 1 && (
+              <button
+                type="button"
+                className="link meta"
+                disabled={!settled}
+                onClick={() => setRemembered({ card: null })}
+              >
+                {story.unrecorded === 1
+                  ? "This turn isn’t recorded yet. Check again"
+                  : `${story.unrecorded} turns aren’t recorded yet`}
+              </button>
+            )}
           </SavedTurn>
         ))}
         {live && (
@@ -185,6 +222,7 @@ export function StoryPage({ id }: { id: string }) {
               move={failed}
               busy={busy}
               onRetry={() => void page.retry(failed)}
+              onAnyway={(how) => void page.sendAnyway(failed, how)}
               onModel={() => setOpen("model")}
               onChange={async () => {
                 if (!(await page.discard(failed))) return;
@@ -196,6 +234,7 @@ export function StoryPage({ id }: { id: string }) {
           </article>
         )}
       </div>
+      </Names>
       <footer className="dock">
         {page.said && (
           <div className="said" role="status">
@@ -228,8 +267,13 @@ export function StoryPage({ id }: { id: string }) {
           storyId={id}
           restored={restored}
           writing={writing}
+          written={live?.written ?? false}
+          queued={page.queued}
+          onUnqueue={page.unqueue}
           waitingFor={
-            failed ? "Try the last move again, or change it, before you send another" : null
+            failed?.problem?.code === "clash"
+              ? "Send your last move anyway, or change it, first"
+              : failed ? "Try the last move again, or change it, before you send another" : null
           }
           busy={busy}
           onSend={page.send}
@@ -244,6 +288,22 @@ export function StoryPage({ id }: { id: string }) {
         </Composer>
       </footer>
       <Lookup storyId={id} page={main} />
+      {remembered && (
+        <MemoryDialog
+          story={story}
+          head={page.head}
+          spoilers={spoilers}
+          card={remembered.card}
+          onTurn={(turnId) => {
+            setRemembered(null);
+            main.current
+              ?.querySelector(`[data-turn="${turnId}"]`)
+              ?.scrollIntoView({ block: "start", behavior: "instant" });
+          }}
+          onChanged={(after) => page.changed(after, "The story so far is recorded.")}
+          onClose={() => setRemembered(null)}
+        />
+      )}
       {open === "model" && (
         <ModelDialog
           model={story.model}
@@ -317,20 +377,26 @@ function PlayerMove({ parts, onEdit }: { parts: Part[]; onEdit?: () => void }) {
   );
 }
 
-/** Lines that spoke or decided for the player, and what stands there now. */
-function Repairs({ repairs }: { repairs: Repair[] }) {
-  if (repairs.length === 0) return null;
+/**
+ * Lines that were changed after the reply was written, and what stands there now. Nothing says why,
+ * because a reason could give away something that the player's character doesn't know.
+ */
+function Repairs({ repairs, overruled }: { repairs: Repair[]; overruled: string[] }) {
+  if (repairs.length + overruled.length === 0) return null;
+  const count = repairs.length + overruled.length;
   return (
     <details className="behind">
       <summary>
-        {repairs.length === 1 ? "1 line" : `${repairs.length} lines`} changed, to not speak or
-        decide for you
+        {count === 1 ? "1 line" : `${count} lines`} put right after the reply was written
       </summary>
       <ul>
         {repairs.map((repair, index) => (
           <li key={index}>
             <del>{repair.before}</del> {repair.after ? <ins>{repair.after}</ins> : "(taken out)"}
           </li>
+        ))}
+        {overruled.map((fact) => (
+          <li key={fact}>Still true, whatever the reply says: {fact}</li>
         ))}
       </ul>
     </details>
@@ -430,7 +496,7 @@ function SavedTurn({
         <Prose text={turn.reply} />
       </div>
       {turn.note && <p className="meta note">Your note: {turn.note}</p>}
-      <Repairs repairs={turn.repairs} />
+      <Repairs repairs={turn.repairs} overruled={turn.overruled} />
       {spoilers && turn.move_id !== null && <PlanBehind storyId={storyId} turnId={turn.id} />}
       <div className="reply-foot">
         {children}
@@ -606,6 +672,11 @@ function LiveReply({
       ) : (
         !started && <Waiting />
       )}
+      {live.connected && live.written && !live.saved && (
+        <p className="status checking" role="status">
+          Checking…
+        </p>
+      )}
     </div>
   );
 }
@@ -633,10 +704,64 @@ function Waiting() {
   );
 }
 
+/** The move goes against something that the player's character knows. The player decides. */
+function Clash({
+  move,
+  busy,
+  onAnyway,
+  onChange,
+  onKeep,
+}: {
+  move: Move;
+  busy: boolean;
+  onAnyway: (how: string) => void;
+  onChange: () => void;
+  onKeep: () => void;
+}) {
+  const [how, setHow] = useState("");
+  return (
+    <div className="reply">
+      <ul className="clashes">
+        {move.clashes.map((clash, index) => (
+          <li key={index}>
+            You wrote: {clash.move}
+            <br />
+            Recorded: {clash.fact}
+          </li>
+        ))}
+      </ul>
+      {move.asks_how && (
+        <input
+          className="field"
+          aria-label="How does it fit?"
+          placeholder="How does it fit? You can leave this empty."
+          maxLength={2000}
+          value={how}
+          onChange={(event) => setHow(event.target.value)}
+        />
+      )}
+      <Notice problem={move.problem!}>
+        <button type="button" className="button" disabled={busy} onClick={() => onAnyway(how)}>
+          Send it anyway
+        </button>
+        <button type="button" className="link" disabled={busy} onClick={onChange}>
+          Change my move
+        </button>
+        {move.replaces !== null && (
+          <button type="button" className="link" disabled={busy} onClick={onKeep}>
+            Keep the original
+          </button>
+        )}
+      </Notice>
+    </div>
+  );
+}
+
 function FailedReply({
   move,
   busy,
   onRetry,
+  onAnyway,
   onModel,
   onChange,
   onKeep,
@@ -644,12 +769,15 @@ function FailedReply({
   move: Move;
   busy: boolean;
   onRetry: () => void;
+  onAnyway: (how: string) => void;
   onModel: () => void;
   onChange: () => void;
   onKeep: () => void;
 }) {
   if (!move.problem) return null;
   const said = move.kind === "say" && move.input !== "";
+  if (move.problem.code === "clash")
+    return <Clash move={move} busy={busy} onAnyway={onAnyway} onChange={onChange} onKeep={onKeep} />;
   return (
     <div className="reply">
       {move.partial && (
