@@ -4,6 +4,7 @@ It is a clash only if the move and the fact can't both be true at this moment. T
 - Something new that no fact speaks about, however surprising or convenient.
 - A change that the move itself makes, such as giving something away, leaving, opening a door that was shut or taking a thing that is within reach.
 - Using or sharing something that somebody who is right there holds.
+- Meeting or finding somebody who was elsewhere some turns ago. People move about, and what somebody was doing then may be over.
 - What the character says, which may be a lie, and what they think, want, guess, try, plan, ask or imagine.
 - A fact put in other words, or told less exactly.
 

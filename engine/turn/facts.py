@@ -7,7 +7,7 @@ is worse than a small slip.
 
 import re
 from collections.abc import Collection, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Annotated, Any, Literal
 
@@ -92,13 +92,24 @@ def facts_for_the_move(state: State, pieces: Sequence[Piece]) -> list[Line]:
     return choose(state, known, text, CHECK_TOKENS).lines
 
 
+def _dated(state: State, facts: Iterable[Line]) -> list[Line]:
+    """Where somebody went many turns ago doesn't say where they are now."""
+    turns = sorted({*state.scenes, *state.recorded})
+    dated: list[Line] = []
+    for one in facts:
+        ago = sum(turn > one.turn for turn in turns)
+        when = f" (recorded {ago} turns ago)" if ago and not one.start else ""
+        dated.append(replace(one, text=one.text + when))
+    return dated
+
+
 def clash_request(
     profile: Profile, state: State, pieces: Sequence[Piece], facts: Sequence[Line]
 ) -> ModelRequest:
     here = ", ".join(name_of(state, one) for one in present(state)) or "nobody"
     asked = (
         f"{who_you_are(state)} With them now: {here}.\n\n"
-        f"Recorded facts\n{numbered_facts(state, facts)}\n\n{numbered(pieces)}"
+        f"Recorded facts\n{numbered_facts(state, _dated(state, facts))}\n\n{numbered(pieces)}"
     )
     return _request("clash", profile, asked, LONGEST_ANSWER)
 
@@ -117,12 +128,17 @@ def clashes_in(found: Clashes, pieces: Sequence[Piece], facts: Sequence[Line]) -
 
 
 def confirm_request(
-    profile: Profile, state: State, pieces: Sequence[Piece], warn: Sequence[Clash]
+    profile: Profile,
+    state: State,
+    pieces: Sequence[Piece],
+    facts: Iterable[Line],
+    warn: Sequence[Clash],
 ) -> ModelRequest:
     """A second look, which only a move that would be stopped has to wait for."""
     here = ", ".join(name_of(state, one) for one in present(state)) or "nobody"
+    dated = {one.ref: one.text for one in _dated(state, facts)}
     reports = "\n\n".join(
-        f"Report {number}\nThe move: {one.move}\nThe fact: {one.fact}"
+        f"Report {number}\nThe move: {one.move}\nThe fact: {dated[one.ref]}"
         for number, one in enumerate(warn, start=1)
     )
     asked = f"{who_you_are(state)} With them now: {here}.\n\n{numbered(pieces)}\n\n{reports}"
