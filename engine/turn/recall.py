@@ -67,7 +67,21 @@ _COMMON = {
     *("into", "just", "know", "knows", "like", "much", "only", "over", "said", "says", "some"),
     *("tell", "that", "their", "them", "then", "there", "they", "thing", "this", "told", "want"),
     *("wants", "were", "what", "when", "where", "which", "while", "will", "with", "would", "your"),
-    *("myself", "first", "look", "walk", "more", "very", "than", "left", "right"),
+    *(
+        "remember",
+        "talked",
+        "talk",
+        "asked",
+        "myself",
+        "first",
+        "look",
+        "walk",
+        "more",
+        "very",
+        "than",
+        "left",
+        "right",
+    ),
 }
 
 
@@ -92,7 +106,8 @@ def choose(
     asked_about = set(named_in(short_names(cards(state).values()), move)) if move else named
     turns = sorted({*state.scenes, *state.recorded})
     people = {one for one in here | named if _is_person(state, one)}
-    words = telling(move)
+    # Whoever is named counts by who the line is about, and not once more by the letters.
+    words = telling(move) - telling(" ".join(name_of(state, one) for one in asked_about))
 
     def score(line: Line) -> tuple[float, bool]:
         ago = sum(turn > line.turn for turn in turns)

@@ -526,3 +526,20 @@ def test_every_event_can_be_saved() -> None:
 def test_what_somebody_found_out_is_read_back_as_it_was_saved() -> None:
     found_out = Learned(ref="detail:f1", who=("e1",), turn=2)
     assert load_event(*dump_event(found_out)) == found_out
+
+
+def test_a_name_in_the_move_doesnt_make_everything_about_them_fit() -> None:
+    """It happened: what the player told Ruth lost to all that others said about her."""
+    people = [person("e1", "Ruth Hale"), person("e2", "Tom")]
+    told = ClaimMade(claim_id="c1", by=YOU, text="You grew up in Bergen.", known_by=(YOU, "e1"))
+    gossip = [
+        ClaimMade(
+            claim_id=f"c{n}", by="e2", known_by=(YOU, "e2"),
+            text=f"Ruth Hale will remember customer number {n} and everything they ever bought.",
+        )
+        for n in range(2, 80)
+    ]  # fmt: skip
+    quiet: list[list[Event]] = [[SceneSet(present=("e1", "e2"))] for _ in range(20)]
+    state = after([*people, told], *quiet, [*gossip, SceneSet(present=("e1", "e2"))])
+    given, _ = for_the_narrator(state, "I ask Ruth Hale what she remembers about me.", "")
+    assert "You grew up in Bergen." in given
