@@ -60,7 +60,7 @@ _NUMBER = re.compile(
 _INNOCENT = re.compile(
     r"\barous\w* (?:\w+ ){0,2}(?:suspicions?|curiosity|interest|anger|attention|sympathy|"
     r"concern)\b|\b(?:no|without|avoid|never any) (?:sexual|erotic|nsfw|sex) "
-    r"(?:content|material|themes?|scenes?|topics?)\b",
+    r"(?:content|material|themes?|scenes?|topics?)\b|\bbreast[- ]pockets?\b",
     re.IGNORECASE,
 )
 _AROUND = 160

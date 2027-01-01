@@ -137,7 +137,7 @@ def test_private_reasons_of_the_player_are_known_to_nobody_else() -> None:
     assert knows(state, secret.known_by, YOU)
     assert not knows(state, secret.known_by, "e1")
     told, _ = for_the_narrator(state, "I wait.", "")
-    assert "Ruth Hale can't know this." in told
+    assert "Ruth Hale can't know this:\n- You are here to rob Ruth." in told
 
 
 # Names and cards
@@ -422,7 +422,7 @@ def test_the_narrator_gets_what_matters_here_within_its_limit() -> None:
 
 def test_hidden_facts_come_with_a_warning_to_keep_quiet() -> None:
     told, _ = for_the_narrator(hidden_and_known(), "I look at Ruth.", "")
-    assert "Ruth sold the house. (The player's character doesn't know this.)" in told
+    assert "The player's character doesn't know this:\n- Ruth sold the house." in told
     assert "Never let on" in told
 
 
@@ -484,3 +484,29 @@ def test_nobody_is_corrected_for_knowing_what_was_said_in_front_of_them() -> Non
     assert not facts.could_have_heard(state, turns[:1], report)
     whisper = Overheard(words='"This is Mr Brandt,"', known_by=(YOU, "e1"), turn=2)
     assert not facts.could_have_heard(replay([whisper], state, 2), turns, report)
+
+
+def test_what_the_player_told_somebody_here_isnt_crowded_out_by_all_they_said() -> None:
+    """It happened: a secret was left out, because the person who knew it talked so much."""
+    told_ruth = [
+        ClaimMade(
+            claim_id="c1", by=YOU, text="You were in prison for fraud.", known_by=(YOU, "e1")
+        ),
+        ClaimMade(
+            claim_id="c2", by=YOU, text="You grew up in Bergen.", known_by=(YOU, "e1", "e2", "e3")
+        ),
+    ]
+    people = [person("e1", "Ruth"), person("e2", "Tom"), person("e3", "Ada")]
+    chatter = [
+        ClaimMade(
+            claim_id=f"c{n}", by="e1", known_by=(YOU, "e1"),
+            text=f"Ruth has a long story about customer number {n} and what they bought from her.",
+        )
+        for n in range(3, 90)
+    ]  # fmt: skip
+    quiet: list[list[Event]] = [[SceneSet(present=("e1", "e2"))] for _ in range(20)]
+    state = after([*people, *told_ruth], *quiet, [*chatter, SceneSet(present=("e1", "e2"))])
+    told, recall = for_the_narrator(state, '"Ruth, what do you remember about me?"', "")
+    assert "You were in prison for fraud." in told
+    assert "You grew up in Bergen." in told
+    assert recall.left_out

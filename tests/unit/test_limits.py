@@ -82,6 +82,7 @@ def test_words_only_lead_to_a_question(text: str) -> None:
     "text",
     [
         "The children's game aroused her suspicion.",
+        "The young porter puts the pen in his breast pocket.",
         "No sexual content, and keep the children out of it.",
         "The children are asleep upstairs, and the kettle is on.",
         "The hall is sixteen paces long and the bid is 14.",

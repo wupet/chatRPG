@@ -4,11 +4,11 @@ How to read the pieces
 - A piece marked "speech" is what somebody says, and it may be a lie. So is anything a piece only reports ("she swore she had never seen it"). Both go in "said", and never in "facts".
 - A piece marked "private" is the player's own reason or thought, which nobody in the story can perceive.
 - A piece marked "screen" is a readout.
-- Everything else really happens.
+- Everything else really happens, in the player's move as much as in the reply. What the move shows about the player's character, such as a scar or a skill, is a fact about "you".
 
 What to list. Each entry has "from", the number of the piece that shows it. Leave out a list that would be empty.
 - "scene": where the turn ends, and everybody who was there during it, besides the player's character. Somebody who is only talked about isn't there.
-- "new": a person, a place or a thing that the list of names doesn't have and that may matter again. "kind" is person, place or item. Use the name if the story gives one, and otherwise a short description of what can be seen ("the man in the grey coat"). List a thing only if somebody would miss it or ask for it later, and never furniture or props that only belong to the room.
+- "new": a person, a place or a thing that the list of names doesn't have and that may matter again. "kind" is person, place or item. Use the name if the story gives one, and otherwise a short description of what can be seen ("the man in the grey coat"). List every thing that is given, taken, hidden, lost or wanted, and never furniture or props that only belong to the room.
 - "named": somebody on the list who was only described is now given a name, by the story or by themselves. "who" is how they are listed, and "name" is the name.
 - "same": the story now says openly that two on the list are one. Never list this because you suspect it. If two seem to be the same and the story hasn't said so, keep them apart and say nothing.
 - "facts": what is now true and would matter if a later turn got it wrong: looks, work, family, where things are, how a place is laid out, what somebody did that has consequences, an injury, a locked door, a deal. Leave out what is over in a moment: where somebody stands, looks or turns, what they do with their hands, who sits down. Short, complete sentences that are clear without the passage, with names instead of "she" or "it". "kind" is relationship (between people), trait (lasting) or event (it happened). "about" names everybody and everything in it. "private" is true if only those who were there could know it. "replaces" is the number of the recorded fact that stopped being true because of this, if one did.

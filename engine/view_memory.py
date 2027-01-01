@@ -64,6 +64,13 @@ class UnknownView(BaseModel):
     known_by: list[str]
 
 
+def _to_you(text: str) -> str:
+    """The worlds' own facts are written for the narrator."""
+    return text.replace("The player's character", "Your character").replace(
+        "the player's character", "your character"
+    )
+
+
 def _numbers(turns: list[Turn]) -> Mapping[int, int]:
     return {turn.node_id: number for number, turn in enumerate(turns)}
 
@@ -88,7 +95,9 @@ def memory_view(
 
     def fact(line: Line) -> FactView:
         at = number(line.turn)
-        return FactView(text=line.text, turn=at, turn_id=turns[at].node_id, words=line.words)
+        return FactView(
+            text=_to_you(line.text), turn=at, turn_id=turns[at].node_id, words=line.words
+        )
 
     known = [one for one in lines(state) if knows(state, one.known_by, YOU)]
     here = set(present(state))
@@ -144,7 +153,7 @@ def unknown_view(state: State) -> list[UnknownView]:
     """The caller has checked that spoilers are on."""
     return [
         UnknownView(
-            text=line.text,
+            text=_to_you(line.text),
             known_by=["everybody else"]
             if OTHERS in line.known_by
             else [name_of(state, one) for one in line.known_by if one in state.entities],

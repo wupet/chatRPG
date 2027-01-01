@@ -5,6 +5,8 @@ limit to what a narrator can hold in mind, so the least useful lines are left ou
 notes which ones were.
 """
 
+import re
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
@@ -12,6 +14,7 @@ from ..settings import read_settings
 from ..state.events import YOU
 from ..state.memory import (
     Line,
+    LineKind,
     cards,
     knows,
     lines,
@@ -26,6 +29,7 @@ from ..state.replay import State
 
 NARRATOR_TOKENS = 600
 CHECK_TOKENS = 1200
+_HEADINGS = 100  # what the lines around the facts take
 _CHARACTERS_PER_TOKEN = 4
 _RECENT_TURNS = 3
 
@@ -58,22 +62,63 @@ def at_hand(state: State, text: str) -> tuple[set[str], set[str]]:
     return here, set(named_in(short_names(cards(state).values()), text))
 
 
-def choose(state: State, candidates: Iterable[Line], text: str, tokens: int) -> Recall:
+_COMMON = {
+    *("about", "after", "again", "been", "before", "could", "does", "down", "from", "have", "here"),
+    *("into", "just", "know", "knows", "like", "much", "only", "over", "said", "says", "some"),
+    *("tell", "that", "their", "them", "then", "there", "they", "thing", "this", "told", "want"),
+    *("wants", "were", "what", "when", "where", "which", "while", "will", "with", "would", "your"),
+    *("myself", "first", "look", "walk", "more", "very", "than", "left", "right"),
+}
+
+
+def telling(text: str) -> set[str]:
+    """The words that say what a text is about. Numbers count, and a plural is the same word."""
+    words = re.findall(r"\w+", text.casefold())
+    long = {one.removesuffix("s") if len(one) > 4 else one for one in words if len(one) > 2}
+    return {one for one in long if one not in _COMMON and (len(one) > 3 or not one.isalpha())} | {
+        one for one in words if one.isdigit()
+    }
+
+
+_SHARED_WITH_FEW = 3
+_SAME_AGAIN = 1.0
+
+
+def choose(
+    state: State, candidates: Iterable[Line], text: str, tokens: int, move: str = ""
+) -> Recall:
+    """The most useful lines that fit. `move` is what the player just wrote, and counts most."""
     here, named = at_hand(state, text)
+    asked_about = set(named_in(short_names(cards(state).values()), move)) if move else named
     turns = sorted({*state.scenes, *state.recorded})
     people = {one for one in here | named if _is_person(state, one)}
+    words = telling(move)
 
     def score(line: Line) -> tuple[float, bool]:
         ago = sum(turn > line.turn for turn in turns)
         value, close = 0.0, False
         if line.about & named:
-            value, close = value + 4, True
+            value, close = value + 2, True
+        if line.about & asked_about:
+            value += 2
         if line.about & here:
             value, close = value + 3, True
         if YOU in line.about:
             # What the player's character has and can count on matters in every scene.
             mine = line.kind in ("item", "count", "state")
             value, close = value + (4 if mine else 1.5), close or mine
+            # So does what they told somebody who is here now, and a secret most of all.
+            knowers = {state.card(one) for one in line.known_by} - {YOU}
+            if knowers & people:
+                value, close = value + 1.5, True
+                if len(knowers) < _SHARED_WITH_FEW:
+                    value += 2.5
+                if knowers & asked_about:
+                    value += 3
+        # A word of the move is a sign that this is what it is about.
+        in_common = words & telling(line.text)
+        if in_common:
+            value, close = value + min(2.0 * len(in_common), 5), True
         if not value and ago >= _RECENT_TURNS:
             return 0.0, False
         value += _WEIGHT[line.kind] + 2 * 0.9**ago + (2 if line.hard else 0)
@@ -82,14 +127,28 @@ def choose(state: State, candidates: Iterable[Line], text: str, tokens: int) -> 
         return value, close
 
     scored = [(line, *score(line)) for line in candidates]
-    ranked = sorted((one for one in scored if one[1]), key=lambda one: -one[1])
+    waiting = sorted((one for one in scored if one[1]), key=lambda one: -one[1])
     room = tokens * _CHARACTERS_PER_TOKEN
     kept: list[Line] = []
     left: list[Line] = []
-    for line, _, close in ranked:
-        room -= len(line.text) + 4
-        if room >= 0:
+    taken: Counter[tuple[LineKind, str]] = Counter()
+
+    def worth(one: tuple[Line, float, bool]) -> float:
+        line, value, _ = one
+        again = max((taken[line.kind, who] for who in line.about if who != YOU), default=0)
+        return value - _SAME_AGAIN * again
+
+    while waiting:
+        # Each further line of one kind about the same people is worth a little less, so that
+        # somebody who talks a lot doesn't push out everything else.
+        best = max(waiting, key=worth)
+        waiting.remove(best)
+        line, _, close = best
+        size = len(line.text) + 4
+        if size <= room:
+            room -= size
             kept.append(line)
+            taken.update((line.kind, who) for who in line.about)
         elif close:
             left.append(line)
     order = {line.ref: number for number, line in enumerate(lines(state))}
@@ -102,14 +161,21 @@ def _is_person(state: State, card: str) -> bool:
     return entity is not None and entity.kind == "person"
 
 
-def who_knows(state: State, line: Line, people: Iterable[str]) -> str:
-    """Said only where somebody who matters now doesn't know it."""
+def who_doesnt_know(state: State, line: Line, people: Iterable[str]) -> str:
+    """A heading for it, if somebody who matters now doesn't know it."""
     if not line.known_by:
         return ""
     if not knows(state, line.known_by, YOU):
-        return " (The player's character doesn't know this.)"
+        return "The player's character doesn't know this:"
     without = [name_of(state, one) for one in people if not knows(state, line.known_by, one)]
-    return f" ({', '.join(without)} can't know this.)" if without else ""
+    return f"{' and '.join(without)} can't know this:" if without else ""
+
+
+def _by_who_knows(state: State, found: Iterable[Line], people: Sequence[str]) -> list[str]:
+    groups: dict[str, list[str]] = {"": []}
+    for line in found:
+        groups.setdefault(who_doesnt_know(state, line, people), []).append(f"- {line.text}")
+    return [row for head, rows in groups.items() for row in ([head] if head else []) + rows]
 
 
 NEVER_TELL = (
@@ -124,7 +190,8 @@ def for_the_narrator(state: State, move: str, last_reply: str) -> tuple[str, Rec
         state,
         [one for one in lines(state) if not one.start],
         f"{last_reply[-600:]}\n{move}",
-        NARRATOR_TOKENS,
+        NARRATOR_TOKENS - _HEADINGS,
+        move,
     )
     here, named = at_hand(state, move)
     people = [one for one in cards(state) if one in here | named and _is_person(state, one)]
@@ -134,12 +201,10 @@ def for_the_narrator(state: State, move: str, last_reply: str) -> tuple[str, Rec
         place = f"{name_of(state, scene.place)}. " if scene.place else ""
         company = ", ".join(name_of(state, one) for one in present(state)) or "nobody else"
         told.append(f"Where: {place}With the player's character: {company}.")
-    told += [
-        f"- {one.text}{who_knows(state, one, people)}" for one in found.lines if not one.claimed
-    ]
-    said = [f"- {one.text}{who_knows(state, one, people)}" for one in found.lines if one.claimed]
+    told += _by_who_knows(state, (one for one in found.lines if not one.claimed), people)
+    said = _by_who_knows(state, (one for one in found.lines if one.claimed), people)
     if said:
-        told += ["Only said, and maybe untrue:", *said]
+        told += ["Only said, and maybe untrue.", *said]
     if not told:
         return "", found
     heading = (
