@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Annotated, Any, cast
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     StringConstraints,
@@ -53,7 +54,16 @@ from .recall import numbered as numbered_facts
 
 LONGEST_ANSWER = 1600  # tokens
 
-type _Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+
+def _your(text: str) -> str:
+    return re.sub(r"\byou['\u2019]s\b", "your", text)
+
+
+type _Text = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=400),
+    AfterValidator(_your),
+]
 type _Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 
@@ -262,6 +272,14 @@ def is_proper(name: str) -> bool:
     return bool(_PROPER.match(name)) and any(part[:1].isupper() for part in name.split())
 
 
+_OWNER = re.compile(r"^(?:the|an?|my|your)\s+", re.IGNORECASE)
+
+
+def _as_yours(text: str) -> str:
+    """The player writes "my pen", and the record says "your pen"."""
+    return re.sub(r"\bmy\b", "your", text.casefold().replace("\u2019", "'"))
+
+
 @dataclass
 class _Cards:
     """Finds the card that a name stands for, and makes one where that is safe."""
@@ -305,10 +323,11 @@ class _Cards:
 
     def need(self, name: str, kind: EntityKind, at: int) -> str | None:
         """Like `add`, but only for a name that the turn itself uses."""
-        found = self.find(name)
-        if found or name.casefold().removeprefix("the ") not in self.text.casefold():
+        bare = _OWNER.sub("", name)
+        found = self.find(name) or self.find(bare)
+        if found or _as_yours(bare) not in _as_yours(self.text):
             return found
-        return self.add(name, kind, at)
+        return self.add(name if bare == name else f"the {bare}", kind, at)
 
 
 def events_from(

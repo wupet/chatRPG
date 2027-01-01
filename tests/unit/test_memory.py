@@ -567,3 +567,30 @@ def test_numbers_are_read_in_digits_and_in_words() -> None:
         *(40, 42, 1200, 17),
     }
     assert facts.numbers_in("Nobody counted.") == set()
+
+
+def test_what_the_players_character_is_like_is_always_offered() -> None:
+    """It happened: the move said "left hand" and the record said "left palm", and the scar was
+    forgotten."""
+    scar = DetailAdded(
+        fact_id="f1", text="You have two fingers that don't bend.", about=(YOU,), source="narrator"
+    )
+    people = [person("e1", "Ruth")]
+    quiet: list[list[Event]] = [[SceneSet(present=("e1",))] for _ in range(20)]
+    told, _ = for_the_narrator(after([*people, scar], *quiet), "I lift the book.", "")
+    assert "two fingers" in told
+
+
+def test_what_the_player_calls_mine_is_recorded_when_it_is_given_away() -> None:
+    """It happened: the move said "my silver pen", the record said "your silver pen", and the code
+    took it for something that the turn never mentioned."""
+    found = {
+        "items": [{"item": "your silver pen", "holder": "Ruth Hale", "from": 1}],
+        "facts": [{"text": "Ida is you's sister.", "from": 1}],
+    }
+    state = record(after(RUTH), "I give Ruth my silver pen.", "She nods.", found)
+    assert "The silver pen is with Ruth Hale." in texts(state)
+    assert "Ida is your sister." in texts(state)
+    nowhere = {"items": [{"item": "your golden watch", "holder": "Ruth Hale", "from": 1}]}
+    state = record(after(RUTH), "I give Ruth my silver pen.", "She nods.", nowhere)
+    assert not any("watch" in text for text in texts(state))

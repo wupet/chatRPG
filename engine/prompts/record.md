@@ -6,6 +6,8 @@ How to read the pieces
 - A piece marked "screen" is a readout.
 - Everything else really happens, in the player's move as much as in the reply. What the move shows about the player's character, such as a scar or a skill, is a fact about "you".
 
+Go through the player's move first, piece by piece. Everything that they give away, take, promise or tell about themselves there gets an entry of its own, even when it is whispered and when the reply answers it. It is the easiest to miss, and the player will remember it.
+
 What to list. Each entry has "from", the number of the piece that shows it. Leave out a list that would be empty.
 - "scene": where the turn ends, and everybody who was there during it, besides the player's character. Somebody who is only talked about isn't there.
 - "new": a person, a place or a thing that the list of names doesn't have and that may matter again. "kind" is person, place or item. Use the name if the story gives one, and otherwise a short description of what can be seen ("the man in the grey coat"). List every thing that is given, taken, hidden, lost or wanted, and never furniture or props that only belong to the room.
@@ -17,7 +19,7 @@ What to list. Each entry has "from", the number of the piece that shows it. Leav
 - "states": somebody can no longer act or speak (dead, unconscious, switched off), or can again. "can_act" is true or false.
 - "ages": any sign of how old somebody is, in numbers or words, from any piece, speech too. "under_18" is true if it means that they are under 18, as with a schoolchild.
 - "wants": what somebody other than the player's character is after, when it shows in what they do or say.
-- "said": what somebody says that may matter later: a name, a promise, a plan, something about themselves, or a claim about the world. "kind" is name, promise, plan, personal or other. One plain sentence with names, without "says that". Questions and small talk don't count.
+- "said": what somebody says that may matter later, and "you" are somebody too: a name, a promise, a plan, something about themselves, or a claim about the world. "kind" is name, promise, plan, personal or other. One plain sentence with names, without "says that". Questions and small talk don't count.
 - "learned": somebody finds out a recorded fact that is marked as known only to others, because it is told or shown to them. "fact" is its number, and "who" lists them.
 - "unheard": pieces that somebody who is present can't hear or see, such as a whisper and the quiet answer to it. "pieces" are their numbers, and "heard_by" is everybody who did perceive them.
 

@@ -122,6 +122,9 @@ def choose(
             # What the player's character has and can count on matters in every scene.
             mine = line.kind in ("item", "count", "state")
             value, close = value + (4 if mine else 1.5), close or mine
+            # Who they are and who belongs to them lasts, and the player never forgets it.
+            if line.kind in ("trait", "relationship"):
+                value, close = value + 6, True
             # So does what they told somebody who is here now, and a secret most of all.
             knowers = {state.card(one) for one in line.known_by} - {YOU}
             if knowers & people:
@@ -150,7 +153,8 @@ def choose(
 
     def worth(one: tuple[Line, float, bool]) -> float:
         line, value, _ = one
-        again = max((taken[line.kind, who] for who in line.about if who != YOU), default=0)
+        others = line.about if line.kind == "trait" else line.about - {YOU}
+        again = max((taken[line.kind, who] for who in others), default=0)
         return value - _SAME_AGAIN * again
 
     while waiting:
@@ -224,7 +228,8 @@ def for_the_narrator(state: State, move: str, last_reply: str) -> tuple[str, Rec
         return "", found
     heading = (
         "What the story has recorded for this scene. It is right wherever something else differs, "
-        "and nobody acts on what they can't know."
+        "and nobody acts on what they can't know. It is here so that nothing goes wrong, and not "
+        "to be told again: the reply brings something new."
     )
     hidden = any(not knows(state, one.known_by, YOU) for one in found.lines)
     return "\n".join([heading, *told, *([NEVER_TELL] if hidden else [])]), found
