@@ -86,11 +86,8 @@ _PLAN = (
 )
 # Said last, because models follow what they read last most closely.
 _ALWAYS = (
-    "Tell it the way a good storyteller would tell it aloud to a friend: everyday words, complete "
-    "sentences, and only what the friend needs in order to follow what happens. Each sentence says "
-    "one literal thing that somebody does, says, sees or hears. Let people answer what was said to "
-    "them, in natural speech, and say why. Keep to what is going on now. End as soon as somebody "
-    "has asked the player something, or at another good point to answer or act."
+    "Tell it the way a good storyteller would tell it aloud to a friend, in everyday words and "
+    "complete sentences. End where the player can answer or act."
 )
 _QUICK_WORDS = 40
 _BRIEF_WORDS = 15
