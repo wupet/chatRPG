@@ -476,7 +476,7 @@ def plan_view(plan: ScenePlan | None) -> PlanView:
     )
 
 
-def move_view(move: Move, *, asks_how: bool = False) -> MoveView:
+def move_view(move: Move) -> MoveView:
     unfinished = move.status in ("interrupted", "failed")
     return MoveView(
         id=move.id,
@@ -490,7 +490,7 @@ def move_view(move: Move, *, asks_how: bool = False) -> MoveView:
         clashes=[ClashView(move=one.move, fact=one.fact) for one in move.clashes]
         if move.problem == "clash"
         else [],
-        asks_how=asks_how or any(one.hard for one in move.clashes),
+        asks_how=any(one.hard for one in move.clashes),
     )
 
 
@@ -624,9 +624,7 @@ def story_view(
             turn_view(turn, flags.get(turn.node_id), state.overruled.get(turn.node_id, ()))
             for turn in turns
         ],
-        open_move=move_view(move, asks_how=story.settings().world_rules == "hard")
-        if move
-        else None,
+        open_move=move_view(move) if move else None,
         head=current.head,
         undo=undo,
         redo=redo,
