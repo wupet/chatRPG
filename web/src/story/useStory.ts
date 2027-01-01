@@ -151,7 +151,11 @@ function reduce(state: State, action: Action): State {
       }
       // It took longer than the words did. A newer change on this page wins over it.
       if (story?.head !== action.story.head) return state;
-      return { ...state, story: action.story };
+      return {
+        ...state,
+        story: action.story,
+        said: branchNews(story, action.story) ?? state.said,
+      };
     }
     case "blocked":
       return { ...state, blocked: action.problem, busy: false };

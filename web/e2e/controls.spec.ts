@@ -50,6 +50,22 @@ test("new replies are versions, with a note if wanted", async ({ page }) => {
   await expect(moves(page)).toHaveCount(1);
 });
 
+test("a new branch is announced even when the story loads after the words", async ({ page }) => {
+  await twoTurns(page);
+  await page.route(/\/api\/stories\/[^/]+$/, async (route) => {
+    await new Promise((done) => setTimeout(done, 4000));
+    await route.continue();
+  });
+  const first = page.locator(".turn", { hasText: "I wait." });
+  await first.hover();
+  await first.getByRole("button", { name: "Edit this move" }).click();
+  await page.getByLabel("Your move, edited").fill("I run.");
+  await button(page, "Write from here").click();
+  await expect(button(page, "Continue")).toBeEnabled();
+  await expect(page.getByText("The original is kept as “Main”")).toHaveCount(0);
+  await expect(page.getByText("The original is kept as “Main”")).toBeVisible();
+});
+
 test("editing an earlier move keeps the original in its own branch", async ({ page }) => {
   await twoTurns(page);
   const first = page.locator(".turn", { hasText: "I wait." });
