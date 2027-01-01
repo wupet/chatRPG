@@ -4,7 +4,7 @@
     "check": "Branches stay separate",
     "proof": "A 20-turn story branched at turn 10 has the right facts on both sides",
     "checkpoint": 3,
-    "command": null,
+    "command": "uv run pytest -v -p no:cacheprovider tests/api/test_proofs.py -k branches_stay_separate",
     "status": "failing",
     "evidence": null,
     "checked": null
@@ -14,7 +14,7 @@
     "check": "Undo is complete",
     "proof": "After undoing 5 turns, state matches a fresh replay to that point",
     "checkpoint": 3,
-    "command": null,
+    "command": "uv run pytest -v -p no:cacheprovider tests/api/test_proofs.py -k undo_is_complete",
     "status": "failing",
     "evidence": null,
     "checked": null
@@ -24,7 +24,7 @@
     "check": "Rejected replies leave nothing behind",
     "proof": "Regenerating 3 times creates no extra facts",
     "checkpoint": 3,
-    "command": null,
+    "command": "uv run pytest -v -p no:cacheprovider tests/api/test_proofs.py -k rejected_replies",
     "status": "failing",
     "evidence": null,
     "checked": null
@@ -54,7 +54,7 @@
     "check": "New is not wrong",
     "proof": "Player-added details become facts; only real conflicts trigger hardness",
     "checkpoint": 3,
-    "command": null,
+    "command": "uv run pytest -v -p no:cacheprovider tests/api/test_proofs.py -k new_is_not_wrong",
     "status": "failing",
     "evidence": null,
     "checked": null
@@ -84,7 +84,7 @@
     "check": "Any genre works",
     "proof": "Both sample worlds run without changes to engine code",
     "checkpoint": 3,
-    "command": null,
+    "command": "uv run pytest -v -p no:cacheprovider tests/api/test_proofs.py tests/rules/test_rules.py -k genre",
     "status": "failing",
     "evidence": null,
     "checked": null

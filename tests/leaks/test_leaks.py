@@ -73,6 +73,9 @@ def test_hidden_facts_and_keys_stay_inside(
             assert client.get(f"/api/{path}").status_code == 200
         refused = client.get(f"/api/stories/{story_id}/turns/{turn}/plan")
         assert (refused.status_code, refused.json()["code"]) == (403, "spoilers_off")
+        refused = client.get(f"/api/stories/{story_id}/memory/unknown")
+        assert (refused.status_code, refused.json()["code"]) == (403, "spoilers_off")
+        assert client.get(f"/api/stories/{story_id}/memory").json()["facts"]
         for path in ("worlds", "worlds/mystery", "stories", f"stories/{story_id}", "settings"):
             assert client.get(f"/api/{path}").status_code == 200
 
@@ -80,7 +83,8 @@ def test_hidden_facts_and_keys_stay_inside(
     assert MARKER.encode() in (data.stories / f"{story_id}.story").read_bytes()
     assert len(paid.requests) == 5
     assert len(paid.behind) == 3
-    asked = paid.requests + paid.behind
+    assert paid.memory
+    asked = paid.requests + paid.behind + paid.memory
     prompts = "".join(m.content for request in asked for m in request.messages)
     # Plans reach the narrator and nobody else while spoilers are off.
     assert PLANNED in "".join(m.content for m in paid.requests[0].messages)
