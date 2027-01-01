@@ -3,6 +3,7 @@
 No type here has a field for a hidden fact, so nothing hidden can be sent by accident.
 """
 
+from collections.abc import Mapping
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -56,6 +57,8 @@ class TurnView(BaseModel):
     note: str
     reply: str
     repairs: list[RepairView]
+    flag: str | None
+    """The player's note on a reply they flagged, which may be empty."""
 
 
 class PersonView(BaseModel):
@@ -405,7 +408,7 @@ def _parts(text: str) -> list[PartView]:
     ]
 
 
-def turn_view(turn: Turn) -> TurnView:
+def turn_view(turn: Turn, flag: str | None = None) -> TurnView:
     written = turn.player_input or ""
     return TurnView(
         id=turn.node_id,
@@ -417,6 +420,7 @@ def turn_view(turn: Turn) -> TurnView:
         note=turn.note,
         reply=turn.reply,
         repairs=[RepairView(before=one.before, after=one.after) for one in turn.repairs],
+        flag=flag,
     )
 
 
@@ -552,7 +556,13 @@ def aside_view(message: OocMessage, changes: list[ChangeView]) -> AsideView:
 
 
 def story_view(
-    story_id: str, story: StoryFile, pack: Pack | None, *, model: str, spent_usd: float
+    story_id: str,
+    story: StoryFile,
+    pack: Pack | None,
+    *,
+    model: str,
+    spent_usd: float,
+    flags: Mapping[int, str],
 ) -> StoryView:
     info = story.info()
     move = story.open_move()
@@ -568,7 +578,7 @@ def story_view(
         model=model,
         started=info.created_at,
         spent_usd=spent_usd,
-        turns=[turn_view(turn) for turn in turns],
+        turns=[turn_view(turn, flags.get(turn.node_id)) for turn in turns],
         open_move=move_view(move) if move else None,
         head=current.head,
         undo=undo,

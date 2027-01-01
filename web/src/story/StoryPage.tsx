@@ -18,6 +18,7 @@ import { Notice } from "../ui/Notice";
 import { AskOutside } from "./Beside";
 import { ChatDetails, ChatModel, ModelDialog } from "./ChatDetails";
 import { Composer } from "./Composer";
+import { FlagReply } from "./FlagReply";
 import { Lookup } from "./Lookup";
 import { GrowingProse, Prose } from "./Prose";
 import { Branches, StorySettingsDialog } from "./StoryTools";
@@ -147,6 +148,7 @@ export function StoryPage({ id }: { id: string }) {
             editing={editing === turn.id && settled}
             onEdit={settled ? () => setEditing(turn.id) : undefined}
             onCancel={() => setEditing(null)}
+            onFlag={page.flagged}
             branches={index < turns.length - 1 || live !== null || story.redo === "turn"}
             onRewrite={async (text) => {
               if (await page.again(turn.id, { text })) setEditing(null);
@@ -390,6 +392,7 @@ function SavedTurn({
   branches,
   onEdit,
   onCancel,
+  onFlag,
   onRewrite,
   children,
 }: {
@@ -402,6 +405,7 @@ function SavedTurn({
   branches: boolean;
   onEdit?: () => void;
   onCancel: () => void;
+  onFlag: (turnId: number, flag: string | null) => void;
   onRewrite: (text: string) => Promise<void>;
   children: ReactNode;
 }) {
@@ -428,7 +432,10 @@ function SavedTurn({
       {turn.note && <p className="meta note">Your note: {turn.note}</p>}
       <Repairs repairs={turn.repairs} />
       {spoilers && turn.move_id !== null && <PlanBehind storyId={storyId} turnId={turn.id} />}
-      {children}
+      <div className="reply-foot">
+        {children}
+        <FlagReply storyId={storyId} turnId={turn.id} flag={turn.flag} onFlag={onFlag} />
+      </div>
     </article>
   );
 }

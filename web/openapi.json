@@ -1468,6 +1468,96 @@
         }
       }
     },
+    "/api/stories/{story_id}/turns/{turn_id}/flag": {
+      "put": {
+        "summary": "Flag Reply",
+        "operationId": "flag_reply_api_stories__story_id__turns__turn_id__flag_put",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Turn Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFlag"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Unflag Reply",
+        "operationId": "unflag_reply_api_stories__story_id__turns__turn_id__flag_delete",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Turn Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
     "/api/stories/{story_id}/moves/{move_id}/timing": {
       "post": {
         "summary": "Page Timing",
@@ -2155,6 +2245,18 @@
           "name"
         ],
         "title": "NameView"
+      },
+      "NewFlag": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "NewFlag"
       },
       "NewMove": {
         "properties": {
@@ -3170,6 +3272,17 @@
             },
             "type": "array",
             "title": "Repairs"
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flag"
           }
         },
         "type": "object",
@@ -3182,7 +3295,8 @@
           "kind",
           "note",
           "reply",
-          "repairs"
+          "repairs",
+          "flag"
         ],
         "title": "TurnView"
       },

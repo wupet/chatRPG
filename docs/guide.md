@@ -41,6 +41,7 @@ You can put several things in one move, and the story goes through them in order
 
 - **Undo and redo** are at the top. They go one step at a time, all the way back, and cover changes to the story settings too.
 - **New reply** writes the newest reply again, and **With a note** lets you say what should be different. Earlier versions stay until your next move, and you can switch between them.
+- **The flag** below a reply marks it as one that went wrong. You can add a short note, or leave it at that. Press it again to change the note or take the flag away. Flags stay on this computer, no model sees them, and they are deleted with their chat.
 - **Continue** lets the story go on without a move from you.
 - The pencil beside a move changes it. If the story already went on from there, you get a new branch and the original stays whole.
 - **Branches** appear at the top once there is more than one. Each is a whole story of its own. If you undo and then do something else, what you undid is kept as a branch.

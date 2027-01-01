@@ -163,3 +163,28 @@ test("it fits a phone", async ({ page }) => {
     expect(await page.evaluate(overflow), path).toBeLessThanOrEqual(0);
   }
 });
+
+test("a reply can be flagged, with a note or without", async ({ page }) => {
+  await start(page);
+  await send(page, "I knock.");
+  await expect(page.getByText(FIRST_REPLY_END)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
+  const newest = page.locator(".turn").last();
+  await newest.getByRole("button", { name: "Flag this reply" }).click();
+  const note = page.getByLabel("What is wrong with this reply?");
+  await expect(note).toBeFocused();
+  await page.reload(); // one press was enough
+  const flagged = newest.getByRole("button", { name: /^Flagged/ });
+  await expect(flagged).toBeVisible();
+  await expect(page.getByRole("button", { name: "Flag this reply" })).toHaveCount(1); // the opening
+
+  await flagged.click();
+  await note.fill("It repeats me.");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(note).toHaveCount(0);
+  await page.reload();
+  await flagged.click();
+  await expect(note).toHaveValue("It repeats me.");
+  await page.getByRole("button", { name: "Remove flag" }).click();
+  await expect(newest.getByRole("button", { name: "Flag this reply" })).toBeVisible();
+});

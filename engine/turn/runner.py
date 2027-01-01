@@ -10,6 +10,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from ..appdb import AppDb
+from ..instructions import instructions_version
 from ..models.adapter import Delta, ModelError
 from ..models.gateway import Gateway
 from ..models.limits import is_refusal, undecided_from
@@ -297,6 +298,7 @@ class TurnRunner:
                 profile.model or profile.id,
                 first_word_ms,
                 round((written - started) * 1000),
+                instructions_version(),
             )
         except asyncio.CancelledError as cancelled:
             if live.result is None:

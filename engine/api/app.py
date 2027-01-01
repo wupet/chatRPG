@@ -155,6 +155,10 @@ class StoryChange(BaseModel):
     model: str | None = None
 
 
+class NewFlag(BaseModel):
+    note: Annotated[str, Field(max_length=2000)] = ""
+
+
 class PageTiming(BaseModel):
     first_word_ms: Annotated[int, Field(ge=0, le=3_600_000)]
 
@@ -330,6 +334,7 @@ class Services:
             self.packs.get(story.info().pack_id),
             model=self.model(story_id).id,
             spent_usd=self.app_db.story_cost(story_id),
+            flags=self.app_db.flags(story_id),
         )
 
     def start(self, story_id: str, story: StoryFile, move_id: int) -> view.MoveView:
@@ -757,6 +762,28 @@ def create_app(
             media_type="text/event-stream",
             headers={"Cache-Control": "no-store"},
         )
+
+    # Flags, which stay on this computer and never reach a model
+
+    @app.put("/api/stories/{story_id}/turns/{turn_id}/flag", status_code=204)
+    async def flag_reply(story_id: str, turn_id: int, body: NewFlag) -> None:
+        story = services.story(story_id)
+        turn = next((one for one in story.turns() if one.node_id == turn_id), None)
+        if turn is None:
+            raise NothingThere
+        services.app_db.flag(
+            story_id,
+            turn_id,
+            move_id=turn.move_id,
+            note=body.note.strip(),
+            move=turn.player_input or "",
+            reply=turn.reply,
+            version=story.version_number(turn_id),
+        )
+
+    @app.delete("/api/stories/{story_id}/turns/{turn_id}/flag", status_code=204)
+    async def unflag_reply(story_id: str, turn_id: int) -> None:
+        services.app_db.unflag(story_id, turn_id)
 
     @app.post("/api/stories/{story_id}/moves/{move_id}/timing", status_code=204)
     async def page_timing(story_id: str, move_id: int, body: PageTiming) -> None:

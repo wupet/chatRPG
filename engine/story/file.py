@@ -305,6 +305,11 @@ class StoryFile:
         )
         return [row[0] for row in rows]
 
+    def version_number(self, turn_id: int) -> int:
+        """Which version of its turn a reply is, counting from 1 among those that are left."""
+        versions = self._all_versions(turn_id)
+        return versions.index(turn_id) + 1 if turn_id in versions else 1
+
     def versions(self) -> list[int]:
         """The replies to switch between, oldest first. Only the newest turn can have several."""
         turn = self._current_turn()

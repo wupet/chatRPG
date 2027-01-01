@@ -469,6 +469,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stories/{story_id}/turns/{turn_id}/flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Flag Reply */
+        put: operations["flag_reply_api_stories__story_id__turns__turn_id__flag_put"];
+        post?: never;
+        /** Unflag Reply */
+        delete: operations["unflag_reply_api_stories__story_id__turns__turn_id__flag_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stories/{story_id}/moves/{move_id}/timing": {
         parameters: {
             query?: never;
@@ -722,6 +740,14 @@ export interface components {
         NameView: {
             /** Name */
             name: string;
+        };
+        /** NewFlag */
+        NewFlag: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
         };
         /** NewMove */
         NewMove: {
@@ -1123,6 +1149,8 @@ export interface components {
             reply: string;
             /** Repairs */
             repairs: components["schemas"]["RepairView"][];
+            /** Flag */
+            flag: string | null;
         };
         /** Words */
         Words: {
@@ -2250,6 +2278,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StreamEventBody"];
                 };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    flag_reply_api_stories__story_id__turns__turn_id__flag_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+                turn_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFlag"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    unflag_reply_api_stories__story_id__turns__turn_id__flag_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+                turn_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client Error */
             "4XX": {

@@ -143,6 +143,10 @@ export const api = {
   retry: (id: string, moveId: number) => call<Move>("POST", `${move(id, moveId)}/retry`),
   stop: (id: string, moveId: number) => call<void>("POST", `${move(id, moveId)}/stop`),
   discard: (id: string, moveId: number) => call<void>("DELETE", move(id, moveId)),
+  flag: (id: string, turnId: number, note: string) =>
+    call<void>("PUT", `${story(id)}/turns/${turnId}/flag`, { note }),
+  unflag: (id: string, turnId: number) =>
+    call<void>("DELETE", `${story(id)}/turns/${turnId}/flag`),
   timing: (id: string, moveId: number, ms: number) =>
     call<void>("POST", `${move(id, moveId)}/timing`, {
       first_word_ms: Math.round(ms),

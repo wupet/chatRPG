@@ -717,9 +717,34 @@ h2 {
   flex-wrap: wrap;
   align-items: center;
 }
+.reply-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: var(--s2) 0 0 -0.6rem;
+}
+/* An older reply has nothing else here, so the flag sits in the gap before the next move. */
+.turn:not(.latest) .reply-foot {
+  margin-bottom: calc(-1 * var(--s5));
+}
 .turn-tools {
   gap: var(--s1);
-  margin: var(--s4) 0 0 -0.6rem;
+}
+.flag {
+  color: var(--muted);
+}
+.flag.is-flagged {
+  color: var(--accent);
+}
+.flag.is-flagged .icon {
+  fill: currentColor;
+}
+.flag-form {
+  flex-basis: 100%;
+  padding-left: 0.6rem;
+}
+.turn:not(.latest) .reply-foot:has(.flag-form) {
+  margin-bottom: 0;
 }
 .versions {
   color: var(--muted);

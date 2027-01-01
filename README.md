@@ -29,6 +29,7 @@ uv run python scripts/check.py --full            # everything, including the bro
 uv run python scripts/evidence.py --all          # prove the goal checks and update features.json
 uv run python scripts/api_types.py               # after changing the API
 uv run python scripts/compare.py                 # blind comparison of replies, if you have pairs
+uv run python scripts/flags.py                   # the replies you flagged while playing
 ```
 
 The browser tests need `npx playwright install chromium` once, run inside `web`. No test can reach a real model.
