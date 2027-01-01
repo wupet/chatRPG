@@ -96,4 +96,10 @@ MIGRATIONS: list[str] = [
     ALTER TABLE nodes ADD COLUMN plan TEXT CHECK (plan IS NULL OR json_valid(plan));
     ALTER TABLE nodes ADD COLUMN repairs TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(repairs));
     """,
+    # The story's memory is in the events. Besides them: what didn't fit into the narrator's
+    # prompt, and what a move clashed with and whether the player sent it anyway.
+    """
+    ALTER TABLE nodes ADD COLUMN left_out TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(left_out));
+    ALTER TABLE moves ADD COLUMN ruling TEXT CHECK (ruling IS NULL OR json_valid(ruling));
+    """,
 ]

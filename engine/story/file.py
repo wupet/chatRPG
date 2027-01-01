@@ -7,12 +7,12 @@ are versions to switch between. Changing an earlier turn makes a branch instead.
 import json
 import re
 import sqlite3
-from collections.abc import Collection, Generator, Sequence
+from collections.abc import Collection, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from ..settings import StorySettings, drop_choices, read_settings, setting_events
 from ..state.events import Event, SettingChanged, UnknownEvent, dump_event, load_event
@@ -68,6 +68,16 @@ class Repair:
 
 
 @dataclass(frozen=True)
+class Clash:
+    """Something in the player's move that a recorded fact rules out."""
+
+    ref: str
+    fact: str
+    move: str
+    hard: bool = False
+
+
+@dataclass(frozen=True)
 class Turn:
     """A saved node with the move that led to it. The opening has no move."""
 
@@ -81,6 +91,8 @@ class Turn:
     plan: str | None = None
     """What was planned for this reply, as JSON. It gives away what is coming."""
     repairs: tuple[Repair, ...] = ()
+    left_out: tuple[str, ...] = ()
+    """Recorded things about this scene that didn't fit into the narrator's prompt."""
 
 
 @dataclass(frozen=True)
@@ -94,6 +106,11 @@ class Move:
     kind: MoveKind = "say"
     replaces: int | None = None
     note: str = ""
+    clashes: tuple[Clash, ...] = ()
+    accepted: bool = False
+    """The player was warned about the clashes and sent the move anyway."""
+    how: str = ""
+    """How it fits, in the player's words."""
 
 
 @dataclass(frozen=True)
@@ -126,6 +143,8 @@ class StoryFile:
         self._states: dict[int, State] = {}  # nodes never change, so this can't go stale
         self.dropped_choices: Collection[str] = ()
         """Choices that this story's world asked once and doesn't anymore."""
+        self.who_knows: Mapping[str, tuple[str, ...]] = {}
+        """Who knows each fact of its world. Older chats copied the facts without saying so."""
 
     # Opening and closing
 
@@ -337,8 +356,24 @@ class StoryFile:
         Undo is the only thing that brings back older settings.
         """
         state = self.state(move.parent_id)
+        if move.replaces is not None:
+            state = replay(self._late(move.replaces, self.head()), state, move.parent_id)
         settings = {**state.settings, **self.state().settings}
         return replace(state, settings=settings), self.turns(move.parent_id)
+
+    def _late(self, turn: int, head: int) -> list[Event]:
+        """What was recorded after a turn about turns before it. Writing the turn again keeps it."""
+        path = self.path_to(head)
+        if turn not in path:
+            return []
+        older = path[: path.index(turn)]
+        return [
+            event
+            for node in path[path.index(turn) + 1 :]
+            if self._kind(node) == "edit"
+            for event in self._events(node)
+            if getattr(event, "turn", None) in older
+        ]
 
     def turns(self, node_id: int | None = None) -> list[Turn]:
         """The path from the opening to a node, oldest first."""
@@ -350,20 +385,33 @@ class StoryFile:
                 SELECT n.id, n.parent_id, depth + 1 FROM nodes n JOIN path p ON n.id = p.parent_id
             )
             SELECT n.id, n.move_id, m.raw_input, n.reply_text, n.created_at,
-                   COALESCE(m.kind, 'say'), COALESCE(m.note, ''), n.plan, n.repairs
+                   COALESCE(m.kind, 'say'), COALESCE(m.note, ''), n.plan, n.repairs,
+                   n.left_out
             FROM path JOIN nodes n ON n.id = path.id LEFT JOIN moves m ON m.id = n.move_id
             WHERE n.kind <> 'edit' ORDER BY depth DESC
             """,
             (self.head() if node_id is None else node_id,),
         )
         return [
-            Turn(*row[:-1], repairs=tuple(Repair(**one) for one in json.loads(row[-1])))
+            Turn(
+                *row[:-2],
+                repairs=tuple(Repair(**one) for one in json.loads(row[-2])),
+                left_out=tuple(json.loads(row[-1])),
+            )
             for row in rows
         ]
 
     def state(self, node_id: int | None = None) -> State:
         state = self._recorded(node_id)
-        return replace(state, settings=drop_choices(state.settings, self.dropped_choices))
+        details = {
+            key: one.model_copy(update={"known_by": self.who_knows.get(key, ())})
+            if one.source == "pack" and not one.known_by
+            else one
+            for key, one in state.details.items()
+        }
+        return replace(
+            state, details=details, settings=drop_choices(state.settings, self.dropped_choices)
+        )
 
     def _settings_changed(self, new: StorySettings, node_id: int | None = None) -> list[Event]:
         """What to record after a node so that these settings hold.
@@ -392,7 +440,7 @@ class StoryFile:
             at = self._db.execute("SELECT parent_id FROM nodes WHERE id = ?", (at,)).fetchone()[0]
         state = self._states[at] if at is not None else State()
         for node in reversed(missing):
-            state = replay(self._events(node), state)
+            state = replay(self._events(node), state, node)
             self._states[node] = state
         return state
 
@@ -407,11 +455,11 @@ class StoryFile:
         row = self._db.execute(f"SELECT {_MOVE} FROM moves WHERE id = ?", (move_id,)).fetchone()
         if row is None:
             raise NoSuchMove(move_id)
-        return Move(*row)
+        return _move(row)
 
     def open_move(self) -> Move | None:
         row = self._db.execute(f"SELECT {_MOVE} FROM moves WHERE status <> 'done'").fetchone()
-        return Move(*row) if row else None
+        return _move(row) if row else None
 
     # Changing
 
@@ -438,22 +486,28 @@ class StoryFile:
             self._start(expected_head)
             if turn_id not in self.path_to(expected_head) or self._kind(turn_id) != "turn":
                 raise NothingThere("That turn isn't in this branch.")
-            raw_input, kind = self._db.execute(
-                "SELECT raw_input, kind FROM moves WHERE id = "
+            raw_input, kind, ruling = self._db.execute(
+                "SELECT raw_input, kind, ruling FROM moves WHERE id = "
                 "(SELECT move_id FROM nodes WHERE id = ?)",
                 (turn_id,),
             ).fetchone()
             if text is not None:
-                raw_input, kind = text, "say"
-            return self._add_move(self._parent(turn_id), raw_input, kind, turn_id, note)
+                raw_input, kind, ruling = text, "say", None  # it is judged afresh
+            return self._add_move(self._parent(turn_id), raw_input, kind, turn_id, note, ruling)
 
     def _add_move(
-        self, parent: int, text: str, kind: MoveKind, replaces: int | None = None, note: str = ""
+        self,
+        parent: int,
+        text: str,
+        kind: MoveKind,
+        replaces: int | None = None,
+        note: str = "",
+        ruling: str | None = None,
     ) -> Move:
         cursor = self._db.execute(
-            "INSERT INTO moves (parent_id, raw_input, kind, replaces, note, status, created_at) "
-            "VALUES (?, ?, ?, ?, ?, 'running', ?)",
-            (parent, text, kind, replaces, note, now()),
+            "INSERT INTO moves (parent_id, raw_input, kind, replaces, note, ruling, status, "
+            "created_at) VALUES (?, ?, ?, ?, ?, ?, 'running', ?)",
+            (parent, text, kind, replaces, note, ruling, now()),
         )
         assert cursor.lastrowid is not None
         return self.move(cursor.lastrowid)
@@ -466,6 +520,33 @@ class StoryFile:
                 "UPDATE moves SET status = 'running', partial_reply = '', problem = NULL "
                 "WHERE id = ?",
                 (move_id,),
+            )
+        return self.move(move_id)
+
+    def warn(self, move_id: int, clashes: Sequence[Clash]) -> None:
+        """Stop a move before anything of its reply is shown, because it clashes with the record."""
+        ruling = {"clashes": [asdict(one) for one in clashes], "accepted": False, "how": ""}
+        with self._transaction():
+            self._db.execute(
+                "UPDATE moves SET ruling = ?, status = 'interrupted', partial_reply = '', "
+                "problem = 'clash' WHERE id = ? AND status = 'running'",
+                (json.dumps(ruling), move_id),
+            )
+
+    def accept_clash(self, move_id: int, how: str) -> Move:
+        """Send a move anyway. What the player wrote is right from then on."""
+        with self._transaction():
+            move = self.move(move_id)
+            if move.problem != "clash" or move.status != "interrupted":
+                raise MoveUnfinished
+            ruling = {
+                "clashes": [asdict(one) for one in move.clashes],
+                "accepted": True,
+                "how": how,
+            }
+            self._db.execute(
+                "UPDATE moves SET ruling = ?, status = 'running', problem = NULL WHERE id = ?",
+                (json.dumps(ruling), move_id),
             )
         return self.move(move_id)
 
@@ -500,6 +581,7 @@ class StoryFile:
         *,
         plan: str | None = None,
         repairs: Sequence[Repair] = (),
+        left_out: Sequence[str] = (),
     ) -> Turn:
         """Save the reply, its events and the new current turn, all or nothing."""
         with self._transaction():
@@ -510,10 +592,10 @@ class StoryFile:
                 "UPDATE moves SET status = 'done', partial_reply = '' WHERE id = ?", (move_id,)
             )
             if move.replaces is None:
-                node = self._follow(move, reply, facts_given, events, plan, repairs)
+                node = self._follow(move, reply, facts_given, events, plan, repairs, left_out)
             else:
                 node = self._write_again(
-                    move, move.replaces, reply, facts_given, events, plan, repairs
+                    move, move.replaces, reply, facts_given, events, plan, repairs, left_out
                 )
         return self.turns(node)[-1]
 
@@ -525,6 +607,7 @@ class StoryFile:
         events: Sequence[Event],
         plan: str | None,
         repairs: Sequence[Repair],
+        left_out: Sequence[str],
     ) -> int:
         branch = self.branch()
         if branch.head != move.parent_id:
@@ -539,6 +622,7 @@ class StoryFile:
             events,
             plan=plan,
             repairs=repairs,
+            left_out=left_out,
         )
         self._move_on(branch, node)
         self._drop_unchosen(followed)
@@ -568,11 +652,15 @@ class StoryFile:
         events: Sequence[Event],
         plan: str | None,
         repairs: Sequence[Repair],
+        left_out: Sequence[str],
     ) -> int:
         branch = self.branch()
         if target not in self.path_to(branch.head):
             raise StoryMovedOn
-        carried = self._settings_changed(self.settings(), move.parent_id)
+        carried = [
+            *self._settings_changed(self.settings(), move.parent_id),
+            *self._late(target, branch.head),
+        ]
         followed = self._is_followed(target)
         node = self._add_node(
             move.parent_id,
@@ -584,6 +672,7 @@ class StoryFile:
             version_of=None if followed else self._first_version(target),
             plan=plan,
             repairs=repairs,
+            left_out=left_out,
         )
         if followed:
             self._point(branch.id, branch.tip, branch.tip)  # the original stays whole
@@ -692,6 +781,12 @@ class StoryFile:
             self._start(expected_head)
             self._edit(self._settings_changed(settings))
 
+    def change_memory(self, events: Sequence[Event], expected_head: int) -> None:
+        """Facts that were recorded late or corrected. Like settings, they are a step to undo."""
+        with self._transaction():
+            self._start(expected_head)
+            self._edit(events)
+
     def _edit(self, events: Sequence[Event]) -> None:
         """A step without a turn, on top of the current one. Anything undone stays reachable."""
         if not events:
@@ -718,9 +813,13 @@ class StoryFile:
                 )
 
     def decide_ooc(
-        self, message_id: int, expected_head: int, settings: StorySettings | None
+        self,
+        message_id: int,
+        expected_head: int,
+        settings: StorySettings | None,
+        memory: Sequence[Event] = (),
     ) -> None:
-        """Accept a proposed change by giving the settings it leads to, or decline it."""
+        """Accept a proposed change by giving the settings and facts it leads to, or decline it."""
         with self._transaction():
             self._start(expected_head)
             changed = self._db.execute(
@@ -731,7 +830,7 @@ class StoryFile:
             if changed.rowcount != 1:
                 raise NothingThere("That suggestion was already settled.")
             if settings:
-                self._edit(self._settings_changed(settings))
+                self._edit([*self._settings_changed(settings), *memory])
 
     def _add_node(
         self,
@@ -744,13 +843,15 @@ class StoryFile:
         version_of: int | None = None,
         plan: str | None = None,
         repairs: Sequence[Repair] = (),
+        left_out: Sequence[str] = (),
     ) -> int:
         cursor = self._db.execute(
             "INSERT INTO nodes (parent_id, kind, move_id, reply_text, facts_given, created_at, "
-            "version_of, plan, repairs) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "version_of, plan, repairs, left_out) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 *(parent_id, kind, move_id, reply, json.dumps(list(facts_given)), now()),
                 *(version_of, plan, json.dumps([asdict(one) for one in repairs])),
+                json.dumps(list(left_out)),
             ),
         )
         node_id = cursor.lastrowid
@@ -765,9 +866,18 @@ class StoryFile:
         return node_id
 
 
-_MOVE = "id, parent_id, raw_input, status, partial_reply, problem, kind, replaces, note"
+_MOVE = "id, parent_id, raw_input, status, partial_reply, problem, kind, replaces, note, ruling"
 _BRANCH = "id, name, head, tip, kept"
 _OOC = "id, author, text, proposal, decision"
+
+
+def _move(row: Sequence[Any]) -> Move:
+    *plain, ruling = row
+    if not ruling:
+        return Move(*plain)
+    judged = json.loads(ruling)
+    clashes = tuple(Clash(**one) for one in judged["clashes"])
+    return Move(*plain, clashes=clashes, accepted=judged["accepted"], how=judged["how"])
 
 
 def _branch(row: tuple[int, str, int, int, int]) -> Branch:
