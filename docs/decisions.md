@@ -132,6 +132,19 @@ Departures from the original design, with the reason for each. Add new ones at t
 | 74 | The rule on minors is judged by the chat's model if its profile says that it was tested at this, and otherwise by one that was. The practice model can't judge, so it blocks. | Not specified | A check that can't run must not let anything through |
 | 75 | Send waits while an undo or another change is on its way | Not specified | A move sent in that moment was refused, and the page blamed another tab |
 
+## Made when grading moved to Claude
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 76 | Claude grades changes to the writing, and Peter judges by playing. No more blind comparisons unless Peter asks. | Blind comparisons by Peter | Peter's choice |
+| 77 | Each pair goes to two fresh Opus agents with the sides swapped. They don't know what changed. Two different verdicts make a tie. | Not specified | An agent that knows the change, or prefers the first reply, would spoil the result |
+| 78 | The question is which version makes the player want another turn. Clear, responsive and true to the story are a floor. Above it, the more interesting version wins, judged by what that story tries to be. Faults explain a verdict and aren't counted. | A list of faults | Peter's choice. Safe and bland isn't a win. |
+| 79 | Stretches of about 8 turns are graded too, with the same intentions for the player on both sides | Single replies only | Pacing, payoff and repetition only show over time |
+| 80 | Grade many things, but instruct few. Prefer one plain principle over several narrow rules, and add a rule only for a repeated problem when testing shows that it helps. | A rule for each complaint | Peter's choice. Long lists of rules made the writing stiff. |
+| 81 | The narrator's instructions are 389 words instead of 962, for all models. The rule on minors and the rule against deciding for the player stay as they were. | The longer instructions | Graded better overall, and hurt none of the three models clearly. A 350-word version lost on single replies, because scenes ended with nobody wanting anything, so one principle came back. Numbers are in `progress.md`. |
+| 82 | A flag is saved in `app.db` with the reply's place, its version and the version of the instructions. It is deleted with its chat. | Not specified | A flag says nothing in the story, so it doesn't belong in the story file, which can be exported |
+| 83 | The version of the instructions is a short hash of the files that shape the writing | A number raised by hand | Nobody can forget to raise it |
+
 ## Working rules
 
 These replace the matching lines in `goal-1.md`.

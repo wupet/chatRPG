@@ -1,6 +1,6 @@
 # Progress
 
-Checkpoints 1, 1b and 2 are merged. Checkpoint 2b (writing) has an open pull request. Checkpoint 3 must not start before Peter has done the second blind comparison. `features.json` holds the status of each goal check, and `docs/evidence/` holds the output behind it.
+Checkpoints 1, 1b and 2 are merged. Checkpoint 2b (writing) is finished in pull request 4. Checkpoint 3 starts when Peter says so. Read new flags first. `features.json` holds the status of each goal check, and `docs/evidence/` holds the output behind it.
 
 ## Checkpoint 2b: writing
 
@@ -13,6 +13,8 @@ Checkpoints 1, 1b and 2 are merged. Checkpoint 2b (writing) has an open pull req
 - What differs between models is in data files, and a model without one works.
 - Deleting a chat clears its unsent text in every open tab.
 - The plan behind a reply shows only with spoilers on, and the server refuses to send it otherwise. A repaired reply shows what was changed.
+- Each reply has a flag button with an optional note. `scripts/flags.py` lists new flags, and `--done` marks them as read.
+- `scripts/grade.py` prepares pairs and stretches for the grader and counts its verdicts.
 - `scripts/compare.py` opens the blind comparison, and `--results` counts the answers.
 - Chats from checkpoints 1, 1b, 2 and the first version of 2b open, play on, undo and branch. An old answer to how strong the hero is became a line in the notes.
 
@@ -33,6 +35,34 @@ On detailed moves alone, Gemma still did it 0.56 times a reply, and 0.11 times w
 - The judge couldn't use some of its own answers, so the counts cover fewer replies than were written. GLM has the smallest sample, because it costs the most.
 - The reply check caught 10 of 10 planted lines on each of the three models. It changed one line in 32 ordinary replies.
 - The check of the rule on minors was right in 28 of 30 cases on DeepSeek. It blocked everything it should. The two mistakes were too strict.
+
+That table was counted with the longer instructions, before they were cut.
+
+**Graded by Claude** (two fresh Opus readings for each pair, sides swapped; decisions 76 to 81)
+
+How well the grader agrees with Peter, on the 16 pairs Peter judged:
+
+| Grader | Same as Peter | Opposite | The rest |
+| --- | --- | --- | --- |
+| First version | 9 | 2 | 5 |
+| Adjusted once, to put clarity first | 7 | 1 | 8 |
+| The four criteria, used now | 7 | 3 | 6 |
+
+- That is weak for single pairs. Peter called 5 of the 16 a tie, and the grader seldom does. On plan on or off, the total went the same way as Peter's each time. On old or new style, the first two versions agreed with Peter, and the one used now said 4 to 3 for the old style, where Peter said 5 to 0 for the new.
+- It wasn't tuned further, because 16 pairs are too few to tell a better grader from luck.
+
+The shorter instructions, as wins, ties and losses for the shorter version:
+
+| Against the longer instructions | Single replies | Stretches of 8 turns |
+| --- | --- | --- |
+| DeepSeek V4.1 Flash | 11, 1, 8 | 3, 0, 0 |
+| Gemma 4 31B | 4, 0, 1 | 0, 1, 0 |
+| GLM-5.3 | 1, 2, 2 | 0, 1, 0 |
+| **Against the earlier style**, DeepSeek | 8, 1, 1 | 3, 0, 0 |
+
+- On single replies alone, the two lengths are close on DeepSeek. The stretches made the difference. Gemma and GLM have one stretch each, so their results there say little.
+- A first, 350-word version lost 2 to 6 on DeepSeek's single replies. The one used now was written after reading why, and tested on fresh replies to the same moves.
+- One reply in 70 gave the player a line they hadn't written, and the reply check missed it, because the line didn't say who spoke. The longer instructions had none in 80. Watch for it in the flags.
 
 **Tuned to one model, and where it is now**
 

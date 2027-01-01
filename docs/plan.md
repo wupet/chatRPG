@@ -371,7 +371,7 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 | 1. Thin slice | Repository and enforced rules, story file with the tree and events from day one, fake and OpenRouter clients, cost limit, time-to-first-word log, story page with streaming, reopening | Spending is limited |
 | 1b. Design pass | Worlds, world details, My chats, chat and Settings pages; model per chat; rename and delete; text and interface size; generated covers; panels; the isekai world | None |
 | 2. Story controls | Parser, undo, redo, branches, edit, continue, regenerate with a note, versions, drafts, out-of-character chat, model per job | Markup; undo and branches at tree level |
-| 2b. Writing pass | Scene plan, plainer style, character profile, inner voice, "help me write", a check for speaking for the player, blind comparison page | None |
+| 2b. Writing pass | Scene plan, plainer style, character profile, inner voice, "help me write", a check for speaking for the player, blind comparison page, writing grader, flags | None |
 | 3. World state | Character cards, both worlds' secrets, events for facts and claims, referee's check of player claims, ages as facts, extractor, checker, repairs, overruled text, "Check again", hardness, reveal step, state panel, both worlds, small planted-error set on all three models | Branches; undo; rejected replies; new is not wrong; secrets; any genre |
 | 4. Chance and setup | Odds, shifts, skipped draws and softened stakes, reroll, presets, settings page, session zero | Odds come first |
 | 5. Story tests | Story-test command, larger planted-error set, real-model results, final report | State is respected |
