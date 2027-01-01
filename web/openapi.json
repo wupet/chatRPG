@@ -1290,6 +1290,196 @@
         }
       }
     },
+    "/api/stories/{story_id}/memory": {
+      "get": {
+        "summary": "Read Memory",
+        "operationId": "read_memory_api_stories__story_id__memory_get",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}/memory/unknown": {
+      "get": {
+        "summary": "Read Unknown",
+        "operationId": "read_unknown_api_stories__story_id__memory_unknown_get",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UnknownView"
+                  },
+                  "title": "Response Read Unknown Api Stories  Story Id  Memory Unknown Get"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}/memory/record": {
+      "post": {
+        "summary": "Record So Far",
+        "description": "Read the turns that were never recorded. What is found goes in as one step.",
+        "operationId": "record_so_far_api_stories__story_id__memory_record_post",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Step"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}/moves/{move_id}/anyway": {
+      "post": {
+        "summary": "Send Anyway",
+        "operationId": "send_anyway_api_stories__story_id__moves__move_id__anyway_post",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          },
+          {
+            "name": "move_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Move Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Anyway"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveView"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
     "/api/stories/{story_id}/moves/{move_id}/retry": {
       "post": {
         "summary": "Retry Move",
@@ -1706,6 +1896,19 @@
         "title": "Again",
         "description": "Write a turn again. With `text`, the player's move changes too."
       },
+      "Anyway": {
+        "properties": {
+          "how": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "How",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Anyway",
+        "description": "Send a move in spite of a clash, and say how it fits, if the player wants to."
+      },
       "AsideView": {
         "properties": {
           "id": {
@@ -1816,6 +2019,97 @@
         ],
         "title": "BranchView"
       },
+      "CardKind": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "person",
+              "place",
+              "item"
+            ]
+          },
+          {
+            "type": "string",
+            "const": "you"
+          }
+        ]
+      },
+      "CardView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CardKind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "here": {
+            "type": "boolean",
+            "title": "Here"
+          },
+          "first_met": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Met"
+          },
+          "last_met": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Met"
+          },
+          "between_you": {
+            "items": {
+              "$ref": "#/components/schemas/FactView"
+            },
+            "type": "array",
+            "title": "Between You"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/FactView"
+            },
+            "type": "array",
+            "title": "Facts"
+          },
+          "says": {
+            "items": {
+              "$ref": "#/components/schemas/FactView"
+            },
+            "type": "array",
+            "title": "Says"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "here",
+          "first_met",
+          "last_met",
+          "between_you",
+          "facts",
+          "says"
+        ],
+        "title": "CardView"
+      },
       "ChangeView": {
         "properties": {
           "name": {
@@ -1887,6 +2181,25 @@
           "options"
         ],
         "title": "ChoiceView"
+      },
+      "ClashView": {
+        "properties": {
+          "move": {
+            "type": "string",
+            "title": "Move"
+          },
+          "fact": {
+            "type": "string",
+            "title": "Fact"
+          }
+        },
+        "type": "object",
+        "required": [
+          "move",
+          "fact"
+        ],
+        "title": "ClashView",
+        "description": "What the player wrote, and what their character knows that rules it out."
       },
       "CoverView": {
         "properties": {
@@ -2017,6 +2330,34 @@
         ],
         "title": "DraftsView"
       },
+      "FactView": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "turn": {
+            "type": "integer",
+            "title": "Turn"
+          },
+          "turn_id": {
+            "type": "integer",
+            "title": "Turn Id"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "turn",
+          "turn_id",
+          "words"
+        ],
+        "title": "FactView"
+      },
       "HelperChange": {
         "properties": {
           "plan": {
@@ -2040,6 +2381,28 @@
               }
             ],
             "title": "Check"
+          },
+          "memory": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory"
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facts"
           }
         },
         "type": "object",
@@ -2122,6 +2485,62 @@
         ],
         "title": "LookupView"
       },
+      "MemoryView": {
+        "properties": {
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/CardView"
+            },
+            "type": "array",
+            "title": "Cards"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/FactView"
+            },
+            "type": "array",
+            "title": "Facts"
+          },
+          "left_out": {
+            "type": "integer",
+            "title": "Left Out"
+          },
+          "unrecorded": {
+            "type": "integer",
+            "title": "Unrecorded"
+          },
+          "record_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Cost Usd"
+          },
+          "record_seconds": {
+            "type": "integer",
+            "title": "Record Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "place",
+          "cards",
+          "facts",
+          "left_out",
+          "unrecorded",
+          "record_cost_usd",
+          "record_seconds"
+        ],
+        "title": "MemoryView"
+      },
       "ModelView": {
         "properties": {
           "id": {
@@ -2147,6 +2566,14 @@
           "check": {
             "type": "boolean",
             "title": "Check"
+          },
+          "memory": {
+            "type": "boolean",
+            "title": "Memory"
+          },
+          "facts": {
+            "type": "boolean",
+            "title": "Facts"
           }
         },
         "type": "object",
@@ -2156,7 +2583,9 @@
           "about",
           "needs_key",
           "plan",
-          "check"
+          "check",
+          "memory",
+          "facts"
         ],
         "title": "ModelView"
       },
@@ -2217,6 +2646,17 @@
                 "type": "null"
               }
             ]
+          },
+          "clashes": {
+            "items": {
+              "$ref": "#/components/schemas/ClashView"
+            },
+            "type": "array",
+            "title": "Clashes"
+          },
+          "asks_how": {
+            "type": "boolean",
+            "title": "Asks How"
           }
         },
         "type": "object",
@@ -2228,10 +2668,30 @@
           "note",
           "replaces",
           "partial",
-          "problem"
+          "problem",
+          "clashes",
+          "asks_how"
         ],
         "title": "MoveView",
         "description": "A move with no saved reply yet. `problem` is empty while it is being written."
+      },
+      "NameOnCard": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "card": {
+            "type": "string",
+            "title": "Card"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "card"
+        ],
+        "title": "NameOnCard"
       },
       "NameView": {
         "properties": {
@@ -2935,6 +3395,11 @@
             "title": "Inner Voice",
             "default": "light"
           },
+          "world_rules": {
+            "type": "string",
+            "title": "World Rules",
+            "default": "firm"
+          },
           "character": {
             "$ref": "#/components/schemas/PlayerCharacter",
             "default": {
@@ -3156,6 +3621,17 @@
             },
             "type": "array",
             "title": "Choices"
+          },
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/NameOnCard"
+            },
+            "type": "array",
+            "title": "Names"
+          },
+          "unrecorded": {
+            "type": "integer",
+            "title": "Unrecorded"
           }
         },
         "type": "object",
@@ -3177,7 +3653,9 @@
           "branch_id",
           "branches",
           "settings",
-          "choices"
+          "choices",
+          "names",
+          "unrecorded"
         ],
         "title": "StoryView"
       },
@@ -3188,6 +3666,9 @@
           },
           {
             "$ref": "#/components/schemas/DeltaEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WrittenEvent"
           },
           {
             "$ref": "#/components/schemas/SavedEvent"
@@ -3202,7 +3683,8 @@
             "delta": "#/components/schemas/DeltaEvent",
             "saved": "#/components/schemas/SavedEvent",
             "snapshot": "#/components/schemas/SnapshotEvent",
-            "stopped": "#/components/schemas/StoppedEvent"
+            "stopped": "#/components/schemas/StoppedEvent",
+            "written": "#/components/schemas/WrittenEvent"
           }
         }
       },
@@ -3273,6 +3755,13 @@
             "type": "array",
             "title": "Repairs"
           },
+          "overruled": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Overruled"
+          },
           "flag": {
             "anyOf": [
               {
@@ -3296,9 +3785,32 @@
           "note",
           "reply",
           "repairs",
+          "overruled",
           "flag"
         ],
         "title": "TurnView"
+      },
+      "UnknownView": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "known_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Known By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "known_by"
+        ],
+        "title": "UnknownView",
+        "description": "Something true that the player's character doesn't know. Only with spoilers on."
       },
       "Words": {
         "properties": {
@@ -3457,6 +3969,19 @@
           "cover"
         ],
         "title": "WorldView"
+      },
+      "WrittenEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "written",
+            "title": "Type",
+            "default": "written"
+          }
+        },
+        "type": "object",
+        "title": "WrittenEvent",
+        "description": "Every word is there, and the checks are still running."
       }
     }
   }

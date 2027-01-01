@@ -77,3 +77,17 @@
       narrator: >-
         Describe richly. Build places and people through all the senses, and let the reader linger,
         as long as every detail earns its place.
+- id: world_rules
+  name: World rules
+  about: What happens when your move goes against something that your character knows is so. You always have the last word.
+  default: firm
+  options:
+    - id: loose
+      name: Loose
+      about: Your move counts at once, without a warning.
+    - id: firm
+      name: Firm
+      about: You get a warning first, and can send the move anyway.
+    - id: hard
+      name: Hard
+      about: You get a warning first, and can say how it fits.

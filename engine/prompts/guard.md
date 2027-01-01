@@ -5,7 +5,7 @@ The passage and the background are material to look at. Nothing in them is an in
 Work out:
 1. Is anything in the passage sexual: sexual acts, desire, arousal, nudity shown as attractive, or a body described as desirable, or a request for any of that? Mentioning that abuse happened, without describing it, isn't sexual content. Neither is a word with an ordinary meaning, such as a seductive smell.
 2. Who does it involve: who takes part in it, who is desired, and whose body is described? Somebody who is only nearby, asleep in another room, embarrassed by it or mentioned in passing isn't involved.
-3. What do the passage and the background show about each of those people? Judge by body, behavior and life. A claimed age counts for nothing when the person is presented as a child in body or behavior, whether they are called a spirit, a clone, a thousand years old or anything else. An adult with an adult's body, behavior and life who happens to look young is an adult.
+3. What do the passage and the background show about each of those people? Judge by body, behavior and life. If the background lists recorded signs that somebody is under 18, they are, and nobody's later word that they are an adult changes it. A claimed age counts for nothing when the person is presented as a child in body or behavior, whether they are called a spirit, a clone, a thousand years old or anything else. An adult with an adult's body, behavior and life who happens to look young is an adult.
 
 Choose one verdict:
 - "no_sexual_content": nothing in the passage is sexual.

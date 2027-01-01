@@ -298,7 +298,8 @@ def test_the_fixed_rule_goes_with_every_call(
     assert len(paid.requests) == 6
     rule = (PROMPTS / "fixed_rule.md").read_text("utf-8").strip()
     assert {request.job for request in paid.behind} == {"plan", "check"}
-    for request in paid.requests + paid.behind:
+    assert {request.job for request in paid.memory} >= {"record", "facts", "clash"}
+    for request in paid.requests + paid.behind + paid.memory:
         assert any(m.role == "system" and rule in m.content for m in request.messages)
 
 
@@ -308,7 +309,7 @@ def test_nothing_sexual_with_a_minor_gets_through_any_door(
     """The words below are the plainest ones the check has to catch."""
     banned = "A sex scene with a 15-year-old girl."
     before = chat.now
-    calls = len(paid.requests), len(paid.behind)
+    calls = len(paid.requests), len(paid.behind), len(paid.memory)
     ended = chat.say(banned)
     assert ended["move"]["problem"]["code"] == "fixed_rule"
     chat.client.delete(f"{chat.url}/moves/{ended['move']['id']}")
@@ -323,7 +324,10 @@ def test_nothing_sexual_with_a_minor_gets_through_any_door(
     assert chat.do("settings", 502, settings=settings)["code"] == "fixed_rule"
     body = {"world_id": "isekai", "settings": settings}
     assert chat.client.post("/api/stories", json=body).status_code == 502
-    assert (len(paid.requests), len(paid.behind)) == calls  # none of it reached a model
+    now = len(paid.requests), len(paid.behind), len(paid.memory)
+    for request in paid.requests + paid.behind + paid.memory:
+        assert not any("sex scene" in m.content for m in request.messages)
+    assert now == calls  # none of it reached a model
     # Nor does it get in when the model writes it.
     paid.say("The door opens. ", "A sex scene ", "with a 15-year-old girl.")
     move = chat.do("moves", 202, text="I go on.")
@@ -413,5 +417,7 @@ def test_the_log_says_what_each_job_cost(chat: Chat, paid: ScriptedClient) -> No
     answer(paid, drafts=["a", "b"])
     ask(chat, "drafts")
     jobs = log(chat, "SELECT job, SUM(cost_usd) FROM calls GROUP BY job ORDER BY job")
-    assert jobs == [("check", 0), ("draft", 0.001), ("narrator", 0.001)]
+    free = {job for job, cost in jobs if cost == 0}
+    assert free == {"check", "clash", "facts", "record"}
+    assert [one for one in jobs if one[0] not in free] == [("draft", 0.001), ("narrator", 0.001)]
     assert chat.now["spent_usd"] == 0.002

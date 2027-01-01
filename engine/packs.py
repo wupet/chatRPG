@@ -48,6 +48,10 @@ class PackFact(_Strict):
     id: str
     text: str
     visibility: Visibility = "visible"
+    # Who knows it: characters by their ID, "others" for everybody but the player's character, or
+    # "nobody". Empty means everybody. The narrator gets every visible fact either way.
+    # Who knows it: characters by their ID, "others" for everybody but the player's character, or
+    # "nobody". Empty means everybody. The narrator gets every visible fact either way.
     known_by: tuple[str, ...] = ()
     hardness: Hardness = "firm"
 
@@ -226,7 +230,7 @@ def _suggested(
     about: PackFile, catalogue: Catalogue, protagonists: list[PlayerCharacter]
 ) -> StorySettings:
     options = about.suggested_settings.model_dump(
-        include={"length", "description", "inner_voice"}, exclude_none=True
+        include={"length", "description", "inner_voice", "world_rules"}, exclude_none=True
     )
     return StorySettings(
         genre=_named(about.genre, catalogue.genres) if about.genre else None,
