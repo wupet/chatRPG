@@ -7,7 +7,8 @@ Two kinds
 Never report these
 - What somebody says that isn't true. People lie, guess, joke and remember wrongly. The same goes for what a piece only reports that somebody said or believed.
 - Something new that no fact speaks about.
-- A change that happens in this turn, or that had time to happen: things are handed over, people move, wounds are bandaged, doors are opened.
+- A change that happens in this turn, or that had time to happen: things are handed over, people move, wounds are bandaged, doors are opened. Where somebody was or what they were doing some turns ago doesn't say where they are now.
+- Another thing or person of the same sort.
 - The same thing in other words, less exactly, or only in part.
 - Somebody who guesses well, or who could have seen or worked it out.
 

@@ -76,6 +76,13 @@ def test_other_people_are_never_touched(quote: str) -> None:
     assert fix(reply, Taken(quote=quote)) == (reply, [])
 
 
+def test_you_inside_somebody_elses_speech_is_left_alone() -> None:
+    """It happened: a model left out the quote marks, and a whole answer was taken out."""
+    said = "You said a moment ago that you would rather wait. So tell me who moved him."
+    reply = f'She folds her hands on the lectern and looks at you. "{said}" Nobody else speaks.'
+    assert fix(reply, Taken(quote=said)) == (reply, [])
+
+
 def test_you_count_as_acting_after_an_opening_phrase_but_not_as_a_place() -> None:
     before = "The hall is quiet, and the lamps are lit for the evening."
     for taken in ("In that moment you know that you love her.", "After a while you agree to stay."):

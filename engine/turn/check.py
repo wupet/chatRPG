@@ -124,6 +124,12 @@ def lines_for_the_player(reply: str, written: str) -> list[str]:
     return found
 
 
+def _in_speech(place: str, text: str) -> bool:
+    """Whether these words are part of what somebody says. "You" is the one they talk to there."""
+    at, end = text.index(place), text.index(place) + len(place)
+    return any(one.start() < at and end < one.end() for one in re.finditer(_LINE, text))
+
+
 def _is_the_players(place: str, instead: str) -> bool:
     """Whether a place is about what "you" do, and changing it takes no words from anybody else."""
     if len(place.split()) > LONGEST_REPAIR:
@@ -168,7 +174,7 @@ def repair(reply: str, found: Findings, move: Move) -> tuple[str, list[Repair]]:
     for one in found.problems[:MOST_REPAIRS]:
         covered = one.move_says.strip(" .\"'").lower() not in ("", "nothing", "none")
         place = None if covered else _find(one.quote, text)
-        if place and _is_the_players(place, one.instead):
+        if place and not _in_speech(place, text) and _is_the_players(place, one.instead):
             change(place, one.instead)
     if not says_without_words(move.raw_input):
         for line in lines_for_the_player(text, move.raw_input):

@@ -170,7 +170,8 @@ def facts_request(
 ) -> ModelRequest:
     asked = (
         f"{who_you_are(state)}\n\nRecorded before this turn\n"
-        f"{numbered_facts(state, facts, knowledge=True)}\n\nThe turn\n{numbered(pieces)}{allowed}"
+        f"{numbered_facts(state, _dated(state, facts), knowledge=True)}\n\n"
+        f"The turn\n{numbered(pieces)}{allowed}"
     )
     return _request("facts", profile, asked, LONGEST_ANSWER)
 
@@ -182,12 +183,46 @@ def allowed_by_the_player(clashes: Iterable[Clash]) -> str:
     return heading + "\n".join(told) if told else ""
 
 
+_ONES = (
+    *("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"),
+    *("eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen"),
+    "nineteen",
+)
+_TENS = ("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+
+
+def numbers_in(text: str) -> set[int]:
+    """The numbers in a text, in digits or in words up to ninety-nine."""
+    found = {int(one.replace(",", "")) for one in re.findall(r"\d[\d,]*", text)}
+    tens = 0
+    for word in re.findall(r"[a-z]+", text.casefold()):
+        ones = _ONES.index(word) if word in _ONES else None
+        if ones is not None:
+            found.add(tens + ones if 0 < ones < 10 else ones)
+        tens = 10 * (_TENS.index(word) + 2) if word in _TENS else 0
+        if tens:
+            found.add(tens)
+    return found
+
+
+def _same_number(fact: Line, text: str) -> bool:
+    return bool(numbers_in(fact.text.rpartition(":")[2]) & numbers_in(text))
+
+
+_A_NUMBER = re.compile(
+    r"\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|\w+ty|"
+    r"hundred|thousand|half|all|some|another|last|rest|pair|couple|dozen)\b",
+    re.IGNORECASE,
+)
+
+
 def reports(
     found: Problems, pieces: Sequence[Piece], facts: Sequence[Line], settled: Collection[str] = ()
 ) -> tuple[list[Report], set[int], set[int]]:
     """What to look at again, what nobody is sure about, and which of the player's own words go
     against something that their character doesn't know."""
     by_number = {one.number: one for one in pieces}
+    moved = any(_A_NUMBER.search(one.text) for one in pieces if one.side == "move")
     again: list[Report] = []
     unsure: set[int] = set()
     disputed: set[int] = set()
@@ -209,6 +244,8 @@ def reports(
             continue  # what somebody says can't contradict anything
         if one.kind == "knows_too_much" and not fact.known_by:
             continue  # everybody knows it
+        if fact.kind == "count" and (moved or _same_number(fact, piece.text)):
+            continue  # the move may have changed it, and then the reply did that sum already
         if not one.sure:
             unsure.add(piece.number)
         elif all(before.piece != piece for before in again):
@@ -280,7 +317,8 @@ def settle_request(
             if one.kind == "contradicts"
             else "Somebody in the sentence knows something that they can't know."
         )
-        fact = numbered_facts(state, [one.fact], knowledge=True).removeprefix("[1] ")
+        fact = numbered_facts(state, _dated(state, [one.fact]), knowledge=True)
+        fact = fact.removeprefix("[1] ")
         rows.append(
             f"Report {number}: {what}\nThe sentence, piece {one.piece.number}: {one.piece.text}\n"
             f"The recorded fact: {fact}"
@@ -318,7 +356,8 @@ def settle(reply: str, asked: Sequence[Report], answer: Decisions, written: str)
         instead = "" if hidden else " ".join(decision.instead.split())
         if lines_for_the_player(instead, written):
             instead = ""
-        if instead == one.piece.text:
+        off = one.fact.kind == "count" and not _same_number(one.fact, instead)
+        if off or instead == one.piece.text:  # no sums by a model
             unsure.add(one.piece.number)
             continue
         changed.add(one.piece.number)

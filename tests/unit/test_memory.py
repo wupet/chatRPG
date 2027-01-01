@@ -543,3 +543,27 @@ def test_a_name_in_the_move_doesnt_make_everything_about_them_fit() -> None:
     state = after([*people, told], *quiet, [*gossip, SceneSet(present=("e1", "e2"))])
     given, _ = for_the_narrator(state, "I ask Ruth Hale what she remembers about me.", "")
     assert "You grew up in Bergen." in given
+
+
+def test_a_number_is_only_repaired_when_the_move_didnt_change_it() -> None:
+    """It happened: ten pounds were given away, and "thirty left" became "forty" again."""
+    state = after([person("e1", "Priya"), CounterSet(owner=YOU, name="Money", value="40")])
+
+    def asked(move: str, reply: str = "You count thirty pounds.") -> int:
+        pieces = split(move, reply)
+        given = facts.facts_for_the_reply(state, pieces)
+        fact = [one.kind for one in given].index("count") + 1
+        found = {"from": pieces[-1].number, "fact": fact, "kind": "contradicts", "sure": True}
+        problems = facts.Problems.model_validate({"problems": [found]})
+        return len(facts.reports(problems, pieces, given)[0])
+
+    assert asked("I check how much money I have left.") == 1
+    assert asked("I give Priya ten pounds and count what I have left.") == 0
+    assert asked("I check my wallet.", "Forty pounds, a card and a ticket.") == 0
+
+
+def test_numbers_are_read_in_digits_and_in_words() -> None:
+    assert facts.numbers_in("Forty-two pounds, 1,200 steps and seventeen cats") == {
+        *(40, 42, 1200, 17),
+    }
+    assert facts.numbers_in("Nobody counted.") == set()
