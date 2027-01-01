@@ -254,6 +254,7 @@ VERSIONS: dict[str, int] = {
     "claim_made": 1,
     "claim_removed": 1,
     "overheard": 1,
+    "learned": 1,
     "passage_overruled": 1,
     "turn_recorded": 1,
 }

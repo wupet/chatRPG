@@ -1,11 +1,12 @@
 """What the record may and may not take from a turn. None of this asks a model anything: the answers
 are written here, good and bad, and the code has to do the right thing with them."""
 
-from typing import Any
+from typing import Any, get_args
 
 from engine.models import guard
 from engine.state.events import (
     OTHERS,
+    VERSIONS,
     YOU,
     AgeNoted,
     ClaimMade,
@@ -16,10 +17,13 @@ from engine.state.events import (
     EntityNamed,
     Event,
     ItemMoved,
+    Learned,
     Overheard,
     SceneSet,
     StatusSet,
     TurnRecorded,
+    dump_event,
+    load_event,
 )
 from engine.state.memory import cards, knows, lines, met, minors, name_of, present
 from engine.state.replay import State, replay
@@ -510,3 +514,15 @@ def test_what_the_player_told_somebody_here_isnt_crowded_out_by_all_they_said() 
     assert "You were in prison for fraud." in told
     assert "You grew up in Bergen." in told
     assert recall.left_out
+
+
+def test_every_event_can_be_saved() -> None:
+    """One without a version made the turn fail after the reply was written."""
+    union = get_args(Event.__value__)[0].__value__
+    types = {one.model_fields["type"].default for one in get_args(union)}
+    assert types == set(VERSIONS)
+
+
+def test_what_somebody_found_out_is_read_back_as_it_was_saved() -> None:
+    found_out = Learned(ref="detail:f1", who=("e1",), turn=2)
+    assert load_event(*dump_event(found_out)) == found_out
