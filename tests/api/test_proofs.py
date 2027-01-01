@@ -91,6 +91,7 @@ def test_new_is_not_wrong(chat: Chat, paid: ScriptedClient) -> None:
         paid.answers["clash"] = json.dumps({"clashes": found})
         assert chat.say("I write with Ida's pen.")["type"] == "saved"
     paid.answers["clash"] = json.dumps({"clashes": [{"from": 1, "fact": 1, "sure": True}]})
+    paid.answers["confirm"] = json.dumps({"decisions": [{"report": 1, "verdict": "clash"}]})
     assert chat.say("I write with my right hand.")["move"]["problem"]["code"] == "clash"
 
 

@@ -116,6 +116,26 @@ def clashes_in(found: Clashes, pieces: Sequence[Piece], facts: Sequence[Line]) -
     return list(warn.values())
 
 
+def confirm_request(
+    profile: Profile, state: State, pieces: Sequence[Piece], warn: Sequence[Clash]
+) -> ModelRequest:
+    """A second look, which only a move that would be stopped has to wait for."""
+    here = ", ".join(name_of(state, one) for one in present(state)) or "nobody"
+    reports = "\n\n".join(
+        f"Report {number}\nThe move: {one.move}\nThe fact: {one.fact}"
+        for number, one in enumerate(warn, start=1)
+    )
+    asked = f"{who_you_are(state)} With them now: {here}.\n\n{numbered(pieces)}\n\n{reports}"
+    return _request("confirm", profile, asked, LONGEST_DECISION)
+
+
+def confirmed(warn: Sequence[Clash], answer: Decisions | None) -> list[Clash]:
+    """Nobody is stopped for something that nobody is sure about."""
+    decisions = answer.decisions if answer else []
+    sure = {one.report for one in decisions if one.verdict == "clash"}
+    return [one for number, one in enumerate(warn, start=1) if number in sure]
+
+
 # The reply
 
 

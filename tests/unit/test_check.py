@@ -24,6 +24,9 @@ def fix(reply: str, *found: Taken, move_text: str = MOVE) -> tuple[str, list[Rep
         ('"You asked for this," she says.', []),
         ('You ask about the fire. "It was cold," he says.', []),
         ('"No." You step back.', []),
+        # This once cut a hole in what somebody else said.
+        ('"Wait. Before you ask," she says. "The door was locked."', []),
+        ('"Before you ask," she says. You say, "It was me."', ['You say, "It was me."']),
     ],
 )
 def test_code_finds_lines_the_player_never_wrote(reply: str, found: list[str]) -> None:

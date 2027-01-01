@@ -72,8 +72,10 @@ def facts(chat: Chat) -> list[str]:
     return [one["text"] for one in every]
 
 
-def clash(paid: ScriptedClient, fact: str) -> None:
+def clash(paid: ScriptedClient, fact: str, second_look: str = "clash") -> None:
     """Answer that the first sentence of the move clashes with this fact, by its number."""
+    decided = {"decisions": [{"report": 1, "verdict": second_look}]}
+    paid.answers["confirm"] = json.dumps(decided)
     original = paid.stream
 
     async def answering(request: ModelRequest) -> Any:
@@ -128,6 +130,14 @@ def test_a_clash_warns_before_a_word_is_shown_and_can_be_sent_anyway(
     assert CLOSED not in facts(chat)  # the player has the last word
     chat.do("undo")
     assert CLOSED in facts(chat)
+
+
+@pytest.mark.parametrize("verdict", ["fine", "unsure"])
+def test_nobody_is_stopped_unless_a_second_look_agrees(
+    chat: Chat, paid: ScriptedClient, verdict: str
+) -> None:
+    clash(paid, CLOSED, second_look=verdict)
+    assert chat.say("I try the door of Ruth's shop.")["type"] == "saved"
 
 
 @pytest.mark.parametrize(("rules", "warns"), [("loose", False), ("firm", True), ("hard", True)])

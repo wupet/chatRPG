@@ -106,7 +106,7 @@ class ScriptedClient:
             yield Delta(self.plan if request.job == "plan" else self.check)
             yield Finished("stop", 100, 10, 0.0, "test-host")
             return
-        if request.job in ("record", "clash", "facts", "settle"):
+        if request.job in ("record", "clash", "confirm", "facts", "settle"):
             self.memory.append(request)
             await asyncio.sleep(0)
             yield Delta(self.answers.get(request.job, "{}"))

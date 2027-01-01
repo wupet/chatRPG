@@ -40,7 +40,7 @@ PLAN = {
 
 # The jobs that answer in one go around a reply. What goes wrong on request goes wrong in the reply
 # itself, and never in these.
-BEHIND = ("plan", "check", "record", "clash", "facts", "settle")
+BEHIND = ("plan", "check", "record", "clash", "confirm", "facts", "settle")
 
 
 def _recorded(asked: str) -> str:
@@ -68,6 +68,8 @@ def _beside_the_story(job: str, asked: str) -> str:
         told = re.search(r"^\[(\d+)\] ", asked.rpartition("The player's move")[2], re.MULTILINE)
         clash = told and "[clash]" in asked.lower()
         return json.dumps({"clashes": [{"from": 1, "fact": 1, "sure": True}] if clash else []})
+    if job == "confirm":
+        return json.dumps({"decisions": [{"report": 1, "verdict": "clash"}]})
     if job == "settle":
         return json.dumps({"decisions": []})
     if job == "draft":

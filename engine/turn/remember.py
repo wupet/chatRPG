@@ -111,6 +111,9 @@ async def look_at_move(call: Call, profile: Profile, state: State, move: Move) -
     request = facts.clash_request(profile, known, pieces, recorded)
     found = await call.ask(request, facts.Clashes, MOVE_SECONDS)
     warn = facts.clashes_in(found, pieces, recorded) if found else []
+    if warn:
+        again = facts.confirm_request(profile, known, pieces, warn)
+        warn = facts.confirmed(warn, await call.ask(again, facts.Decisions, MOVE_SECONDS))
     strict = read_settings(state.settings).world_rules == "hard"
     return [replace(one, hard=one.hard or strict) for one in warn]
 

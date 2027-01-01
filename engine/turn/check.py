@@ -6,7 +6,7 @@ change that would touch what somebody else says or does. A wrong repair is worse
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from string import Template
 from typing import Annotated
 
@@ -102,11 +102,22 @@ def _within(words: Sequence[str], text: Sequence[str]) -> bool:
     return f" {' '.join(words)} " in f" {' '.join(text)} "
 
 
+def _outside_speech(reply: str) -> Iterator[re.Match[str]]:
+    """Somebody else may say "before you ask", and that gives the player no line."""
+    spoken = [one.span() for one in re.finditer(_LINE, reply)]
+    at = 0
+    while match := _SPOKEN.search(reply, at):
+        inside = any(start < match.start() < end for start, end in spoken)
+        at = match.start() + 1 if inside else match.end()
+        if not inside:
+            yield match
+
+
 def lines_for_the_player(reply: str, written: str) -> list[str]:
     """Spoken lines given to "you" whose words aren't in what the player wrote."""
     mine = _words(written)
     found: list[str] = []
-    for match in _SPOKEN.finditer(reply):
+    for match in _outside_speech(reply):
         said = " ".join(re.findall(_LINE, match.group()))
         if _words(said) and not _within(_words(said), mine):
             found.append(match.group().strip())
