@@ -20,6 +20,8 @@ class ModelRequest:
     messages: tuple[Message, ...]
     saw_hidden: bool = False
     json: bool = False
+    ages: str = ""
+    """Recorded signs that somebody in the story is under 18, for the rule on minors."""
     # How many times this was asked before. Only the practice model looks at it.
     attempt: int = 0
 
