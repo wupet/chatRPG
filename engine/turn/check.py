@@ -77,8 +77,47 @@ def says_without_words(move: str) -> bool:
 
 
 # "You" as the one who acts, and not as the one something is done to.
+_NEXT_TO_YOU = [
+    "of",
+    "to",
+    "at",
+    "for",
+    "from",
+    "with",
+    "without",
+    "on",
+    "by",
+    "near",
+    "beside",
+    "behind",
+    "before",
+    "around",
+    "above",
+    "below",
+    "under",
+    "over",
+    "past",
+    "toward",
+    "towards",
+    "against",
+    "between",
+    "through",
+    "into",
+    "onto",
+    "after",
+    "like",
+    "about",
+    "in",
+    "opposite",
+]
 _YOU_ACT = re.compile(
-    r"(?:^|[.!?;:,\u2014\u2013-]\s*|\b(?:and|but|then|so|or)\s+)you\b", re.IGNORECASE
+    r"(?:^|[.!?;:,\u2014\u2013-]\s*|\b(?:and|but|then|so|or)\s+)you\b"
+    # "In that moment you know", but not "In front of you stands".
+    r"|^(?:in|at|for|on|after|before|without|with|by|this|still|now|somehow|suddenly|finally|\w+ly)"
+    r"\b(?:\s+[\w\u2019'-]+){0,5}?\s+"
+    + "".join(rf"(?<!\b{one} )" for one in _NEXT_TO_YOU)
+    + r"you\b",
+    re.IGNORECASE,
 )
 
 

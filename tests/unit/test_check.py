@@ -73,6 +73,14 @@ def test_other_people_are_never_touched(quote: str) -> None:
     assert fix(reply, Taken(quote=quote)) == (reply, [])
 
 
+def test_you_count_as_acting_after_an_opening_phrase_but_not_as_a_place() -> None:
+    before = "The hall is quiet, and the lamps are lit for the evening."
+    for taken in ("In that moment you know that you love her.", "After a while you agree to stay."):
+        assert fix(f"{before} {taken} The bell rings.", Taken(quote=taken))[1]
+    for left in ("In front of you stands a man.", "On the shelf next to you lies a key."):
+        assert not fix(f"{before} {left} The bell rings.", Taken(quote=left))[1]
+
+
 def test_words_for_something_the_player_said_without_any_are_left_to_the_model() -> None:
     reply = 'You set it down as gently as you can. "Sorry," you tell it. It blinks at you.'
     assert fix(reply, move_text="I set it down and apologize to it.") == (reply, [])
