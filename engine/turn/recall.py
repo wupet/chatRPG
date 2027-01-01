@@ -71,8 +71,9 @@ def choose(state: State, candidates: Iterable[Line], text: str, tokens: int) -> 
         if line.about & here:
             value, close = value + 3, True
         if YOU in line.about:
-            value += 1.5
-            close = close or line.kind in ("item", "count", "state")
+            # What the player's character has and can count on matters in every scene.
+            mine = line.kind in ("item", "count", "state")
+            value, close = value + (4 if mine else 1.5), close or mine
         if not value and ago >= _RECENT_TURNS:
             return 0.0, False
         value += _WEIGHT[line.kind] + 2 * 0.9**ago + (2 if line.hard else 0)

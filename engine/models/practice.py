@@ -1,8 +1,8 @@
 """The fake model: scripted replies with realistic pacing, and failures on request.
 
 It works offline and costs nothing. Putting one of the words in `TRIGGERS` in a move, in square
-brackets, makes that kind of failure happen, so every error state can be tried for real. "[learn]"
-and "[clash]" do the same for the story's memory.
+brackets, makes that kind of failure happen, so every error state can be tried for real. "[learn]",
+"[clash]" and "[think]", which makes the checks take longer, do the same for the story's memory.
 """
 
 import asyncio
@@ -115,6 +115,8 @@ class PracticeClient:
             reply += '\n\n"Fine, I agree," you say.'
         words = re.findall(r"\S+\s*", reply) if request.job not in BEHIND else [reply]
 
+        if request.job == "record" and "[think]" in moves[-1].lower():
+            await self._wait(6)
         await self._wait(12 if "slow" in asked else 0.7 if request.job == "narrator" else 0.3)
         if "fail" in asked:
             raise ModelError("host_failed", "asked to fail")

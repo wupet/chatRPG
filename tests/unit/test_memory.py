@@ -16,6 +16,7 @@ from engine.state.events import (
     EntityNamed,
     Event,
     ItemMoved,
+    Overheard,
     SceneSet,
     StatusSet,
     TurnRecorded,
@@ -453,3 +454,33 @@ def test_panel_and_cards_show_only_what_the_character_knows() -> None:
 def test_nobody_is_here_who_left() -> None:
     state = after(RUTH, [SceneSet(present=())])
     assert present(state) == []
+
+
+def test_somebody_who_finds_out_knows_from_then_on() -> None:
+    start = after([person("e1", "Ruth"), person("e2", "Tom"), SceneSet(present=("e1", "e2"))])
+    secret = DetailAdded(
+        fact_id="f1", text="You are a thief.", source="reply", known_by=(YOU, "e1")
+    )
+    start = replay([secret], start, 2)
+    reading = read(start, split("", '"Tom, this one is a thief," Ruth says.'))
+    number = [one.ref for one in reading.facts].index("detail:f1") + 1
+    found = {"learned": [{"fact": number, "who": ["Tom"], "from": 1}]}
+    state = replay(events_from(Found.model_validate(found), reading), start, 3)
+    assert not knows(start, start.details["f1"].known_by, "e2")
+    assert knows(state, state.details["f1"].known_by, "e2")
+
+
+def test_nobody_is_corrected_for_knowing_what_was_said_in_front_of_them() -> None:
+    """It happened: a name was told to one person, said aloud to another, and then taken back."""
+    people = [person("e1", "Priya"), person("e2", "Mrs Harcourt")]
+    name = ClaimMade(claim_id="c1", by=YOU, text="Your name is Elias Brandt.", known_by=(YOU, "e1"))
+    state = after([*people, name, SceneSet(present=("e1",))], [SceneSet(present=("e1", "e2"))])
+    told = '"This is Mr Brandt," Priya says.'
+    turns = [turn(1), Turn(2, 2, player_input="I wait.", reply=told, created_at="")]
+    [piece, *_] = split("", '"Mr Brandt," says Mrs Harcourt.')
+    [line] = [one for one in lines(state) if one.ref == "claim:c1"]
+    report = facts.Report(piece, line, "knows_too_much")
+    assert facts.could_have_heard(state, turns, report)
+    assert not facts.could_have_heard(state, turns[:1], report)
+    whisper = Overheard(words='"This is Mr Brandt,"', known_by=(YOU, "e1"), turn=2)
+    assert not facts.could_have_heard(replay([whisper], state, 2), turns, report)

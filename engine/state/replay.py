@@ -20,6 +20,7 @@ from .events import (
     EntityNamed,
     Event,
     ItemMoved,
+    Learned,
     Mentioned,
     Overheard,
     PassageOverruled,
@@ -84,6 +85,15 @@ class State:
         while entity_id in self.joined:
             entity_id = self.joined[entity_id]
         return entity_id
+
+
+_PART_OF = {
+    "detail": "details",
+    "claim": "claims",
+    "want": "wants",
+    "state": "statuses",
+    "item": "items",
+}
 
 
 def replay(events: Iterable[Event], start: State | None = None, node: int = 0) -> State:
@@ -163,6 +173,13 @@ def replay(events: Iterable[Event], start: State | None = None, node: int = 0) -
                 now["claims"].pop(event.claim_id, None)
             case Overheard():
                 now["overheard"][f"{event.turn}:{event.words}"] = event
+            case Learned():
+                kind, _, key = event.ref.partition(":")
+                part = now.get(_PART_OF.get(kind, ""), {})
+                thing = part.get(key)
+                if thing and thing.known_by:  # empty means that everybody knows it already
+                    known_by = tuple(dict.fromkeys((*thing.known_by, *event.who)))
+                    part[key] = thing.model_copy(update={"known_by": known_by})
             case PassageOverruled():
                 earlier = now["overruled"].get(event.turn, ())
                 now["overruled"][event.turn] = (*earlier, event)

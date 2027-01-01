@@ -63,6 +63,11 @@ def main() -> int:
                 sent = client.post(f"{url}/moves", json=body).json()
                 client.get(f"{url}/moves/{sent['id']}/stream")
                 story = client.get(url).json()
+                if story["open_move"] and story["open_move"]["clashes"]:
+                    print(f"Move {number} was warned about: {story['open_move']['clashes']}")
+                    client.post(f"{url}/moves/{sent['id']}/anyway", json={}).raise_for_status()
+                    client.get(f"{url}/moves/{sent['id']}/stream")
+                    story = client.get(url).json()
                 if story["open_move"]:
                     print(f"Move {number} failed: {story['open_move']['problem']['title']}")
                     break

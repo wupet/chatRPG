@@ -17,11 +17,11 @@ from ..models.adapter import Message, ModelRequest
 from ..models.profiles import Profile
 from ..paths import PROMPTS
 from ..state.events import YOU
-from ..state.memory import Line, cards, knows, lines, short_names
+from ..state.memory import Line, cards, knows, lines, name_of, present, short_names
 from ..state.replay import State
-from ..story.file import Clash, Repair
+from ..story.file import Clash, Repair, Turn
 from .check import LEAST_LEFT, lines_for_the_player
-from .pieces import Piece, numbered
+from .pieces import Piece, numbered, split
 from .plan import brief
 from .recall import CHECK_TOKENS, choose, who_you_are
 from .recall import numbered as numbered_facts
@@ -95,9 +95,10 @@ def facts_for_the_move(state: State, pieces: Sequence[Piece]) -> list[Line]:
 def clash_request(
     profile: Profile, state: State, pieces: Sequence[Piece], facts: Sequence[Line]
 ) -> ModelRequest:
+    here = ", ".join(name_of(state, one) for one in present(state)) or "nobody"
     asked = (
-        f"{who_you_are(state)}\n\nRecorded facts\n{numbered_facts(state, facts)}\n\n"
-        f"{numbered(pieces)}"
+        f"{who_you_are(state)} With them now: {here}.\n\n"
+        f"Recorded facts\n{numbered_facts(state, facts)}\n\n{numbered(pieces)}"
     )
     return _request("clash", profile, asked, LONGEST_ANSWER)
 
@@ -177,6 +178,49 @@ def reports(
         elif all(before.piece != piece for before in again):
             again.append(Report(piece, fact, one.kind))
     return again[:MOST_REPAIRS], unsure, disputed
+
+
+_COMMON = {
+    *("about", "after", "again", "been", "before", "could", "does", "down", "from", "have", "here"),
+    *("into", "just", "know", "knows", "like", "name", "only", "over", "said", "says", "some"),
+    *("that", "their", "them", "then", "there", "they", "thing", "this", "told", "want", "wants"),
+    *("were", "what", "when", "where", "which", "will", "with", "would", "your", "you"),
+}
+
+
+def _telling(text: str) -> set[str]:
+    words = re.findall(r"\w+", text.casefold())
+    return {one for one in words if (len(one) > 3 or one.isdigit()) and one not in _COMMON}
+
+
+def could_have_heard(state: State, turns: Sequence[Turn], report: Report) -> bool:
+    """Whether somebody who isn't listed as knowing a fact was there when it came up later.
+
+    The record can miss that somebody found out. Then it is the record that is wrong, and not them.
+    """
+    shared = _telling(report.piece.text) & _telling(report.fact.text)
+    if not shared:
+        return False
+    for turn in turns:
+        scene = state.scenes.get(turn.node_id)
+        if scene is None or turn.node_id < report.fact.turn:
+            continue
+        for who in {state.card(one) for one in scene.present}:
+            if knows(state, report.fact.known_by, who):
+                continue
+            missed = {
+                one.words
+                for one in state.overheard.values()
+                if one.turn == turn.node_id and not knows(state, one.known_by, who)
+            }
+            heard = (
+                one.text
+                for one in split(turn.player_input or "", turn.reply)
+                if one.kind != "context" and one.text not in missed
+            )
+            if shared <= _telling(" ".join(heard)):
+                return True
+    return False
 
 
 def speaks_though_silent(state: State, pieces: Sequence[Piece]) -> list[Report]:

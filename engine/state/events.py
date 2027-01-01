@@ -162,6 +162,15 @@ class Overheard(_Shown):
     type: Literal["overheard"] = "overheard"
 
 
+class Learned(_Event):
+    """Somebody finds out a recorded thing that they didn't know. `ref` is the line it stands on."""
+
+    type: Literal["learned"] = "learned"
+    turn: int | None = None
+    ref: str
+    who: tuple[str, ...]
+
+
 class PassageOverruled(_Event):
     """Words in a reply that lost to what was recorded. Later prompts read `instead`."""
 
@@ -218,6 +227,7 @@ type _AnyEvent = (
     | ClaimMade
     | ClaimRemoved
     | Overheard
+    | Learned
     | PassageOverruled
     | TurnRecorded
 )

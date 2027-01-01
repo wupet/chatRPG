@@ -164,6 +164,11 @@ async def look_back(
         again, unsure, disputed = facts.reports(
             problems or facts.Problems(), newest, recorded, settled
         )
+        again = [
+            one
+            for one in again
+            if one.kind != "knows_too_much" or not facts.could_have_heard(state, turns, one)
+        ]
         known_wrong = {one.piece.number for one in again}
         again += [
             one for one in facts.speaks_though_silent(known, newest)

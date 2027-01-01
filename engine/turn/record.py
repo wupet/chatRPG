@@ -36,6 +36,7 @@ from ..state.events import (
     EntityNamed,
     Event,
     ItemMoved,
+    Learned,
     Mentioned,
     Overheard,
     SceneSet,
@@ -159,6 +160,11 @@ class UnheardFound(BaseModel):
     heard_by: _Names = []
 
 
+class LearnedFound(_Entry):
+    fact: int
+    who: _Names = []
+
+
 class Found(BaseModel):
     """What a model says a turn shows."""
 
@@ -173,6 +179,7 @@ class Found(BaseModel):
     ages: Annotated[list[AgeFound], _keep_valid(AgeFound)] = []
     wants: Annotated[list[WantFound], _keep_valid(WantFound)] = []
     said: Annotated[list[SaidFound], _keep_valid(SaidFound)] = []
+    learned: Annotated[list[LearnedFound], _keep_valid(LearnedFound)] = []
     unheard: Annotated[list[UnheardFound], _keep_valid(UnheardFound)] = []
 
 
@@ -219,7 +226,7 @@ def record_request(profile: Profile, reading: Reading) -> ModelRequest:
         (
             who_you_are(known),
             f"The list of names:\n{company(known)}",
-            f"Recorded already:\n{numbered_facts(known, reading.facts)}",
+            f"Recorded already:\n{numbered_facts(known, reading.facts, knowledge=True)}",
             f"Who was there before this turn: {_company_before(known)}",
             f"The turn\n{numbered(reading.pieces)}",
         )
@@ -499,6 +506,11 @@ def events_from(
                 turn=turn_of(one.at),
             )
         )
+    for one in found.learned:
+        who = tuple(dict.fromkeys(card for name in one.who if (card := names.find(name))))
+        if piece(one.at, "told", "speech", "screen") and 0 < one.fact <= len(reading.facts) and who:
+            ref = reading.facts[one.fact - 1].ref
+            events.append(Learned(ref=ref, who=who, turn=turn_of(one.at)))
     if opening is not None:
         events.append(TurnRecorded(turn=opening))
     return [*mentioned, *events, TurnRecorded()]
