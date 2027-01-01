@@ -1,21 +1,26 @@
-"""The jobs beside the story: drafts for the player, word lookup, and the chat about the story.
+"""The jobs beside the story: help with writing a move, word lookup, and the chat about the story.
 
 None of them writes to the story. They get what the player has already seen and nothing else, so
-they have nothing to give away: no recorded facts, and no notes on how to play the characters.
+they have nothing to give away: no recorded facts, no notes on how to play the characters, and no
+scene plans.
 """
 
 import json
-from collections.abc import Sequence
+import re
+from collections.abc import Mapping, Sequence
 from string import Template
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from ..markup import parse
 from ..models.adapter import Message, ModelRequest
 from ..models.profiles import Profile
 from ..paths import PROMPTS
-from ..settings import Choice, Label, Paragraph, Short, StorySettings, built_in
+from ..settings import Choice, Label, Notes, Short, StorySettings, built_in
 from ..story.file import OocMessage, Turn
+from .check import says_without_words
+from .narrate import story_so_far
 
 STORY_CHARACTERS = 24_000
 PASSAGE_CHARACTERS = 6_000
@@ -24,8 +29,12 @@ ASIDES_SENT = 12
 type Draft = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
-class Drafts(BaseModel):
+class Ideas(BaseModel):
     drafts: Annotated[list[Draft], Field(min_length=2, max_length=4)]
+
+
+class FleshedOut(BaseModel):
+    move: Draft
 
 
 class Change(BaseModel):
@@ -33,10 +42,9 @@ class Change(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    player_control: str | None = None
     length: str | None = None
     description: str | None = None
-    guidance: Paragraph | None = None
+    guidance: Notes | None = None
     add_tags: list[Short] = []
     remove_tags: list[str] = []
     choices: dict[str, str] = {}
@@ -53,16 +61,23 @@ class Change(BaseModel):
             for name in self.add_tags
             if name.lower() not in have
         ]
-        simple = self.model_dump(
-            include={"player_control", "length", "description", "guidance"}, exclude_none=True
-        )
+        simple = self.model_dump(include={"length", "description", "guidance"}, exclude_none=True)
+        asked = {one.id for one in offered}
         merged = {
             **settings.model_dump(),
             **simple,
             "tags": [tag.model_dump() for tag in (*kept, *added)],
-            "choices": {**settings.choices, **self.choices},
+            "choices": {
+                **settings.choices,
+                **{key: value for key, value in self.choices.items() if key in asked},
+            },
         }
         return StorySettings.model_validate(merged).check_choices(offered)
+
+
+def saved_change(saved: Mapping[str, Any]) -> Change:
+    """A suggestion from before, without what can no longer be changed."""
+    return Change.model_validate({k: v for k, v in saved.items() if k in Change.model_fields})
 
 
 class AsideAnswer(BaseModel):
@@ -74,30 +89,56 @@ def _prompt(name: str, **values: str) -> str:
     return Template((PROMPTS / f"{name}.md").read_text("utf-8")).substitute(values)
 
 
-def story_so_far(turns: Sequence[Turn], limit: int) -> str:
-    """The newest part of the story, as the player reads it."""
-    parts: list[str] = []
-    size = 0
-    for turn in reversed(turns):
-        mine = f"[The player's move] {turn.player_input}\n\n" if turn.player_input else ""
-        part = mine + turn.reply
-        size += len(part)
-        if parts and size > limit:
-            break
-        parts.insert(0, part)
-    return "\n\n".join(parts)
+def _about(settings: StorySettings) -> str:
+    told = settings.character.told()
+    return f"\nWho the character is\n{told}\n" if told else ""
 
 
-def draft_request(profile: Profile, turns: Sequence[Turn], hint: str) -> ModelRequest:
-    asked = f"- The player has started on this, so build on it: {hint}" if hint.strip() else ""
-    return ModelRequest(
-        "draft",
-        profile,
-        (
-            Message("system", _prompt("draft", hint=asked)),
-            Message("user", story_so_far(turns, STORY_CHARACTERS)),
-        ),
-    )
+def _before(earlier: Sequence[str]) -> str:
+    listed = "\n".join(f"- {one}" for one in earlier)
+    return f"\nThe player has seen these and wants something else:\n{listed}\n" if listed else ""
+
+
+def ideas_request(
+    profile: Profile, turns: Sequence[Turn], settings: StorySettings, earlier: Sequence[str]
+) -> ModelRequest:
+    """Different moves to choose from, for a player who has written nothing yet."""
+    system = _prompt("ideas", about=_about(settings), before=_before(earlier))
+    story = story_so_far(turns, STORY_CHARACTERS)
+    return ModelRequest("draft", profile, (Message("system", system), Message("user", story)))
+
+
+def flesh_out_request(
+    profile: Profile,
+    turns: Sequence[Turn],
+    settings: StorySettings,
+    written: str,
+    earlier: Sequence[str],
+) -> ModelRequest:
+    """The player's own move, written out more fully."""
+    system = _prompt("flesh_out", about=_about(settings), before=_before(earlier))
+    story = story_so_far(turns, STORY_CHARACTERS)
+    asked = f"The story so far:\n\n{story}\n\nWhat the player wrote for the next move:\n\n{written}"
+    return ModelRequest("draft", profile, (Message("system", system), Message("user", asked)))
+
+
+def wrong_speech(written: str, fleshed: str) -> str | None:
+    """What to say if a spoken line of the player's is missing or changed, or a new one is there."""
+
+    def words(text: str) -> str:
+        return f" {' '.join(re.findall(r'\w+', text.replace('\u2019', "'").lower()))} "
+
+    lines = [one.text for one in parse(written) if one.kind == "speech"]
+    missing = [line for line in lines if words(line) not in words(fleshed)]
+    if missing:
+        return "these spoken lines have to stay word for word: " + " / ".join(missing)
+    if not lines or says_without_words(written):
+        return None  # what was said without quotes may be put in quotes
+    said = words(" ".join(lines))
+    new = [
+        one.text for one in parse(fleshed) if one.kind == "speech" and words(one.text) not in said
+    ]
+    return "the player didn't write these spoken lines: " + " / ".join(new) if new else None
 
 
 def lookup_request(profile: Profile, turns: Sequence[Turn], words: str) -> ModelRequest:

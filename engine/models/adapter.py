@@ -47,6 +47,7 @@ Problem = Literal[
     "rate_limited",
     "refused",
     "fixed_rule",
+    "unchecked",
     "bad_answer",
     "unreachable",
     "too_slow",

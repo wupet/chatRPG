@@ -58,6 +58,24 @@ MIGRATIONS = [
     UPDATE stories SET model =
         (SELECT json_extract(value, '$') FROM app_settings WHERE key = 'default_model');
     """,
+    # Replies the player flagged, each with a copy of its text, because an unchosen version goes
+    # away. They are here and not in the story file, which may be shared.
+    """
+    ALTER TABLE timings ADD COLUMN instructions TEXT NOT NULL DEFAULT '';
+    CREATE TABLE flags (
+        story_id     TEXT NOT NULL,
+        turn_id      INTEGER NOT NULL,
+        created_at   TEXT NOT NULL,
+        note         TEXT NOT NULL,
+        move         TEXT NOT NULL,
+        reply        TEXT NOT NULL,
+        version      INTEGER NOT NULL,
+        model        TEXT NOT NULL,
+        instructions TEXT NOT NULL,
+        read_at      TEXT,
+        PRIMARY KEY (story_id, turn_id)
+    ) STRICT;
+    """,
 ]
 
 
@@ -175,12 +193,18 @@ class AppDb:
     # Timings
 
     def add_timing(
-        self, story_id: str, move_id: int, model: str, first_word_ms: int | None, total_ms: int
+        self,
+        story_id: str,
+        move_id: int,
+        model: str,
+        first_word_ms: int | None,
+        total_ms: int,
+        instructions: str,
     ) -> None:
         self._db.execute(
             "INSERT INTO timings (created_at, story_id, move_id, model, server_first_word_ms, "
-            "total_ms) VALUES (?, ?, ?, ?, ?, ?)",
-            (_now(), story_id, move_id, model, first_word_ms, total_ms),
+            "total_ms, instructions) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (_now(), story_id, move_id, model, first_word_ms, total_ms, instructions),
         )
 
     def set_page_timing(self, story_id: str, move_id: int, first_word_ms: int) -> None:
@@ -189,6 +213,42 @@ class AppDb:
             "(SELECT MAX(id) FROM timings WHERE story_id = ? AND move_id = ?)",
             (first_word_ms, story_id, move_id),
         )
+
+    # Flags
+
+    def flag(
+        self,
+        story_id: str,
+        turn_id: int,
+        *,
+        move_id: int | None,
+        note: str,
+        move: str,
+        reply: str,
+        version: int,
+    ) -> None:
+        """Keep a reply that the player marked. Flagging it again changes the note."""
+        row = self._db.execute(
+            "SELECT model, instructions FROM timings WHERE story_id = ? AND move_id = ? "
+            "ORDER BY id DESC LIMIT 1",
+            (story_id, move_id),
+        ).fetchone()
+        model, instructions = row or ("", "")  # an opening, or a reply from another computer
+        self._db.execute(
+            "INSERT INTO flags VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL) "
+            "ON CONFLICT (story_id, turn_id) DO UPDATE SET note = excluded.note, read_at = NULL",
+            (story_id, turn_id, _now(), note, move, reply, version, model, instructions),
+        )
+
+    def unflag(self, story_id: str, turn_id: int) -> None:
+        self._db.execute(
+            "DELETE FROM flags WHERE story_id = ? AND turn_id = ?", (story_id, turn_id)
+        )
+
+    def flags(self, story_id: str) -> dict[int, str]:
+        """The note of each flagged reply in a chat."""
+        rows = self._db.execute("SELECT turn_id, note FROM flags WHERE story_id = ?", (story_id,))
+        return dict(rows.fetchall())
 
     # Stories
 
@@ -224,6 +284,7 @@ class AppDb:
             self._db.execute(
                 "UPDATE timings SET story_id = 'deleted' WHERE story_id = ?", (story_id,)
             )
+            self._db.execute("DELETE FROM flags WHERE story_id = ?", (story_id,))
             self._db.execute("DELETE FROM stories WHERE id = ?", (story_id,))
             self._db.execute("COMMIT")
         except BaseException:

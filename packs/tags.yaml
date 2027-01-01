@@ -1,20 +1,21 @@
-# Flavor on top of the genres. The same rules apply.
-- { name: Banter, meaning: "People enjoy talking to each other. Let conversations spar, wander and land." }
-- { name: Cozy, meaning: "Warmth and comfort are near. Trouble comes at a human size, and kindness usually helps." }
-- { name: Dark humor, meaning: "Grim things are allowed to be funny, and the joke never pretends that they don't hurt." }
-- { name: Enemies to lovers, meaning: "Two people begin at odds and have reasons to be. Respect comes first, slowly, and against their will." }
-- { name: Fish out of water, meaning: "The lead doesn't know how things work here. Local habits are obvious to everyone else." }
-- { name: Found family, meaning: "People with no reason to stay together keep choosing to. Show it in small favors before anyone says it." }
-- { name: Grim, meaning: "Wins are partial and cost something real. Decency is rare enough to be noticed." }
-- { name: Guilds and ranks, meaning: "Standing is official here. Grades, forms and titles open doors, and people care about them more than they should." }
-- { name: High stakes, meaning: "What is at risk is large, and people know it." }
-- { name: Hopeful, meaning: "Things can get better, and effort counts, even when the day goes badly." }
-- { name: Isekai, meaning: "The lead died or was taken from our world and now lives in another. Their old life still shapes how they see things." }
-- { name: Locked room, meaning: "A small group is stuck in one place together. Everyone present matters, and nobody can simply leave." }
-- { name: Modern, meaning: "The present day, with its phones, rules and paperwork." }
-- { name: Overpowered MC, meaning: "The lead has far more power than people expect. Look for what power doesn't solve, and for how others react to it." }
-- { name: Political, meaning: "Power moves through favors, reputations and rooms the lead isn't invited to." }
-- { name: Slow burn, meaning: "Nothing important is rushed. Tension and closeness grow from many small moments." }
-- { name: Survival, meaning: "Food, shelter and rest are never certain. Small resources matter." }
-- { name: Unreliable people, meaning: "People leave things out, shade the truth or believe something wrong. Let it show in what doesn't fit." }
-- { name: Wholesome, meaning: "People mostly mean well. Conflict comes from misunderstanding and difference, not cruelty." }
+# Anything about a story that isn't a genre. `type` is optional and can be any word, such as trope,
+# theme, setting, tone or pacing. A world or a player can add more, or change a meaning.
+- { name: Banter, type: tone, meaning: "People enjoy talking to each other. Let conversations spar, wander and land." }
+- { name: Cozy, type: tone, meaning: "Warmth and comfort are near. Trouble comes at a human size, and kindness usually helps." }
+- { name: Dark humor, type: tone, meaning: "Grim things are allowed to be funny, and the joke never pretends that they don't hurt." }
+- { name: Enemies to lovers, type: trope, meaning: "Two people begin at odds and have reasons to be. Respect comes first, slowly, and against their will." }
+- { name: Fish out of water, type: trope, meaning: "The lead doesn't know how things work here. Local habits are obvious to everyone else." }
+- { name: Found family, type: theme, meaning: "People with no reason to stay together keep choosing to. Show it in small favors before anyone says it." }
+- { name: Grim, type: tone, meaning: "Wins are partial and cost something real. Decency is rare enough to be noticed." }
+- { name: Guilds and ranks, type: setting, meaning: "Standing is official here. Grades, forms and titles open doors, and people care about them more than they should." }
+- { name: High stakes, type: pacing, meaning: "What is at risk is large, and people know it." }
+- { name: Hopeful, type: tone, meaning: "Things can get better, and effort counts, even when the day goes badly." }
+- { name: Isekai, type: trope, meaning: "The lead died or was taken from our world and now lives in another. Their old life still shapes how they see things." }
+- { name: Locked room, type: setting, meaning: "A small group is stuck in one place together. Everyone present matters, and nobody can simply leave." }
+- { name: Modern, type: setting, meaning: "The present day, with its phones, rules and paperwork." }
+- { name: Overpowered MC, type: trope, meaning: "The lead has far more power than people expect. Look for what power doesn't solve, and for how others react to it." }
+- { name: Political, type: theme, meaning: "Power moves through favors, reputations and rooms the lead isn't invited to." }
+- { name: Slow burn, type: pacing, meaning: "Nothing important is rushed. Tension and closeness grow from many small moments." }
+- { name: Survival, type: theme, meaning: "Food, shelter and rest are never certain. Small resources matter." }
+- { name: Unreliable people, type: theme, meaning: "People leave things out, shade the truth or believe something wrong. Let it show in what doesn't fit." }
+- { name: Wholesome, type: tone, meaning: "People mostly mean well. Conflict comes from misunderstanding and difference, not cruelty." }

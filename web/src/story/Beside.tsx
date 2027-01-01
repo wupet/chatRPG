@@ -5,92 +5,50 @@ import { Dialog } from "../ui/Dialog";
 import { Icon, IconButton } from "../ui/icons";
 import { Notice } from "../ui/Notice";
 
-/** Three moves to choose from. A chosen one goes into the text box, and is never sent by itself. */
-export function WriteMyPart({
-  storyId,
-  text,
-  onChoose,
-}: {
-  storyId: string;
-  /** What is in the box already, to build on. */
-  text: string;
-  onChoose: (draft: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        className="chip"
-        aria-label="Write my part"
-        onClick={() => setOpen(true)}
-      >
-        <Icon name="quill" />
-        <span className="long">Write my part</span>
-        <span className="short" aria-hidden="true">
-          Write
-        </span>
-      </button>
-      {open && (
-        <Drafts
-          storyId={storyId}
-          text={text}
-          onClose={() => setOpen(false)}
-          onChoose={(draft) => {
-            setOpen(false);
-            onChoose(draft);
-          }}
-        />
-      )}
-    </>
-  );
-}
+/** The app accepts no more than this. */
+export const MOST_EARLIER = 9;
 
-function Drafts({
+/** Moves to choose from when the text box is empty. A chosen one goes into the box, unsent. */
+export function Ideas({
   storyId,
-  text,
   onClose,
   onChoose,
 }: {
   storyId: string;
-  text: string;
   onClose: () => void;
-  onChoose: (draft: string) => void;
+  onChoose: (idea: string) => void;
 }) {
-  const [round, setRound] = useState(0);
-  const [drafts, setDrafts] = useState<string[] | null>(null);
+  /** Every idea so far, so that the next ones are different. */
+  const [seen, setSeen] = useState<string[]>([]);
+  const [ideas, setIdeas] = useState<string[] | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   useEffect(() => {
     let current = true;
-    api.drafts(storyId, text).then(
-      (answer) => current && setDrafts(answer.drafts),
+    api.drafts(storyId, "", seen).then(
+      (answer) => current && setIdeas(answer.drafts),
       (error: unknown) => current && setProblem(problemOf(error)),
     );
     return () => {
       current = false;
     };
-  }, [storyId, text, round]);
+  }, [storyId, seen]);
 
   const again = () => {
-    setDrafts(null);
+    setSeen([...seen, ...(ideas ?? [])].slice(-MOST_EARLIER));
+    setIdeas(null);
     setProblem(null);
-    setRound(round + 1);
   };
   return (
-    <Dialog title="Write my part" onClose={onClose}>
-      <p className="meta">
-        {text.trim()
-          ? "Built on what you typed. Choose one to put it in the text box, where you can change it."
-          : "Choose one to put it in the text box, where you can change it."}
-      </p>
+    <Dialog title="What could I do?" onClose={onClose}>
+      <p className="meta">Choose one to put it in the text box. You can change it before you send.</p>
       {problem && <Notice problem={problem} />}
-      {!drafts && !problem && <Busy text="Thinking of a few moves" />}
-      {drafts && (
+      {!ideas && !problem && <Busy text="Thinking of a few moves" />}
+      {ideas && (
         <ul className="drafts">
-          {drafts.map((draft, index) => (
+          {ideas.map((idea, index) => (
             <li key={index}>
-              <button type="button" onClick={() => onChoose(draft)}>
-                {draft}
+              <button type="button" onClick={() => onChoose(idea)}>
+                {idea}
               </button>
             </li>
           ))}
@@ -100,7 +58,7 @@ function Drafts({
         <button type="button" className="button quiet" onClick={onClose}>
           Close
         </button>
-        <button type="button" className="button" disabled={!drafts && !problem} onClick={again}>
+        <button type="button" className="button" disabled={!ideas && !problem} onClick={again}>
           {problem ? "Try again" : "Other ideas"}
         </button>
       </div>

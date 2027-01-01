@@ -90,4 +90,10 @@ MIGRATIONS: list[str] = [
         decision   TEXT CHECK (decision IN ('accepted', 'declined'))
     ) STRICT;
     """,
+    # What was planned before a reply, and the lines of it that were changed because they spoke or
+    # decided for the player's character.
+    """
+    ALTER TABLE nodes ADD COLUMN plan TEXT CHECK (plan IS NULL OR json_valid(plan));
+    ALTER TABLE nodes ADD COLUMN repairs TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(repairs));
+    """,
 ]

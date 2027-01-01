@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 import os
+import secrets
 import sqlite3
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
@@ -27,13 +28,18 @@ from ..appdb import AppDb
 from ..config import ensure_config, read_key
 from ..models.adapter import ModelClient, ModelError
 from ..models.gateway import DEFAULT_MONTHLY_LIMIT, Gateway
-from ..models.limits import breaks_fixed_rule
 from ..models.openrouter import OpenRouterClient
 from ..models.practice import PracticeClient
-from ..models.profiles import PRACTICE, PROFILES, Profile
-from ..packs import COVER_TYPES, load_catalogue, load_packs
+from ..models.profiles import PRACTICE, PROFILES, Profile, find_profile
+from ..packs import COVER_TYPES, Pack, load_catalogue, load_packs
 from ..paths import PACKS, WEB_DIST, DataFolder
-from ..settings import Label, StorySettings, offered_choices
+from ..settings import (
+    Label,
+    PlayerCharacter,
+    StorySettings,
+    known_settings,
+    offered_choices,
+)
 from ..story.file import (
     MoveUnfinished,
     NoSuchMove,
@@ -46,7 +52,8 @@ from ..story.file import (
 )
 from ..story.library import Library
 from ..turn import aside
-from ..turn.runner import TurnRunner
+from ..turn.plan import read_plan
+from ..turn.runner import Helpers, TurnRunner
 
 log = logging.getLogger(__name__)
 
@@ -94,7 +101,11 @@ class BranchChange(BaseModel):
 
 
 class DraftHint(BaseModel):
+    """What to help with. Without text, it is what to do next."""
+
     text: Annotated[str, Field(max_length=20_000)] = ""
+    earlier: Annotated[list[Annotated[str, Field(max_length=4000)]], Field(max_length=12)] = []
+    """What was offered before, so that another try is different."""
 
 
 class Words(BaseModel):
@@ -110,10 +121,33 @@ class Decision(Step):
     accept: bool
 
 
+class HelperChange(BaseModel):
+    plan: bool | None = None
+    check: bool | None = None
+
+
 class SettingsChange(BaseModel):
     default_model: str | None = None
+    helpers: dict[str, HelperChange] | None = None
+    """For each model, whether its replies are planned and checked."""
+    spoilers: bool | None = None
     job_models: dict[str, str | None] | None = None
     monthly_limit_usd: Annotated[float, Field(ge=0, le=1000, allow_inf_nan=False)] | None = None
+
+
+MOST_PERSONAS = 100
+
+
+def _named(character: PlayerCharacter) -> PlayerCharacter:
+    if not character.name:
+        raise ValueError("Give the character a name.")
+    return character
+
+
+class NewPersona(BaseModel):
+    character: Annotated[PlayerCharacter, AfterValidator(_named)]
+    default: bool | None = None
+    """Whether new stories start with this one. Empty leaves that as it is."""
 
 
 class StoryChange(BaseModel):
@@ -121,12 +155,18 @@ class StoryChange(BaseModel):
     model: str | None = None
 
 
+class NewFlag(BaseModel):
+    note: Annotated[str, Field(max_length=2000)] = ""
+
+
 class PageTiming(BaseModel):
     first_word_ms: Annotated[int, Field(ge=0, le=3_600_000)]
 
 
 JOBS = {
-    "draft": ("Write my part", "Drafts moves for you to choose from."),
+    "plan": ("Scene plan", "Decides what each reply is about, before it is written."),
+    "check": ("Reply check", "Finds and fixes lines that speak or decide for you."),
+    "draft": ("Help me write", "Suggests moves, or writes yours out more fully."),
     "aside": ("Ask outside the story", "Answers questions and suggests changes to settings."),
     "lookup": ("Word lookup", "Explains words you select. A small model is enough."),
 }
@@ -186,6 +226,8 @@ class Services:
 
     def story(self, story_id: str) -> StoryFile:
         story = self.library.get(story_id)
+        if pack := self.packs.get(story.info().pack_id):
+            story.dropped_choices = pack.about.dropped_choices
         self.runner.recover(story_id, story)
         return story
 
@@ -204,15 +246,23 @@ class Services:
             log.warning("A deleted chat's file couldn't be removed yet: %s", type(error).__name__)
 
     def default_model(self) -> Profile:
-        return PROFILES.get(self.app_db.setting("default_model", PRACTICE.id), PRACTICE)
+        return find_profile(self.app_db.setting("default_model", PRACTICE.id)) or PRACTICE
 
     def model(self, story_id: str) -> Profile:
         chosen = self.app_db.story_model(story_id)
-        return PROFILES.get(chosen, PRACTICE) if chosen else self.default_model()
+        return (find_profile(chosen) or PRACTICE) if chosen else self.default_model()
 
     def job_model(self, job: str, story_id: str) -> Profile:
         chosen = self.app_db.setting("job_models", {}).get(job)
-        return PROFILES.get(chosen) or self.model(story_id)
+        own = self.model(story_id)
+        if job in ("plan", "check"):
+            own = PROFILES.get(own.helper, own)
+        return find_profile(chosen) or own
+
+    def helped(self, model: Profile) -> tuple[bool, bool]:
+        """Whether this model's replies are planned and checked."""
+        chosen = self.app_db.setting("helpers", {}).get(model.id, {})
+        return tuple(chosen.get(step, step in model.steps) for step in ("plan", "check"))
 
     def labels(self) -> tuple[list[Label], list[Label]]:
         """The genres and tags on offer: the app's, every world's, and the player's own."""
@@ -238,6 +288,45 @@ class Services:
             own["tags"] += [one.model_dump() for one in new_tags]
             self.app_db.set_setting("own_labels", own)
 
+    async def check(self, settings: StorySettings, story_id: str = "") -> StorySettings:
+        """Raise an error if the settings break the rule on minors, or can't be checked."""
+        model = self.model(story_id) if story_id else self.default_model()
+        await self.gateway.allow(_words_in(settings), model, story_id=story_id)
+        return settings
+
+    def personas(self) -> dict[str, PlayerCharacter]:
+        saved = self.app_db.setting("personas", {})
+        return {key: PlayerCharacter.model_validate(one) for key, one in saved.items()}
+
+    def default_persona(self) -> str | None:
+        chosen = self.app_db.setting("default_persona", None)
+        return chosen if chosen in self.app_db.setting("personas", {}) else None
+
+    async def save_persona(self, persona_id: str, body: NewPersona) -> None:
+        """Stories hold a copy of their own, so nothing here changes one."""
+        await self.gateway.allow(body.character.told(), self.default_model(), story_id="")
+        saved = self.app_db.setting("personas", {})
+        saved[persona_id] = body.character.model_dump()
+        self.app_db.set_setting("personas", saved)
+        if body.default:
+            self.app_db.set_setting("default_persona", persona_id)
+        elif body.default is False and self.default_persona() == persona_id:
+            self.app_db.set_setting("default_persona", None)
+
+    def personas_view(self) -> list[view.PersonaView]:
+        default = self.default_persona()
+        return [
+            view.PersonaView(id=key, character=one, default=key == default)
+            for key, one in self.personas().items()
+        ]
+
+    def suggested(self, pack: Pack) -> StorySettings:
+        """What the world suggests, with the player's usual character if they have one."""
+        default = self.default_persona()
+        if default is None:
+            return pack.settings
+        return pack.settings.model_copy(update={"character": self.personas()[default]})
+
     def story_view(self, story_id: str, story: StoryFile) -> view.StoryView:
         return view.story_view(
             story_id,
@@ -245,11 +334,18 @@ class Services:
             self.packs.get(story.info().pack_id),
             model=self.model(story_id).id,
             spent_usd=self.app_db.story_cost(story_id),
+            flags=self.app_db.flags(story_id),
         )
 
     def start(self, story_id: str, story: StoryFile, move_id: int) -> view.MoveView:
         move = story.move(move_id)
-        self.runner.start(story_id, story, move, self.model(story_id))
+        model = self.model(story_id)
+        plan, check = self.helped(model)
+        helpers = Helpers(
+            plan=self.job_model("plan", story_id) if plan else None,
+            check=self.job_model("check", story_id) if check else None,
+        )
+        self.runner.start(story_id, story, move, model, helpers)
         return view.move_view(move)
 
 
@@ -259,10 +355,12 @@ def _offer(known: dict[str, Label], *labels: Label | None) -> None:
             known.setdefault(label.name.lower(), label)
 
 
-def _checked(settings: StorySettings) -> StorySettings:
-    if breaks_fixed_rule(settings.model_dump_json()):
-        raise ModelError("fixed_rule", billed=False)
-    return settings
+def _words_in(settings: StorySettings) -> str:
+    """Everything in the settings that somebody wrote, for the check of the fixed rule."""
+    labels = [settings.genre, *settings.more_genres, *settings.tags]
+    parts = [f"{one.name}: {one.meaning}" for one in labels if one]
+    parts += [settings.blend, settings.character.told(), settings.guidance]
+    return "\n\n".join(part for part in parts if part)
 
 
 def create_app(
@@ -327,7 +425,9 @@ def create_app(
     @app.get("/api/worlds/{world_id}", response_model=view.WorldDetailsView)
     async def read_world(world_id: str) -> view.WorldDetailsView | JSONResponse:
         pack = services.packs.get(world_id)
-        return view.world_details(pack) if pack else _problem_response(404, "world_not_found")
+        if pack is None:
+            return _problem_response(404, "world_not_found")
+        return view.world_details(pack, services.suggested(pack))
 
     @app.get("/api/worlds/{world_id}/cover", response_class=FileResponse)
     async def read_cover(world_id: str) -> Response:
@@ -343,6 +443,35 @@ def create_app(
                 "X-Content-Type-Options": "nosniff",
             },
         )
+
+    # The player's own characters
+
+    @app.get("/api/personas")
+    async def list_personas() -> list[view.PersonaView]:
+        return services.personas_view()
+
+    @app.post("/api/personas", status_code=201, response_model=list[view.PersonaView])
+    async def add_persona(body: NewPersona) -> list[view.PersonaView] | JSONResponse:
+        if len(services.personas()) >= MOST_PERSONAS:
+            return _problem_response(422, "bad_request")
+        await services.save_persona(secrets.token_hex(4), body)
+        return services.personas_view()
+
+    @app.put("/api/personas/{persona_id}", response_model=list[view.PersonaView])
+    async def change_persona(
+        persona_id: str, body: NewPersona
+    ) -> list[view.PersonaView] | JSONResponse:
+        if persona_id not in services.personas():
+            return _problem_response(404, "persona_not_found")
+        await services.save_persona(persona_id, body)
+        return services.personas_view()
+
+    @app.delete("/api/personas/{persona_id}")
+    async def delete_persona(persona_id: str) -> list[view.PersonaView]:
+        saved = services.app_db.setting("personas", {})
+        saved.pop(persona_id, None)
+        services.app_db.set_setting("personas", saved)
+        return services.personas_view()
 
     # Reading and starting stories
 
@@ -374,9 +503,11 @@ def create_app(
         if pack is None:
             return _problem_response(404, "world_not_found")
         if body.settings:
-            _checked(body.settings)
+            await services.check(body.settings)
         try:
-            story_id, story = services.library.create(pack, body.settings)
+            story_id, story = services.library.create(
+                pack, body.settings or services.suggested(pack)
+            )
         except ValueError:  # an answer this world doesn't offer
             return _problem_response(422, "bad_request")
         if body.settings:
@@ -394,7 +525,7 @@ def create_app(
     async def change_story(story_id: str, body: StoryChange) -> view.StoryView | JSONResponse:
         story = services.story(story_id)
         if body.model is not None:
-            if body.model not in PROFILES:
+            if find_profile(body.model) is None:
                 return _problem_response(422, "bad_request")
             services.app_db.touch_story(story_id, services.default_model().id)
             services.app_db.set_story_model(story_id, body.model)
@@ -477,11 +608,11 @@ def create_app(
     ) -> view.StoryView | JSONResponse:
         story = services.story(story_id)
         try:
-            settings = _checked(body.settings).check_choices(
-                offered_choices(story.state().settings)
-            )
+            settings = body.settings.check_choices(offered_choices(story.state().settings))
         except ValueError:
             return _problem_response(422, "bad_request")
+        await services.check(settings, story_id)
+        story = services.story(story_id)  # it may have been deleted meanwhile
         story.change_settings(settings, body.expected_turn)
         services.remember_labels(settings)
         return services.story_view(story_id, story)
@@ -493,13 +624,25 @@ def create_app(
     # Beside the story. None of these changes it.
 
     @app.post("/api/stories/{story_id}/drafts")
-    async def write_my_part(story_id: str, body: DraftHint) -> view.DraftsView:
+    async def help_me_write(story_id: str, body: DraftHint) -> view.DraftsView:
         story = services.story(story_id)
-        request = aside.draft_request(
-            services.job_model("draft", story_id), story.turns(), body.text
+        model, turns, settings = (
+            services.job_model("draft", story_id),
+            story.turns(),
+            story.settings(),
         )
-        answer = await services.gateway.structured(request, aside.Drafts, story_id=story_id)
-        return view.DraftsView(drafts=answer.drafts)
+        written = body.text.strip()
+        if not written:
+            request = aside.ideas_request(model, turns, settings, body.earlier)
+            ideas = await services.gateway.structured(request, aside.Ideas, story_id=story_id)
+            return view.DraftsView(drafts=ideas.drafts)
+        answer = await services.gateway.structured(
+            aside.flesh_out_request(model, turns, settings, written, body.earlier),
+            aside.FleshedOut,
+            story_id=story_id,
+            wrong=lambda found: aside.wrong_speech(written, found.move),
+        )
+        return view.DraftsView(drafts=[answer.move])
 
     @app.post("/api/stories/{story_id}/lookup")
     async def look_up(story_id: str, body: Words) -> view.LookupView:
@@ -519,8 +662,8 @@ def create_app(
             changes: list[view.ChangeView] = []
             if message.proposal:
                 proposal = json.loads(message.proposal)
-                before = StorySettings.model_validate(proposal["before"])
-                change = aside.Change.model_validate(proposal["change"])
+                before = known_settings(proposal["before"])
+                change = aside.saved_change(proposal["change"])
                 # An open suggestion is compared with today, and a settled one with back then.
                 start = before if message.decision else now
                 after = change.apply(start, offered, services.labels()[1])
@@ -549,10 +692,12 @@ def create_app(
         proposal: str | None = None
         if answer.change:
             try:
-                after = _checked(answer.change.apply(settings, offered, services.labels()[1]))
+                after = answer.change.apply(settings, offered, services.labels()[1])
             except ValueError:
                 after = settings  # it suggested something that doesn't exist
             if after != settings:
+                await services.check(after, story_id)
+                story = services.story(story_id)
                 proposal = json.dumps(
                     {
                         "before": settings.model_dump(mode="json"),
@@ -571,11 +716,22 @@ def create_app(
             proposal = next((m.proposal for m in story.ooc_messages() if m.id == message_id), None)
             if proposal is None:
                 raise NothingThere("There is no such suggestion.")
-            change = aside.Change.model_validate(json.loads(proposal)["change"])
+            change = aside.saved_change(json.loads(proposal)["change"])
             offered = offered_choices(story.state().settings)
-            after = _checked(change.apply(story.settings(), offered, services.labels()[1]))
+            after = change.apply(story.settings(), offered, services.labels()[1])
+            await services.check(after, story_id)
+            story = services.story(story_id)
         story.decide_ooc(message_id, body.expected_turn, after)
         return services.story_view(story_id, story)
+
+    @app.get("/api/stories/{story_id}/turns/{turn_id}/plan", response_model=view.PlanView)
+    async def read_scene_plan(story_id: str, turn_id: int) -> view.PlanView | JSONResponse:
+        if not services.app_db.setting("spoilers", False):
+            return _problem_response(403, "spoilers_off")
+        story = services.story(story_id)
+        if turn_id not in story.path_to(story.head()):
+            raise NothingThere("That turn isn't in this branch.")
+        return view.plan_view(read_plan(story.turns(turn_id)[-1].plan))
 
     # A move that is running or unfinished
 
@@ -607,6 +763,28 @@ def create_app(
             headers={"Cache-Control": "no-store"},
         )
 
+    # Flags, which stay on this computer and never reach a model
+
+    @app.put("/api/stories/{story_id}/turns/{turn_id}/flag", status_code=204)
+    async def flag_reply(story_id: str, turn_id: int, body: NewFlag) -> None:
+        story = services.story(story_id)
+        turn = next((one for one in story.turns() if one.node_id == turn_id), None)
+        if turn is None:
+            raise NothingThere
+        services.app_db.flag(
+            story_id,
+            turn_id,
+            move_id=turn.move_id,
+            note=body.note.strip(),
+            move=turn.player_input or "",
+            reply=turn.reply,
+            version=story.version_number(turn_id),
+        )
+
+    @app.delete("/api/stories/{story_id}/turns/{turn_id}/flag", status_code=204)
+    async def unflag_reply(story_id: str, turn_id: int) -> None:
+        services.app_db.unflag(story_id, turn_id)
+
     @app.post("/api/stories/{story_id}/moves/{move_id}/timing", status_code=204)
     async def page_timing(story_id: str, move_id: int, body: PageTiming) -> None:
         services.app_db.set_page_timing(story_id, move_id, body.first_word_ms)
@@ -625,7 +803,10 @@ def create_app(
                 )
                 for job, (name, about) in JOBS.items()
             ],
-            models=[view.model_view(profile) for profile in PROFILES.values()],
+            models=[
+                view.model_view(profile, *services.helped(profile)) for profile in PROFILES.values()
+            ],
+            spoilers=services.app_db.setting("spoilers", False),
             key_status=read_key(services.data.config)[0],
             key_file=str(services.data.config),
             spent_usd=services.app_db.spent_this_month(),
@@ -641,14 +822,24 @@ def create_app(
         body: SettingsChange,
     ) -> view.SettingsView | JSONResponse:
         if body.default_model is not None:
-            if body.default_model not in PROFILES:
+            if find_profile(body.default_model) is None:
                 return _problem_response(422, "bad_request")
             services.app_db.set_setting("default_model", body.default_model)
         if body.job_models:
             chosen = {**services.app_db.setting("job_models", {}), **body.job_models}
-            if not set(chosen) <= set(JOBS) or not set(chosen.values()) <= {None, *PROFILES}:
+            models = [model for model in chosen.values() if model is not None]
+            if not set(chosen) <= set(JOBS) or not all(map(find_profile, models)):
                 return _problem_response(422, "bad_request")
             services.app_db.set_setting("job_models", chosen)
+        if body.helpers:
+            if not all(map(find_profile, body.helpers)):
+                return _problem_response(422, "bad_request")
+            helpers = services.app_db.setting("helpers", {})
+            for model, change in body.helpers.items():
+                helpers[model] = {**helpers.get(model, {}), **change.model_dump(exclude_none=True)}
+            services.app_db.set_setting("helpers", helpers)
+        if body.spoilers is not None:
+            services.app_db.set_setting("spoilers", body.spoilers)
         if body.monthly_limit_usd is not None:
             services.app_db.set_setting("monthly_limit_usd", body.monthly_limit_usd)
         return settings_view()

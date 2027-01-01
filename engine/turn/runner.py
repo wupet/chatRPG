@@ -10,16 +10,32 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from ..appdb import AppDb
+from ..instructions import instructions_version
 from ..models.adapter import Delta, ModelError
 from ..models.gateway import Gateway
 from ..models.limits import is_refusal, undecided_from
 from ..models.profiles import Profile
-from ..story.file import Move, StoryFile, Turn
+from ..settings import read_settings
+from ..state.replay import State
+from ..story.file import Move, Repair, StoryFile, Turn
 from . import narrate
+from .check import Findings, check_request, repair
+from .plan import ScenePlan, plan_request
 
 log = logging.getLogger(__name__)
 
 SAVE_PARTIAL_SECONDS = 0.5
+# A reply never waits longer than this for its plan or its check, and does without instead.
+PLAN_SECONDS = 20
+CHECK_SECONDS = 20
+
+
+@dataclass(frozen=True)
+class Helpers:
+    """The models that plan a reply before it is written and check it after. None skips the step."""
+
+    plan: Profile | None = None
+    check: Profile | None = None
 
 
 @dataclass(frozen=True)
@@ -88,10 +104,17 @@ class TurnRunner:
         self._db = app_db
         self._live: dict[tuple[str, int], _Live] = {}
 
-    def start(self, story_id: str, story: StoryFile, move: Move, profile: Profile) -> None:
+    def start(
+        self,
+        story_id: str,
+        story: StoryFile,
+        move: Move,
+        profile: Profile,
+        helpers: Helpers = Helpers(),
+    ) -> None:
         key = (story_id, move.id)
         live = self._live[key] = _Live()
-        live.task = asyncio.create_task(self._run(story_id, story, move, profile, live))
+        live.task = asyncio.create_task(self._run(story_id, story, move, profile, helpers, live))
 
         def finished(_: asyncio.Task[None]) -> None:
             if live.result is None:  # cancelled before it could begin
@@ -152,8 +175,51 @@ class TurnRunner:
             else:
                 await changed.wait()
 
+    async def _plan(
+        self, story_id: str, profile: Profile, state: State, turns: list[Turn], move: Move
+    ) -> ScenePlan | None:
+        """Without a plan the story still goes on, so no problem here stops a turn."""
+        try:
+            async with asyncio.timeout(PLAN_SECONDS):
+                return await self._gateway.structured(
+                    plan_request(profile, state, turns, move),
+                    ScenePlan,
+                    story_id=story_id,
+                    move_id=move.id,
+                )
+        except (ModelError, TimeoutError) as error:
+            log.warning("A reply was written without a plan: %s", type(error).__name__)
+            return None
+
+    async def _check(
+        self, story_id: str, profile: Profile, state: State, move: Move, reply: str
+    ) -> tuple[str, list[Repair]]:
+        settings = read_settings(state.settings)
+        found = Findings()
+        try:
+            async with asyncio.timeout(CHECK_SECONDS):
+                found = await self._gateway.structured(
+                    check_request(profile, settings, move, reply),
+                    Findings,
+                    story_id=story_id,
+                    move_id=move.id,
+                )
+        except (ModelError, TimeoutError) as error:
+            log.warning("A reply was checked by code alone: %s", type(error).__name__)
+        except asyncio.CancelledError:
+            # The reply is whole by now, so stopping keeps it instead of throwing it away.
+            if task := asyncio.current_task():
+                task.uncancel()
+        return repair(reply, found, move)
+
     async def _run(
-        self, story_id: str, story: StoryFile, move: Move, profile: Profile, live: _Live
+        self,
+        story_id: str,
+        story: StoryFile,
+        move: Move,
+        profile: Profile,
+        helpers: Helpers,
+        live: _Live,
     ) -> None:
         started = time.monotonic()
         first_word_ms: int | None = None
@@ -162,12 +228,17 @@ class TurnRunner:
 
         def stop(status: Literal["interrupted", "failed"], problem: str) -> None:
             # A refusal, or text that breaks the fixed rule, never becomes part of the story.
-            text = "" if problem in ("refused", "fixed_rule") else live.text.strip()
+            text = "" if problem in ("refused", "fixed_rule", "unchecked") else live.text.strip()
             live.result = _stop(story, move, status, text, problem)
 
         try:
             state, turns = story.before(move)
             replaced = _earlier_reply(story, move)
+            plan = (
+                await self._plan(story_id, helpers.plan, state, turns, move)
+                if helpers.plan
+                else None
+            )
             prompt = narrate.build(
                 profile,
                 state,
@@ -175,6 +246,7 @@ class TurnRunner:
                 move,
                 earlier_reply=replaced,
                 attempt=len(story.versions()) if move.replaces else 0,
+                plan=plan.told() if plan else "",
             )
             last_save = started
             stream = self._gateway.stream(prompt.request, story_id=story_id, move_id=move.id)
@@ -207,13 +279,26 @@ class TurnRunner:
                 reply = narrate.finish_at_sentence(reply)
             if not reply:
                 raise ModelError("empty_reply")
-            live.result = TurnSaved(story.finish_move(move.id, reply, prompt.facts_given))
+            written = time.monotonic()
+            repairs: list[Repair] = []
+            if helpers.check:
+                reply, repairs = await self._check(story_id, helpers.check, state, move, reply)
+            live.result = TurnSaved(
+                story.finish_move(
+                    move.id,
+                    reply,
+                    prompt.facts_given,
+                    plan=plan.model_dump_json() if plan else None,
+                    repairs=repairs,
+                )
+            )
             self._db.add_timing(
                 story_id,
                 move.id,
                 profile.model or profile.id,
                 first_word_ms,
-                round((time.monotonic() - started) * 1000),
+                round((written - started) * 1000),
+                instructions_version(),
             )
         except asyncio.CancelledError as cancelled:
             if live.result is None:

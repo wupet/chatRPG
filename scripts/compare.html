@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Which reply is better?</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --page: light-dark(#ffffff, #18181a);
+        --side: light-dark(#f4f4f5, #202023);
+        --line: light-dark(#85858d, #7d7d86);
+        --ink: light-dark(#1c1c1f, #e8e8ea);
+        --muted: light-dark(#5d5d66, #a5a5ae);
+        --accent: light-dark(#3551c9, #a3b4ff);
+        --on-accent: light-dark(#ffffff, #141b3f);
+        --mine: light-dark(#e6eafb, #2d3454);
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        max-width: 76rem;
+        margin: 0 auto;
+        padding: 1.5rem 1.25rem 4rem;
+        background: var(--page);
+        color: var(--ink);
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      header,
+      nav,
+      .picks {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+      }
+      header {
+        justify-content: space-between;
+      }
+      h1 {
+        font-size: 1.25rem;
+      }
+      h2 {
+        margin-bottom: 0.5rem;
+        font-size: 1rem;
+      }
+      .story {
+        font: 1.09rem/1.6 Georgia, serif;
+        overflow-wrap: break-word;
+      }
+      .story p + p {
+        margin-top: 0.8em;
+      }
+      .before {
+        max-width: 44rem;
+        margin: 1.25rem auto 0;
+      }
+      details {
+        margin-bottom: 1rem;
+        color: var(--muted);
+      }
+      summary {
+        cursor: pointer;
+      }
+      .move {
+        width: fit-content;
+        max-width: 85%;
+        margin: 1rem 0 1rem auto;
+        padding: 0.6rem 1rem;
+        border-radius: 16px 16px 4px 16px;
+        background: var(--mine);
+        color: var(--ink);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .replies {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+        gap: 1rem;
+        margin: 1.5rem 0 1rem;
+      }
+      .replies section {
+        padding: 1.1rem 1.25rem;
+        border-radius: 10px;
+        background: var(--side);
+      }
+      .picks {
+        position: sticky;
+        bottom: 0;
+        justify-content: center;
+        padding: 0.75rem 0;
+        background: var(--page);
+      }
+      button {
+        min-height: 2.6rem;
+        padding: 0 1.1rem;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      label {
+        display: block;
+        max-width: 44rem;
+        margin: 0.5rem auto 1rem;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        margin-top: 0.35rem;
+        padding: 0.6rem 0.8rem;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: none;
+        color: inherit;
+        font: inherit;
+      }
+      nav {
+        justify-content: center;
+      }
+      #said {
+        min-height: 1.5rem;
+        color: var(--muted);
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Which reply would you rather get?</h1>
+      <span id="count"></span>
+    </header>
+    <main>
+      <div class="before">
+        <details>
+          <summary>The story before this</summary>
+          <div id="earlier"></div>
+        </details>
+        <div id="last" class="story"></div>
+        <p id="move" class="move"></p>
+      </div>
+      <div class="replies">
+        <section aria-labelledby="name-left">
+          <h2 id="name-left">Reply A</h2>
+          <div id="left" class="story"></div>
+        </section>
+        <section aria-labelledby="name-right">
+          <h2 id="name-right">Reply B</h2>
+          <div id="right" class="story"></div>
+        </section>
+      </div>
+      <div class="picks" role="group" aria-label="Your pick">
+        <button type="button" data-pick="left">A is better</button>
+        <button type="button" data-pick="tie">A tie</button>
+        <button type="button" data-pick="right">B is better</button>
+      </div>
+      <label>
+        A note, if you like
+        <textarea id="note" rows="2" maxlength="4000"></textarea>
+      </label>
+      <nav>
+        <button type="button" id="back">Back</button>
+        <button type="button" id="next">Next</button>
+      </nav>
+      <p id="said" role="status"></p>
+    </main>
+    <script>
+      const at = (id) => document.getElementById(id);
+      const picks = [...document.querySelectorAll("[data-pick]")];
+      let pairs = [];
+      let answers = {};
+      let now = 0;
+      let saving = Promise.resolve();
+
+      function fill(element, text) {
+        element.replaceChildren(
+          ...text.split(/\n\s*\n/).map((part) => {
+            const p = document.createElement("p");
+            p.textContent = part;
+            return p;
+          }),
+        );
+      }
+
+      function bubble(text) {
+        const p = document.createElement("p");
+        p.className = "move";
+        p.textContent = text;
+        return p;
+      }
+
+      const mine = () => answers[pairs[now].id] ?? { pick: null, note: "" };
+
+      function mark() {
+        for (const button of picks)
+          button.setAttribute("aria-pressed", String(button.dataset.pick === mine().pick));
+        const done = pairs.filter((pair) => answers[pair.id]?.pick).length;
+        at("count").textContent = `${now + 1} of ${pairs.length}, ${done} picked`;
+        at("said").textContent =
+          done === pairs.length ? "That was all of them. You can close this page." : "";
+      }
+
+      function show(index) {
+        now = index;
+        const pair = pairs[now];
+        const earlier = pair.before.slice(0, -1).flatMap((turn) => {
+          const reply = document.createElement("div");
+          reply.className = "story";
+          fill(reply, turn.reply);
+          return turn.move ? [bubble(turn.move), reply] : [reply];
+        });
+        const last = pair.before.at(-1);
+        if (last?.move) earlier.push(bubble(last.move));
+        at("earlier").replaceChildren(...earlier);
+        document.querySelector("details").hidden = earlier.length === 0;
+        document.querySelector("details").open = false;
+        fill(at("last"), last ? last.reply : pair.setting);
+        at("move").textContent = pair.move;
+        fill(at("left"), pair.left);
+        fill(at("right"), pair.right);
+        at("note").value = mine().note;
+        at("back").disabled = now === 0;
+        at("next").disabled = now === pairs.length - 1;
+        mark();
+        window.scrollTo(0, 0);
+      }
+
+      function keep(change) {
+        const { id } = pairs[now];
+        const before = mine();
+        const answer = { ...before, ...change };
+        if (JSON.stringify(answer) === JSON.stringify(mine())) return;
+        answers[id] = answer;
+        mark();
+        // One at a time, so that an older answer never lands on top of a newer one.
+        saving = saving.then(async () => {
+          try {
+            const sent = await fetch("/answer", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id, ...answer }),
+            });
+            if (!sent.ok) throw new Error();
+          } catch {
+            answers[id] = before;
+            mark();
+            at("said").textContent =
+              "That wasn’t saved. Start the comparison again, then pick once more.";
+          }
+        });
+      }
+
+      for (const button of picks)
+        button.addEventListener("click", () => keep({ pick: button.dataset.pick }));
+      at("note").addEventListener("change", () => keep({ note: at("note").value }));
+      at("back").addEventListener("click", () => show(now - 1));
+      at("next").addEventListener("click", () => show(now + 1));
+
+      fetch("/data")
+        .then((response) => response.json())
+        .then((data) => {
+          ({ pairs, answers } = data);
+          const open = pairs.findIndex((pair) => !answers[pair.id]?.pick);
+          show(open < 0 ? 0 : open);
+        });
+    </script>
+  </body>
+</html>

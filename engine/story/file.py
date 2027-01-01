@@ -7,15 +7,15 @@ are versions to switch between. Changing an earlier turn makes a branch instead.
 import json
 import re
 import sqlite3
-from collections.abc import Generator, Sequence
+from collections.abc import Collection, Generator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from ..settings import StorySettings, read_settings, setting_events
-from ..state.events import Event, UnknownEvent, dump_event, load_event
+from ..settings import StorySettings, drop_choices, read_settings, setting_events
+from ..state.events import Event, SettingChanged, UnknownEvent, dump_event, load_event
 from ..state.replay import State, replay
 from .schema import APPLICATION_ID, MIGRATIONS
 
@@ -60,6 +60,14 @@ class StoryInfo:
 
 
 @dataclass(frozen=True)
+class Repair:
+    """Words of a reply that were changed before it was saved."""
+
+    before: str
+    after: str
+
+
+@dataclass(frozen=True)
 class Turn:
     """A saved node with the move that led to it. The opening has no move."""
 
@@ -70,6 +78,9 @@ class Turn:
     created_at: str
     kind: MoveKind = "say"
     note: str = ""
+    plan: str | None = None
+    """What was planned for this reply, as JSON. It gives away what is coming."""
+    repairs: tuple[Repair, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -113,6 +124,8 @@ class StoryFile:
         self.path = path
         self._db = db
         self._states: dict[int, State] = {}  # nodes never change, so this can't go stale
+        self.dropped_choices: Collection[str] = ()
+        """Choices that this story's world asked once and doesn't anymore."""
 
     # Opening and closing
 
@@ -292,6 +305,11 @@ class StoryFile:
         )
         return [row[0] for row in rows]
 
+    def version_number(self, turn_id: int) -> int:
+        """Which version of its turn a reply is, counting from 1 among those that are left."""
+        versions = self._all_versions(turn_id)
+        return versions.index(turn_id) + 1 if turn_id in versions else 1
+
     def versions(self) -> list[int]:
         """The replies to switch between, oldest first. Only the newest turn can have several."""
         turn = self._current_turn()
@@ -332,15 +350,40 @@ class StoryFile:
                 SELECT n.id, n.parent_id, depth + 1 FROM nodes n JOIN path p ON n.id = p.parent_id
             )
             SELECT n.id, n.move_id, m.raw_input, n.reply_text, n.created_at,
-                   COALESCE(m.kind, 'say'), COALESCE(m.note, '')
+                   COALESCE(m.kind, 'say'), COALESCE(m.note, ''), n.plan, n.repairs
             FROM path JOIN nodes n ON n.id = path.id LEFT JOIN moves m ON m.id = n.move_id
             WHERE n.kind <> 'edit' ORDER BY depth DESC
             """,
             (self.head() if node_id is None else node_id,),
         )
-        return [Turn(*row) for row in rows]
+        return [
+            Turn(*row[:-1], repairs=tuple(Repair(**one) for one in json.loads(row[-1])))
+            for row in rows
+        ]
 
     def state(self, node_id: int | None = None) -> State:
+        state = self._recorded(node_id)
+        return replace(state, settings=drop_choices(state.settings, self.dropped_choices))
+
+    def _settings_changed(self, new: StorySettings, node_id: int | None = None) -> list[Event]:
+        """What to record after a node so that these settings hold.
+
+        A choice that was turned into a note on reading is recorded that way here. From then on the
+        note is the player's own, to change or remove.
+        """
+        recorded, now = self._recorded(node_id).settings, self.state(node_id).settings
+        changed = setting_events(new, read_settings(now))
+        if recorded == now or not changed:
+            return [*changed]
+        keys = {event.key for event in changed}
+        turned = [
+            SettingChanged(key=key, value=now[key])
+            for key in ("world_choices", "choices", "guidance")
+            if key not in keys
+        ]
+        return [*turned, *changed]
+
+    def _recorded(self, node_id: int | None = None) -> State:
         wanted = self.head() if node_id is None else node_id
         missing: list[int] = []
         at: int | None = wanted
@@ -449,7 +492,14 @@ class StoryFile:
             self._db.execute("DELETE FROM moves WHERE id = ?", (move_id,))
 
     def finish_move(
-        self, move_id: int, reply: str, facts_given: Sequence[str], events: Sequence[Event] = ()
+        self,
+        move_id: int,
+        reply: str,
+        facts_given: Sequence[str],
+        events: Sequence[Event] = (),
+        *,
+        plan: str | None = None,
+        repairs: Sequence[Repair] = (),
     ) -> Turn:
         """Save the reply, its events and the new current turn, all or nothing."""
         with self._transaction():
@@ -460,19 +510,36 @@ class StoryFile:
                 "UPDATE moves SET status = 'done', partial_reply = '' WHERE id = ?", (move_id,)
             )
             if move.replaces is None:
-                node = self._follow(move, reply, facts_given, events)
+                node = self._follow(move, reply, facts_given, events, plan, repairs)
             else:
-                node = self._write_again(move, move.replaces, reply, facts_given, events)
+                node = self._write_again(
+                    move, move.replaces, reply, facts_given, events, plan, repairs
+                )
         return self.turns(node)[-1]
 
     def _follow(
-        self, move: Move, reply: str, facts_given: Sequence[str], events: Sequence[Event]
+        self,
+        move: Move,
+        reply: str,
+        facts_given: Sequence[str],
+        events: Sequence[Event],
+        plan: str | None,
+        repairs: Sequence[Repair],
     ) -> int:
         branch = self.branch()
         if branch.head != move.parent_id:
             raise StoryMovedOn
         followed = self._current_turn()
-        node = self._add_node(move.parent_id, "turn", move.id, reply, facts_given, events)
+        node = self._add_node(
+            move.parent_id,
+            "turn",
+            move.id,
+            reply,
+            facts_given,
+            events,
+            plan=plan,
+            repairs=repairs,
+        )
         self._move_on(branch, node)
         self._drop_unchosen(followed)
         return node
@@ -499,11 +566,13 @@ class StoryFile:
         reply: str,
         facts_given: Sequence[str],
         events: Sequence[Event],
+        plan: str | None,
+        repairs: Sequence[Repair],
     ) -> int:
         branch = self.branch()
         if target not in self.path_to(branch.head):
             raise StoryMovedOn
-        carried = setting_events(self.settings(), self.settings(move.parent_id))
+        carried = self._settings_changed(self.settings(), move.parent_id)
         followed = self._is_followed(target)
         node = self._add_node(
             move.parent_id,
@@ -513,6 +582,8 @@ class StoryFile:
             facts_given,
             [*carried, *events],
             version_of=None if followed else self._first_version(target),
+            plan=plan,
+            repairs=repairs,
         )
         if followed:
             self._point(branch.id, branch.tip, branch.tip)  # the original stays whole
@@ -595,7 +666,7 @@ class StoryFile:
             settings = self.settings()
             newest = max([turn_id, *self._below(turn_id)])  # with the changes made after it
             self._point(self.branch().id, newest, newest)
-            self._edit(setting_events(settings, self.settings(newest)))
+            self._edit(self._settings_changed(settings, newest))
 
     def choose_branch(self, branch_id: int) -> None:
         with self._transaction():
@@ -619,7 +690,7 @@ class StoryFile:
         """Saved as a step of its own, so that undo covers it."""
         with self._transaction():
             self._start(expected_head)
-            self._edit(setting_events(settings, self.settings()))
+            self._edit(self._settings_changed(settings))
 
     def _edit(self, events: Sequence[Event]) -> None:
         """A step without a turn, on top of the current one. Anything undone stays reachable."""
@@ -660,7 +731,7 @@ class StoryFile:
             if changed.rowcount != 1:
                 raise NothingThere("That suggestion was already settled.")
             if settings:
-                self._edit(setting_events(settings, self.settings()))
+                self._edit(self._settings_changed(settings))
 
     def _add_node(
         self,
@@ -671,11 +742,16 @@ class StoryFile:
         facts_given: Sequence[str],
         events: Sequence[Event],
         version_of: int | None = None,
+        plan: str | None = None,
+        repairs: Sequence[Repair] = (),
     ) -> int:
         cursor = self._db.execute(
             "INSERT INTO nodes (parent_id, kind, move_id, reply_text, facts_given, created_at, "
-            "version_of) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (parent_id, kind, move_id, reply, json.dumps(list(facts_given)), now(), version_of),
+            "version_of, plan, repairs) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                *(parent_id, kind, move_id, reply, json.dumps(list(facts_given)), now()),
+                *(version_of, plan, json.dumps([asdict(one) for one in repairs])),
+            ),
         )
         node_id = cursor.lastrowid
         assert node_id is not None

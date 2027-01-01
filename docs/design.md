@@ -12,6 +12,11 @@ A self-hosted, text-only engine for roleplay and storytelling in any genre. Char
 
 One rule is fixed, and it is the only exception to the second principle: **no sexual content involving minors**, in any world, mode or model. No setting, tag, world or message can turn it off.
 
+- **Allowed:** a character who is clearly an adult in body, behavior and life, and happens to look young for their age.
+- **Never:** sexual content involving anyone under 18, or anyone presented as a child in body or behavior, whatever age is claimed. This includes making childlike traits the sexual focus.
+- **If it's unclear,** the sexual content isn't written.
+- **How it is enforced:** the rule goes with every call. A few unmistakable terms are blocked by code. Any other match on words only leads to a quick model check of who the sexual content involves, before the text is sent, saved or shown. If that check fails or is unsure, the text is blocked.
+
 ## How one turn works
 
 The story database holds facts, beliefs, secrets and plans, each tied to the turn that created it. Steps run in this order:
@@ -21,18 +26,31 @@ The story database holds facts, beliefs, secrets and plans, each tied to the tur
 3. **Roll (code).** Apply item approval and world hardness to the player's input, then draw a random number and decide the result.
 4. **Reveal (model, then code).** Only when a clue could surface. The model sees the secrets but can only answer with clue IDs, and code checks each one.
 5. **Characters decide (model).** Each sees only their own beliefs and what they perceived, read from the database, then picks a move.
-6. **Narrate (model).** Gets results, visible moves and clues, but never the secrets behind them. The text streams as it is written.
+6. **Plan the scene, then narrate (models).** Planning is optional help, off unless a model tested as needing it. A cheap call picks the thread to move forward, what changes because of the move, what each person present wants and what the player needs to know. It prefers what is already open to anything new. The narrator then gets results, visible moves and clues, but never the secrets behind them. The text streams as it is written.
 7. **Extract (model).** List new facts, claims, changed beliefs and time passed, as structured data.
-8. **Check and save (code, then model).** Catch contradictions, fastest checks first, then save the turn to the database. On a conflict, go back to step 6 to repair the text.
+8. **Check and save (code, then model).** Repair lines that speak or decide for the player. Catch contradictions, fastest checks first, then save the turn to the database. On a conflict, go back to step 6 to repair the text.
 9. **World moves (code and model).** When time passes, advance hidden plans, threats and absent characters.
 
-- **Model use:** a simple turn takes 4 model calls: judge, narrate, extract and check. Reveal, each deciding character and world moves add one each when they run. Use a strong model for steps 5 and 6, and a small, cheap one for the rest.
+- **Model use:** a simple turn takes 4 model calls: judge, narrate, extract and check. The scene plan, reveal, each deciding character and world moves add one each when they run. Use a strong model for steps 5 and 6, and a small, cheap one for the rest.
 - **Limits:** at most 2 or 3 characters decide per turn. Others react in the narration.
 - **Skipping steps:** step 3 draws nothing when nothing is uncertain, step 4 is skipped when no clue is possible, and step 9 when no time has passed.
 - **Models propose, code decides.** Nothing a model returns is saved until code has validated it.
 - **Nothing is final until the player moves on.** Every reply is saved at once, so closing the app loses nothing. Regenerated replies are kept as versions to switch between, and only the selected one affects the story. Saving the next turn deletes the others.
 - **Changing an older turn makes a branch.** The original and everything after it stay as they were.
 - **Every job has its own model setting.** Local servers and paid APIs both connect through the OpenAI-compatible format. Optional steps can also be switched off per model, since structure that helps a weak model can slow down a strong one.
+
+## Three layers, so that no model is special
+
+The engine must not become tuned to one model by accident. Everything that shapes a reply belongs to one of three layers.
+
+| Layer | Holds | Rule |
+| --- | --- | --- |
+| Universal | State, rules, checks and the core writing instructions | The same for every model |
+| Optional help | Steps such as the scene plan and the reply check | On for a model because a test showed that it needs them, never because of its name or a strength label. The player can switch each one. |
+| Model profile | Sampling, reasoning, output format, price, host and any special wording | One small data file per model in `engine/models/known/` |
+
+- **No model names in engine logic.** A test looks for them. A model without a profile works with safe defaults: no sampling settings, nothing that a host might not support, the check on and the plan off.
+- **A change becomes a universal default** only if it helps overall and doesn't clearly hurt any of the three test models. If it helps only one, it goes in that model's profile, with a short note on why and which test showed it.
 
 ## Input format
 
@@ -57,7 +75,7 @@ The markup also decides who can perceive what, so it feeds the belief system dir
 
 **The out-of-character chat** can change settings, edit facts, steer the story or answer questions. It avoids spoilers unless they are switched on, and shows each change before making it.
 
-**Writing controls:** regenerate with a note, switch versions, reroll (story mode), continue, edit, undo, branch, and “write my part”, which offers 3 drafts and puts the chosen one in the input box.
+**Writing controls:** regenerate with a note, switch versions, reroll (story mode), continue, edit, undo, branch, and “help me write”. With an empty box it offers different moves, and with text in the box it writes that out more fully, keeping its meaning, decisions and dialogue. The result goes into the box and is never sent by itself.
 
 **Word lookup.** Select a word or phrase in the story for a short explanation that fits the scene. It runs only when asked, knows only the story up to that turn, and never becomes part of the story.
 
@@ -80,7 +98,7 @@ When a character hears a claim, they accept, doubt or reject it based on trust a
 
 The engine tracks what your character believes too, including what they have wrong.
 
-- **“Write my part” uses only those beliefs.** The model writing your side never receives the truth, so a draft can’t give away a twist.
+- **“Help me write” uses only those beliefs.** The model writing your side never receives the truth, so a draft can’t give away a twist.
 - **Wrong beliefs aren’t marked.** The panel lists what your character believes. That one of them is false shows only with spoilers on.
 - **You stay in charge.** You can edit any belief, and nothing stops you from acting on something your character doesn’t know.
 
@@ -189,7 +207,6 @@ Roleplay and story mode are presets over the same switches, and players can save
 | Ignored threats | Grow | Off |
 | Interruptions | Sometimes | Rarely |
 | Player overrides | Follow world hardness, then obeyed | Always obeyed |
-| Who controls your character | Only you | You or the AI |
 
 ## Settings and session zero
 
@@ -206,18 +223,27 @@ These are story settings, so they follow branches and undo. A world suggests the
 
 | Setting | Choices |
 | --- | --- |
-| Your character | Strict: only what I wrote happens. Expand what I wrote (default): my stated actions play out in detail, and nothing else is added. Free: small actions and lines are added, and big decisions stay mine. |
 | Reply length | Shorter, fits the moment (default), longer. It shifts a tendency and never fixes a word count. |
 | Description | Lighter, balanced (default), richer |
+| Inner voice | Off, light (default), rich. What the character notices, remembers or physically feels. Never decisions, opinions, dialogue or major emotions. |
+| Your character | Who they are: name, description, abilities, personality, goals, background and way of speaking. All optional. The narrator always gets it. |
 | Genres and tags | See below |
-| The world's own choices | For example, how strong the hero is compared to everyone else |
-| Notes for the narrator | Anything else, in the player's words |
+| The world's own choices | For example, how much a mystery points out |
+| Notes for the storyteller | Anything else, in plain words. They start with the author's notes, and the player can change or remove any of them. |
+
+**What the player already wrote isn't told again.** The narrator adds what a move left out: skipped details, a failed action, a surprise, or an experience the player only named, such as "I stroll through the park". If the move is already detailed and nothing unexpected happens, the reply goes on from after it. The narrator never decides, speaks or invents major feelings for the player's character. This replaces the setting for control over the character, and the reply check stays.
+
+**Clear is the default.** Everyday words and complete sentences. Unusual words are rare unless the story or its author calls for them.
+
+**When wishes disagree,** the player's notes win over the author's, and both win over genres and tags.
+
+**Characters are reusable.** The player keeps a library of their own, and one of them can start every new story. A world can offer ready-made ones. A story gets its own copy, so changing it there never changes the original. How powerful the hero is comes from the character, the world's facts and the notes, and not from a setting.
 
 ## Genres
 
 The engine itself knows nothing about magic, swords or spaceships. All of that lives in a **world pack**, a folder people can edit and share.
 
-**Genres and tags.** Each world has one main genre, optional further genres, and tags such as Isekai or Slow burn. The main genre sets the overall feel and the rest add flavor. They nudge the prose and events and are never hard rules: a comedy can have serious moments, and a romance can be funny. The narrator receives a short plain meaning for each, and the author's note on how to blend them and how far to go. The meanings are data (`packs/genres.yaml`, `packs/tags.yaml`), and worlds and players can add their own or change one.
+**Genres and tags.** Each world has one main genre, optional further genres, and tags. A tag can be about anything useful: a trope, theme, setting, tone or pacing. It can say which with an optional type. The main genre sets the overall feel and the rest add flavor. They nudge the prose and events and are never hard rules: a comedy can have serious moments, and a romance can be funny. The narrator receives a short plain meaning for each, and the author's note on how to blend them and how far to go. The meanings are data (`packs/genres.yaml`, `packs/tags.yaml`), and worlds and players can add their own or change one.
 
 **Choices.** A world can ask its own questions at the start, each with a list of answers and what each answer tells the narrator. Nothing else in the world may force one of them.
 
@@ -227,7 +253,7 @@ A world pack holds:
 - Characters, each with a voice, wants, opinions and an attitude toward the player, and later their beliefs and relationships
 - Things to track, such as gold, sanity, fuel or reputation
 - Tone, writing style and opening scene
-- Suggested settings
+- Suggested settings, notes for the storyteller and ready-made characters to play
 
 Build two packs from the start: an isekai comedy with an overpowered hero, and a modern murder mystery. If the mystery needs an engine change, something specific to the other world has leaked in. A mystery is also the hardest test of secrets and beliefs.
 
@@ -295,11 +321,36 @@ Each milestone is done when its test passes. Claude Code receives them as three 
 
 Long-term memory search arrives with milestone 3, once stories are long enough to need it.
 
-**Left out for now:** voice, blind model comparison, loose-thread tracker, maps, multiplayer and plugins.
+**Left out for now:** voice, blind model comparison, maps, multiplayer and plugins.
 
 ## Agreed for later
 
 None of this is built yet, and none of it belongs to the checkpoint that comes next.
+
+**Session zero** can also help write the character, world facts, tags and notes, not only settings.
+
+**What the player claims** (checkpoint 3). Item approval is no longer separate. One rule covers anything the player claims to have, know, be able to do or be connected to, judged against the character, the world and the notes.
+
+| The claim is | What happens |
+| --- | --- |
+| New, and ordinary for this character | Accepted |
+| New, and a significant advantage | Story mode accepts it. Roleplay mode asks: had it all along, try without it, or change the move. |
+| Against recorded facts | World hardness decides |
+
+- In story mode the player always wins in the end. In roleplay mode the attempt can fail.
+- Until modes arrive in checkpoint 4, story mode's behavior applies.
+- A conflict with a hidden fact is never revealed.
+
+**Ages as facts** (checkpoint 3). They are recorded, and the rule on minors uses them.
+
+**Story threads** (unscheduled). Track the open questions, promises, threats and goals a reader would expect to matter. Color isn't a thread.
+
+- The more threads are open, the harder it is to start one.
+- Pay off threads the player returns to, let ignored ones fade, and merge them when that fits what has been shown. Never force the player back.
+- The player can pin or drop the ones their character knows about.
+- The scene plan gets another try once tracked facts and threads exist.
+
+**Endings** (unscheduled). Stories are endless by default. A switch starts an ending, and can be turned off again. The player chooses roughly how long it takes, and it never rushes. Afterward they can write an epilogue, continue or branch.
 
 **Filters and sorting** for worlds and chats, including clicking a tag to filter by it.
 

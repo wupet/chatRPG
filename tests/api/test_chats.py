@@ -21,7 +21,10 @@ MODEL = "deepseek-v4.1-flash"
 def calls(data: DataFolder) -> list[Any]:
     db = sqlite3.connect(data.app_db)
     try:
-        sql = "SELECT story_id, prompt, reply, cost_usd, tokens_in FROM calls ORDER BY id"
+        sql = (
+            "SELECT story_id, prompt, reply, cost_usd, tokens_in FROM calls "
+            "WHERE job = 'narrator' ORDER BY id"
+        )
         return db.execute(sql).fetchall()
     finally:
         db.close()
@@ -188,7 +191,7 @@ def test_chats_from_checkpoint_1b_still_open_play_and_branch(
     url = "/api/stories/grass-and-paperwork"
     before = client.get(url).json()
     assert (before["model"], len(before["turns"]), before["undo"]) == (MODEL, 4, "turn")
-    assert (before["settings"]["player_control"], before["choices"]) == ("expand", [])
+    assert (before["settings"]["inner_voice"], before["choices"]) == ("light", [])
     assert client.get(f"{url}/asides").json() == []
     assert play(client, "grass-and-paperwork", "I knock.")["type"] == "saved"
     assert before["turns"][1]["reply"] in [m.content for m in paid.requests[-1].messages]
@@ -217,6 +220,99 @@ def test_chats_from_checkpoint_1b_still_open_play_and_branch(
     client.post(f"/api/stories/the-last-lot/moves/{move_id}/retry")
     client.get(f"/api/stories/the-last-lot/moves/{move_id}/stream")
     assert len(client.get("/api/stories/the-last-lot").json()["turns"]) == len(lot["turns"]) + 1
+
+
+def test_chats_from_checkpoint_2_still_open_play_and_branch(
+    data: DataFolder, start_app: StartApp, paid: ScriptedClient
+) -> None:
+    shutil.copytree(OLD.with_name("checkpoint-2"), data.root)
+    client = start_app()
+    listed = client.get("/api/stories").json()
+    assert {story["id"] for story in listed} == {"the-undone-errand", "the-last-lot"}
+    assert all(story["problem"] is None for story in listed)
+    [draft] = [j for j in client.get("/api/settings").json()["jobs"] if j["id"] == "draft"]
+    assert draft["model"] == "gemma-4-31b"
+
+    url = "/api/stories/the-undone-errand"
+    before = client.get(url).json()
+    assert [t["input"] for t in before["turns"][-2:]] == ["I look at the crack.", "I stay."]
+    assert before["turns"][-1]["note"] == "Warmer."
+    assert (len(before["versions"]), len(before["branches"])) == (2, 2)
+    assert all(turn["repairs"] == [] for turn in before["turns"])
+    # Strict meant nothing from inside the character, so it still does.
+    settings = before["settings"]
+    assert settings["inner_voice"] == "off" and "player_control" not in settings
+    assert settings["length"] == "shorter"
+    assert set(settings["character"].values()) == {""}
+
+    client.patch("/api/settings", json={"spoilers": True})
+    old_plan = client.get(f"{url}/turns/{before['turns'][-1]['id']}/plan").json()
+    assert old_plan["thread"] == ""
+
+    def step(path: str, **body: Any) -> Any:
+        head = client.get(url).json()["head"]
+        answer = client.post(f"{url}/{path}", json={"expected_turn": head, **body})
+        assert answer.status_code < 300, answer.text
+        return answer.json()
+
+    move = step("moves", text="I knock.")
+    client.get(f"{url}/moves/{move['id']}/stream")
+    after = client.get(url).json()
+    assert [t["id"] for t in after["turns"][:-1]] == [t["id"] for t in before["turns"]]
+    step("undo")
+    client.post(f"{url}/branches/{before['branches'][1]['id']}/open")
+    assert client.get(url).json()["turns"][-1]["input"] == "I go home."
+
+
+def test_chats_from_checkpoint_2b_keep_what_the_player_chose(
+    data: DataFolder, start_app: StartApp, paid: ScriptedClient
+) -> None:
+    """Its world asked how strong the hero is. That is now a line in the chat's own notes."""
+    shutil.copytree(OLD.with_name("checkpoint-2b"), data.root)
+    client = start_app()
+    listed = client.get("/api/stories").json()
+    assert {story["id"] for story in listed} == {"the-second-errand", "the-last-lot"}
+    assert all(story["problem"] is None for story in listed)
+
+    url = "/api/stories/the-second-errand"
+    before = client.get(url).json()
+    settings = before["settings"]
+    assert (before["choices"], settings["choices"]) == ([], {})
+    mine, converted = settings["guidance"].splitlines()
+    assert mine == "More rain."
+    assert "There are real equals" in converted
+    assert settings["character"]["personality"] == "Easily flustered."
+    assert (settings["character"]["name"], settings["length"]) == ("", "shorter")
+    assert settings["inner_voice"] == "light"  # a setting of its own by then
+
+    def step(path: str, method: str = "POST", **body: Any) -> Any:
+        head = client.get(url).json()["head"]
+        answer = client.request(method, f"{url}/{path}", json={"expected_turn": head, **body})
+        assert answer.status_code < 300, answer.text
+        return answer.json()
+
+    move = step("moves", text="I knock.")
+    client.get(f"{url}/moves/{move['id']}/stream")
+    after = client.get(url).json()
+    assert [t["id"] for t in after["turns"][:-1]] == [t["id"] for t in before["turns"]]
+    assert converted in paid.requests[-1].messages[0].content
+
+    # The suggestion that was still open holds settings that are gone. The rest of it still works.
+    offer = next(one for one in client.get(f"{url}/asides").json() if one["changes"])
+    assert {change["name"] for change in offer["changes"]} == {"Reply length"}
+    assert step(f"asides/{offer['id']}", accept=True)["settings"]["length"] == "longer"
+    assert step("undo")["settings"] == settings
+
+    # The line can be taken out like any other, and doesn't come back.
+    assert (
+        step("settings", "PUT", settings={**settings, "guidance": mine})["settings"]["guidance"]
+        == mine
+    )
+    client = start_app()
+    assert client.get(url).json()["settings"]["guidance"] == mine
+    assert step("undo")["settings"] == settings
+    client.post(f"{url}/branches/{before['branches'][-1]['id']}/open")
+    assert client.get(url).status_code == 200
 
 
 def test_a_read_only_chat_can_be_deleted(start_app: StartApp, data: DataFolder) -> None:

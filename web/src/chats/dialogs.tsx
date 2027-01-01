@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { api, problemOf, type Problem } from "../api";
+import { forgetDraft } from "../story/drafts";
 import { Dialog } from "../ui/Dialog";
 import { Notice } from "../ui/Notice";
 
@@ -58,9 +59,7 @@ export function RenameDialog({ chat, onClose, onDone }: Props) {
               type="button"
               className="link suggest"
               disabled={busy}
-              onClick={() =>
-                void run(async () => setTitle((await api.suggestName(chat.id)).name))
-              }
+              onClick={() => void run(async () => setTitle((await api.suggestName(chat.id)).name))}
             >
               Suggest a name
             </button>
@@ -99,7 +98,7 @@ export function DeleteDialog({ chat, onClose, onDone }: Props) {
             setBusy(true);
             api.deleteStory(chat.id).then(
               () => {
-                localStorage.removeItem(`draft:${chat.id}`);
+                forgetDraft(chat.id);
                 onDone(chat.title);
               },
               (error: unknown) => {

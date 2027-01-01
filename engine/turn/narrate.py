@@ -8,7 +8,13 @@ from ..markup import parse
 from ..models.adapter import Message, ModelRequest
 from ..models.profiles import Profile
 from ..paths import PROMPTS
-from ..settings import StorySettings, built_in, offered_choices, read_settings
+from ..settings import (
+    StorySettings,
+    built_in,
+    notes_by_author,
+    offered_choices,
+    read_settings,
+)
 from ..state.replay import State
 from ..story.file import Move, MoveKind, Turn
 
@@ -21,14 +27,6 @@ CONTINUE = (
     "[The player does nothing new and wants the story to go on. Carry the scene forward from "
     "exactly where it stopped, and let the other characters or the situation move it.]"
 )
-
-# Said last, because models follow what they read last most closely.
-_REMINDERS = {
-    "strict": "The player's character does and says only what is written above.",
-    "expand": "Show the actions above playing out, but add no decision, line, feeling or new "
-    "action for the player's character.",
-    "free": "Leave every decision that matters to the player.",
-}
 
 
 @dataclass(frozen=True)
@@ -45,6 +43,7 @@ def build(
     *,
     earlier_reply: str = "",
     attempt: int = 0,
+    plan: str = "",
 ) -> NarratorPrompt:
     """`earlier_reply` is the version being replaced, given only when a note refers to it."""
     facts = state.visible_details()
@@ -68,8 +67,12 @@ def build(
             f"same moment, as if the first had never been written. Their note: {move.note}]"
         )
     settings = read_settings(state.settings)
-    reminder = _REMINDERS[settings.player_control]
-    note = f"{_moment(move, settings)} {reminder} {_ALWAYS}"
+    who = f'"You" are {settings.character.name}.' if settings.character.name else ""
+    note = " ".join(
+        part for part in (who, _moment(move, settings), _ALWAYS, profile.wording) if part
+    )
+    if plan:
+        note = f"{_PLAN}\n{plan}\n\n{note}"
     messages.append(Message("user", f"{asked}\n\n[For the narrator: {note}]"))
     return NarratorPrompt(
         ModelRequest(job="narrator", profile=profile, messages=tuple(messages), attempt=attempt),
@@ -77,47 +80,123 @@ def build(
     )
 
 
-_ALWAYS = "Use at most one comparison (like, as if, the way a...) in the whole reply."
+_PLAN = (
+    "The plan for this reply follows. Write the scene that it describes, in your own way. The "
+    "reader never sees it, so make sure that what matters in it is on the page, and don't quote it."
+)
+# Said last, because models follow what they read last most closely.
+_ALWAYS = (
+    "Tell it the way a good storyteller would tell it aloud to a friend, in everyday words and "
+    "complete sentences. End where the player can answer or act."
+)
 _QUICK_WORDS = 40
+_BRIEF_WORDS = 15
 
 
 def _moment(move: Move, settings: StorySettings) -> str:
-    """What code can tell about the size of a move. It shifts the length and never fixes it."""
+    """What code can tell about the size of a move. It shifts the reply and never fixes it."""
+    if move.kind == "continue":
+        return ""
     segments = [one for one in parse(move.raw_input) if one.text.strip()]
     told = [one for one in segments if one.kind != "context"]
-    talk = bool(told) and all(one.kind == "speech" for one in told)
-    if talk and sum(len(one.text.split()) for one in told) <= _QUICK_WORDS:
+    size = sum(len(one.text.split()) for one in told)
+    if told and all(one.kind == "speech" for one in told) and size <= _QUICK_WORDS:
         if settings.length == "longer":
-            return "This is talk, so let the conversation carry the reply."
+            return (
+                "This is talk, so begin with the answer, and let the conversation carry the reply."
+            )
         return (
-            "This is quick talk, so answer it with talk: a few lines, well under 120 words, "
-            "unless it sets off something big."
+            "This is quick talk, so begin with the answer and keep it to a few lines, well "
+            "under 120 words, unless it sets off something big."
+        )
+    if size <= _BRIEF_WORDS:
+        return (
+            "This move is brief. Fill in what it leaves out, from who the character is and what is "
+            "already going on, and give it a clear and fairly short answer."
         )
     return (
-        "If the move has several parts, go through all of them in order. If it leads somewhere "
-        "new, let the reader arrive there first."
+        "The reader has just read this move. Open with what somebody else does or says because of "
+        "it, or with what it changes, and tell only the parts that it skips."
     )
 
 
 def system_prompt(state: State) -> str:
     settings = read_settings(state.settings)
     facts = "\n".join(f"- {fact.text}" for fact in state.visible_details())
+    authors, mine = notes_by_author(state.settings)
 
     def told(choice_id: str) -> str:
         chosen: str = getattr(settings, choice_id)
         return built_in()[choice_id].option(chosen).narrator
 
     return Template((PROMPTS / "narrator.md").read_text("utf-8")).substitute(
-        player_control=told("player_control"),
+        character=about_the_player(settings),
+        inner_voice=told("inner_voice"),
+        examples=(PROMPTS / "examples.md").read_text("utf-8").strip(),
         length=told("length"),
         description=told("description"),
         genre=_genre(settings, state.settings.get("tone", "")),
         choices=_choices(settings, state),
-        guidance=_section("What the player asked for", settings.guidance),
+        authors_notes=_section("Notes from the world's author", authors),
+        guidance=_section("What the player asked for", mine and f"{_MINE}\n{mine}"),
         style=state.settings.get("style", ""),
         characters=_characters(state),
         facts=facts or "- None recorded yet.",
     )
+
+
+_MINE = (
+    "These are the player's own notes. Where they differ from the author's notes, the tags, the "
+    "style or the description, these count."
+)
+
+
+def about_the_player(settings: StorySettings) -> str:
+    """Always says something, so that no job ever has to guess who the player is."""
+    told = settings.character.told()
+    if not told:
+        return (
+            "The player hasn't described their character. Take who they are only from the facts "
+            "about them and from what the story has shown, and make nothing up about their past."
+        )
+    return (
+        f"{told}\nThis is who they are in this story, along with what the facts say about their "
+        "part in it. Use it for what they would notice and what they are able to do. Other people "
+        "know only what has shown, so nobody knows their name before they have heard it. Where "
+        'these notes don\'t say how to refer to them, other people say "they".'
+    )
+
+
+def about_the_story(state: State) -> str:
+    """The world, its people and the player's choices, for the job that plans the reply."""
+    settings = read_settings(state.settings)
+    authors, mine = notes_by_author(state.settings)
+    facts = "\n".join(f"- {fact.text}" for fact in state.visible_details())
+    return "".join(
+        (
+            _genre(settings, state.settings.get("tone", "")),
+            _choices(settings, state),
+            _section("Notes from the world's author", authors),
+            _section("What the player asked for", mine and f"{_MINE}\n{mine}"),
+            _section("The player's character", about_the_player(settings)),
+            _characters(state),
+            _section("What was true when the story began", facts),
+        )
+    )
+
+
+def story_so_far(turns: Sequence[Turn], limit: int) -> str:
+    """The newest part of the story, as the player reads it."""
+    parts: list[str] = []
+    size = 0
+    for turn in reversed(turns):
+        mine = f"[The player's move] {turn.player_input}\n\n" if turn.player_input else ""
+        part = mine + turn.reply
+        size += len(part)
+        if parts and size > limit:
+            break
+        parts.insert(0, part)
+    return "\n\n".join(parts)
 
 
 def _section(title: str, body: str) -> str:
@@ -132,8 +211,11 @@ def _genre(settings: StorySettings, tone: str) -> str:
         lines.append("With some of:")
         lines += [f"- {one.name}. {one.meaning}" for one in settings.more_genres]
     if settings.tags:
-        lines.append("Flavors:")
-        lines += [f"- {one.name}. {one.meaning}" for one in settings.tags]
+        lines.append("Tags:")
+        lines += [
+            f"- {one.name}{f' ({one.type})' if one.type else ''}. {one.meaning}"
+            for one in settings.tags
+        ]
     if tone:
         lines.append(f"Tone: {tone}")
     if settings.blend:

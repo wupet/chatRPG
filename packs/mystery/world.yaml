@@ -1,6 +1,6 @@
 id: mystery
 name: The Last Lot
-version: "2"
+version: "4"
 summary: An auctioneer dies minutes before the sale. Nobody has left the building, and everyone wanted something in the catalogue.
 author: The engine's authors
 license: AGPL-3.0
@@ -17,6 +17,9 @@ description: |
 tone: Cool, observant and dry. A fair puzzle, with more conversation than danger.
 content_notes: [Murder, A body described without gore, Family conflict, Money troubles]
 suggested_settings: { play_style: roleplay, world_rules: hard, chance: true }
+notes: |
+  Let a conversation run its course before somebody interrupts it.
+  Keep to the people who are already in the building, and say who somebody is when they first speak.
 choices:
   - id: pointers
     name: How much should the story point things out?

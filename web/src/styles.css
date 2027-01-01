@@ -686,6 +686,29 @@ h2 {
 .note {
   margin-top: var(--s3);
 }
+.behind {
+  margin-top: var(--s3);
+  color: var(--muted);
+  font-size: var(--small);
+}
+.behind summary {
+  font-weight: 500;
+}
+.behind li + li,
+.behind dd + dt {
+  margin-top: var(--s2);
+}
+.behind dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+.behind dd {
+  margin: 0;
+}
+.behind ins {
+  color: var(--ink);
+  text-decoration: none;
+}
 .turn-tools,
 .versions,
 .note-form,
@@ -694,9 +717,34 @@ h2 {
   flex-wrap: wrap;
   align-items: center;
 }
+.reply-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: var(--s2) 0 0 -0.6rem;
+}
+/* An older reply has nothing else here, so the flag sits in the gap before the next move. */
+.turn:not(.latest) .reply-foot {
+  margin-bottom: calc(-1 * var(--s5));
+}
 .turn-tools {
   gap: var(--s1);
-  margin: var(--s4) 0 0 -0.6rem;
+}
+.flag {
+  color: var(--muted);
+}
+.flag.is-flagged {
+  color: var(--accent);
+}
+.flag.is-flagged .icon {
+  fill: currentColor;
+}
+.flag-form {
+  flex-basis: 100%;
+  padding-left: 0.6rem;
+}
+.turn:not(.latest) .reply-foot:has(.flag-form) {
+  margin-bottom: 0;
 }
 .versions {
   color: var(--muted);
@@ -881,9 +929,15 @@ h2 {
 .branch-chip {
   max-width: 12rem;
 }
-.put-back {
+.helped {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s4);
   margin: 0 1rem;
   font-size: var(--small);
+}
+.composer > .notice {
+  margin: 0 var(--s3);
 }
 .send {
   margin-left: auto;
@@ -989,8 +1043,7 @@ h2 {
 
 /* How a story is told */
 
-.form-part + .form-part,
-.world-choices + details {
+.form-part + .form-part {
   margin-top: var(--s5);
 }
 .form-part > :is(legend, label:not(.choice)) {
@@ -1000,6 +1053,35 @@ h2 {
 .form-part textarea {
   margin-top: var(--s2);
   resize: vertical;
+}
+/* The summary above it says the same. */
+details > .character > legend {
+  display: none;
+}
+.character > .form-part {
+  margin-top: var(--s4);
+}
+.world-choices + details,
+.before-start details + details {
+  margin-top: var(--s3);
+}
+.helpers {
+  width: 100%;
+  margin-top: var(--s3);
+  border-collapse: collapse;
+}
+.helpers :is(th, td) {
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.helpers th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+.helpers input {
+  width: 1.15rem;
+  height: 1.15rem;
 }
 .labels {
   margin-top: var(--s2);
@@ -1029,6 +1111,48 @@ h2 {
 .labels textarea:focus {
   border-bottom-color: var(--accent);
   color: var(--ink);
+}
+.labels .label-type {
+  width: 9rem;
+  margin-left: var(--s2);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed var(--line);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875em;
+}
+.labels .label-type:focus {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+}
+.start-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+.start-from .field {
+  width: auto;
+  max-width: 100%;
+}
+.personas {
+  max-width: 40rem;
+  margin-top: var(--s4);
+}
+.personas li {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--line);
+}
+.persona-tools {
+  display: flex;
+  flex: none;
+  gap: var(--s3);
 }
 .add-label {
   display: flex;
@@ -1091,7 +1215,7 @@ details .setting {
   flex: 0 1 15rem;
   min-width: 9rem;
 }
-input:is([type="range"], [type="radio"]) {
+input:is([type="range"], [type="radio"], [type="checkbox"]) {
   accent-color: var(--accent);
 }
 .segments {

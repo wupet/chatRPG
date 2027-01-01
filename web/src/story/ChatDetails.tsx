@@ -118,7 +118,7 @@ export function ChatModel({ model, onChoose }: { model: string; onChoose: (id: s
         }}
       >
         <span className="visually-hidden">Model: </span>
-        <span className="chip-text">{chosen?.label ?? "Model"}</span>
+        <span className="chip-text">{chosen?.label ?? model}</span>
         {keyNeeded && <span className="needs-key">needs a key</span>}
         <Icon name="down" />
       </button>

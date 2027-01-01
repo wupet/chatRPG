@@ -29,6 +29,21 @@ export function useShelf(): Shelf {
   return shelf;
 }
 
+/** The settings as they will be, for what is shown before it is saved. */
+const changed = (settings: Settings, what: SettingsChange): Settings => ({
+  ...settings,
+  default_model: what.default_model ?? settings.default_model,
+  spoilers: what.spoilers ?? settings.spoilers,
+  models: settings.models.map((model) => {
+    const change = what.helpers?.[model.id];
+    return {
+      ...model,
+      plan: change?.plan ?? model.plan,
+      check: change?.check ?? model.check,
+    };
+  }),
+});
+
 const load = () => Promise.all([api.worlds(), api.stories(), api.settings()]);
 
 /** Loads again whenever `at` changes, since a chat may have moved on since the last page. */
@@ -71,8 +86,7 @@ export function ShelfProvider({ at, children }: { at: string; children: React.Re
       change: async (what) => {
         const mine = ++edits.current;
         // Show the choice at once, and go back to the old one if it couldn't be saved.
-        if (settings && what.default_model)
-          setSettings({ ...settings, default_model: what.default_model });
+        if (settings) setSettings(changed(settings, what));
         let saved = settings;
         let refused: Problem | null = null;
         try {

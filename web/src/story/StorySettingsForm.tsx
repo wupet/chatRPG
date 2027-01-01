@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 
-import type { Choice, Label, Options, StorySettings } from "../api";
+import type { Character, Choice, Label, Options, StorySettings } from "../api";
+import { StartFrom } from "./StartFrom";
 
 interface FormProps {
   value: StorySettings;
@@ -16,6 +17,15 @@ export function StorySettingsForm({ value, choices, options, onChange }: FormPro
   return (
     <>
       <WorldChoices value={value} choices={choices} onChange={onChange} />
+      <fieldset className="form-part character">
+        <legend>Your character</legend>
+        <p className="meta">
+          Fill in as much or as little as you like. The narrator always knows it. The people in the
+          story only know what they have seen or been told.
+        </p>
+        <StartFrom character={value.character} onChange={(character) => set({ character })} />
+        <CharacterForm value={value.character} onChange={(character) => set({ character })} />
+      </fieldset>
       <WritingForm value={value} options={options} set={set} />
     </>
   );
@@ -34,6 +44,58 @@ export function WorldChoices({
       onChange={(id) => onChange({ ...value, choices: { ...value.choices, [choice.id]: id } })}
     />
   ));
+}
+
+const ABOUT_THE_CHARACTER = [
+  [
+    "about",
+    "Who they are",
+    "For example, their age, their work, what they look like, and “she” or “he”.",
+  ],
+  [
+    "abilities",
+    "What they can do",
+    "Skills, powers and anything else they are good at, or very bad at.",
+  ],
+  ["personality", "Personality", "For example, brave until somebody shouts."],
+  ["goals", "Goals", "What they want, now and in the long run."],
+  ["background", "Background", "Where they come from, and whom they know."],
+  ["speech", "Way of speaking", "For example, short sentences and bad jokes."],
+] as const;
+
+/** One of the player's characters, in the library or as a story's own copy. */
+export function CharacterForm({
+  value,
+  onChange,
+}: {
+  value: Character;
+  onChange: (value: Character) => void;
+}) {
+  const id = useId();
+  return (
+    <>
+      <div className="form-part">
+        <label htmlFor={id}>Name</label>
+        <input
+          id={id}
+          className="field"
+          maxLength={80}
+          autoComplete="off"
+          value={value.name}
+          onChange={(event) => onChange({ ...value, name: event.target.value })}
+        />
+      </div>
+      {ABOUT_THE_CHARACTER.map(([part, title, about]) => (
+        <LongText
+          key={part}
+          title={title}
+          about={about}
+          value={value[part]}
+          onChange={(text) => onChange({ ...value, [part]: text })}
+        />
+      ))}
+    </>
+  );
 }
 
 export function WritingForm({
@@ -66,8 +128,9 @@ export function WritingForm({
       />
       <LabelPicker
         title="Tags"
-        about="Smaller things you want in the story."
+        about="Anything else that matters: tropes, themes, the setting, the tone, the pacing."
         noun="tag"
+        typed
         chosen={value.tags}
         offered={options.tags}
         onChange={(tags) => set({ tags })}
@@ -87,8 +150,9 @@ export function WritingForm({
         />
       ))}
       <LongText
-        title="Notes for the narrator"
-        about="Anything else you want, in your own words."
+        title="Notes for the storyteller"
+        about="These start with the author’s notes. Change them as you like. What you write counts for more than the author’s notes and the tags."
+        most={6000}
         value={value.guidance}
         onChange={(guidance) => set({ guidance })}
       />
@@ -132,11 +196,13 @@ function LongText({
   title,
   about,
   value,
+  most = 1500,
   onChange,
 }: {
   title: string;
   about: string;
   value: string;
+  most?: number;
   onChange: (value: string) => void;
 }) {
   const id = useId();
@@ -150,8 +216,8 @@ function LongText({
         id={id}
         className="field"
         aria-describedby={`${id}-about`}
-        rows={3}
-        maxLength={1500}
+        rows={Math.min(Math.max(3, value.split("\n").length + 1), 12)}
+        maxLength={most}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
@@ -159,6 +225,7 @@ function LongText({
   );
 }
 
+const TYPES = ["trope", "theme", "setting", "tone", "pacing"];
 const same = (one: string, two: string) => one.toLowerCase() === two.toLowerCase();
 
 /** Genres or tags, each with a meaning that the narrator receives and the player can change. */
@@ -167,6 +234,7 @@ function LabelPicker({
   about,
   noun,
   single = false,
+  typed = false,
   chosen,
   offered,
   onChange,
@@ -176,6 +244,8 @@ function LabelPicker({
   noun: string;
   /** Only one at a time, so a new one takes the old one's place. */
   single?: boolean;
+  /** Each one can say what kind it is. */
+  typed?: boolean;
   chosen: Label[];
   offered: Label[];
   onChange: (labels: Label[]) => void;
@@ -184,6 +254,9 @@ function LabelPicker({
   const [name, setName] = useState("");
   const left = offered.filter((one) => !chosen.some((label) => same(label.name, one.name)));
 
+  const change = (label: Label, part: Partial<Label>) =>
+    onChange(chosen.map((one) => (one === label ? { ...one, ...part } : one)));
+
   function add() {
     const wanted = name.trim().replace(/\s+/g, " ");
     setName("");
@@ -191,6 +264,7 @@ function LabelPicker({
     const label = offered.find((one) => same(one.name, wanted)) ?? {
       name: wanted,
       meaning: "",
+      type: "",
     };
     onChange(single ? [label] : [...chosen, label]);
   }
@@ -205,19 +279,24 @@ function LabelPicker({
             <li key={label.name}>
               <div>
                 <strong>{label.name}</strong>
+                {typed && (
+                  <input
+                    className="label-type"
+                    list={`${id}-types`}
+                    aria-label={`What kind of tag ${label.name} is`}
+                    placeholder="Kind, if you like"
+                    maxLength={40}
+                    value={label.type}
+                    onChange={(event) => change(label, { type: event.target.value })}
+                  />
+                )}
                 <textarea
                   rows={1}
                   aria-label={`What ${label.name} means here`}
                   placeholder="What it means, for the narrator"
                   maxLength={400}
                   value={label.meaning}
-                  onChange={(event) =>
-                    onChange(
-                      chosen.map((one) =>
-                        one === label ? { ...one, meaning: event.target.value } : one,
-                      ),
-                    )
-                  }
+                  onChange={(event) => change(label, { meaning: event.target.value })}
                 />
               </div>
               <button
@@ -253,9 +332,20 @@ function LabelPicker({
         />
         <datalist id={id}>
           {left.map((one) => (
-            <option key={one.name} value={one.name} />
+            <option key={one.name} value={one.name}>
+              {one.type}
+            </option>
           ))}
         </datalist>
+        {typed && (
+          <datalist id={`${id}-types`}>
+            {[...new Set([...TYPES, ...offered.map((one) => one.type)])]
+              .filter(Boolean)
+              .map((type) => (
+                <option key={type} value={type} />
+              ))}
+          </datalist>
+        )}
         <button type="button" className="button quiet" disabled={!name.trim()} onClick={add}>
           {single && chosen.length > 0 ? "Change" : "Add"}
         </button>

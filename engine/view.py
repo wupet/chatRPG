@@ -3,6 +3,7 @@
 No type here has a field for a hidden fact, so nothing hidden can be sent by accident.
 """
 
+from collections.abc import Mapping
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -10,8 +11,16 @@ from pydantic import BaseModel, Field
 from .markup import Kind, parse
 from .models.profiles import Profile
 from .packs import Motif, Pack
-from .settings import Choice, Label, StorySettings, built_in, offered_choices
+from .settings import (
+    Choice,
+    Label,
+    PlayerCharacter,
+    StorySettings,
+    built_in,
+    offered_choices,
+)
 from .story.file import Branch, Move, MoveKind, OocMessage, StoryFile, Turn
+from .turn.plan import ScenePlan
 from .turn.runner import Progress, TextAdded, TextSoFar, TurnSaved
 
 
@@ -30,6 +39,13 @@ class PartView(BaseModel):
     text: str
 
 
+class RepairView(BaseModel):
+    """Words that spoke or decided for the player, and what stands there now."""
+
+    before: str
+    after: str
+
+
 class TurnView(BaseModel):
     id: int
     move_id: int | None
@@ -40,6 +56,25 @@ class TurnView(BaseModel):
     kind: MoveKind
     note: str
     reply: str
+    repairs: list[RepairView]
+    flag: str | None
+    """The player's note on a reply they flagged, which may be empty."""
+
+
+class PersonView(BaseModel):
+    name: str
+    wants: str
+
+
+class PlanView(BaseModel):
+    """What was planned before a reply. Sent only while spoilers are on."""
+
+    thread: str
+    changes: list[str]
+    people: list[PersonView]
+    explain: list[str]
+    new: str
+    open: list[str]
 
 
 class MoveView(BaseModel):
@@ -141,10 +176,20 @@ class SettingView(BaseModel):
     value: str
 
 
+class PersonaView(BaseModel):
+    """One of the player's own characters, to start stories with."""
+
+    id: str
+    character: PlayerCharacter
+    default: bool
+
+
 class WorldDetailsView(WorldView):
     description: str
     tone: str
     characters: list[CharacterView]
+    protagonists: list[PlayerCharacter]
+    """Characters to play as, made for this world."""
     content_notes: list[str]
     settings: StorySettings
     choices: list[ChoiceView]
@@ -164,6 +209,10 @@ class ModelView(BaseModel):
     label: str
     about: str
     needs_key: bool
+    plan: bool
+    """Whether replies are planned before they are written."""
+    check: bool
+    """Whether replies are checked for speaking or deciding for the player."""
 
 
 class OptionsView(BaseModel):
@@ -212,6 +261,7 @@ class SettingsView(BaseModel):
     key_file: str
     spent_usd: float
     monthly_limit_usd: float
+    spoilers: bool
 
 
 class SnapshotEvent(BaseModel):
@@ -275,12 +325,21 @@ _PROBLEMS: dict[str, tuple[str, str]] = {
     ),
     "fixed_rule": (
         "This app never writes that",
-        "Sexual content involving anyone under 18 is ruled out in every world, with every model "
-        "and every setting. If you meant something else, word it differently.",
+        "Sexual content is ruled out when it involves anyone under 18, or anyone who seems like a "
+        "child, in every world and with every setting. It is also left out when that isn't clear.",
+    ),
+    "unchecked": (
+        "This couldn't be checked, so it wasn't written",
+        "Some words in it need a quick check that everyone involved is an adult, and the check "
+        "didn't work. Try again. It needs a real model, so the practice model can't do it.",
     ),
     "bad_answer": (
         "The model's answer couldn't be used",
         "It came back in the wrong form twice. Try again, or choose another model in Settings.",
+    ),
+    "spoilers_off": (
+        "Spoilers are off",
+        "Turn them on in Settings to see how replies were planned.",
     ),
     "nothing_there": (
         "That isn't there anymore",
@@ -323,6 +382,10 @@ _PROBLEMS: dict[str, tuple[str, str]] = {
     ),
     "move_not_found": ("That move is gone", "It may have been changed in another tab."),
     "world_not_found": ("That world isn't here", "Its folder may have been moved or renamed."),
+    "persona_not_found": (
+        "That character isn't in your library",
+        "They may have been deleted in another tab. Your stories keep their own copies.",
+    ),
     "delete_failed": (
         "The chat couldn't be deleted",
         "Another program may be using its file. Close it, then try again.",
@@ -345,7 +408,7 @@ def _parts(text: str) -> list[PartView]:
     ]
 
 
-def turn_view(turn: Turn) -> TurnView:
+def turn_view(turn: Turn, flag: str | None = None) -> TurnView:
     written = turn.player_input or ""
     return TurnView(
         id=turn.node_id,
@@ -356,6 +419,22 @@ def turn_view(turn: Turn) -> TurnView:
         kind=turn.kind,
         note=turn.note,
         reply=turn.reply,
+        repairs=[RepairView(before=one.before, after=one.after) for one in turn.repairs],
+        flag=flag,
+    )
+
+
+def plan_view(plan: ScenePlan | None) -> PlanView:
+    """Empty for a reply that was written without one."""
+    if plan is None:
+        return PlanView(thread="", changes=[], people=[], explain=[], new="", open=[])
+    return PlanView(
+        thread=plan.thread,
+        changes=plan.changes,
+        people=[PersonView(name=one.name, wants=one.wants) for one in plan.people],
+        explain=plan.explain,
+        new=plan.new,
+        open=plan.open,
     )
 
 
@@ -458,7 +537,7 @@ def changes_view(
     if before.guidance != after.guidance:
         changes.append(
             ChangeView(
-                name="Notes for the narrator",
+                name="Notes for the storyteller",
                 before=before.guidance or _SAME,
                 after=after.guidance or _SAME,
             )
@@ -477,7 +556,13 @@ def aside_view(message: OocMessage, changes: list[ChangeView]) -> AsideView:
 
 
 def story_view(
-    story_id: str, story: StoryFile, pack: Pack | None, *, model: str, spent_usd: float
+    story_id: str,
+    story: StoryFile,
+    pack: Pack | None,
+    *,
+    model: str,
+    spent_usd: float,
+    flags: Mapping[int, str],
 ) -> StoryView:
     info = story.info()
     move = story.open_move()
@@ -493,7 +578,7 @@ def story_view(
         model=model,
         started=info.created_at,
         spent_usd=spent_usd,
-        turns=[turn_view(turn) for turn in turns],
+        turns=[turn_view(turn, flags.get(turn.node_id)) for turn in turns],
         open_move=move_view(move) if move else None,
         head=current.head,
         undo=undo,
@@ -541,7 +626,7 @@ def broken_summary(story_id: str, code: str, last_opened: str | None) -> StorySu
     )
 
 
-def world_details(pack: Pack) -> WorldDetailsView:
+def world_details(pack: Pack, start_with: StorySettings) -> WorldDetailsView:
     about, suggested = pack.about, pack.about.suggested_settings
     settings: list[SettingView] = []
     if suggested.play_style:
@@ -556,7 +641,8 @@ def world_details(pack: Pack) -> WorldDetailsView:
         tone=about.tone,
         characters=[CharacterView(name=c.name, about=c.about) for c in pack.characters],
         content_notes=about.content_notes,
-        settings=pack.settings,
+        protagonists=pack.protagonists,
+        settings=start_with,
         choices=[choice_view(one) for one in about.choices],
         suggested_settings=settings,
         author=about.author,
@@ -579,12 +665,14 @@ def world_view(pack: Pack) -> WorldView:
     )
 
 
-def model_view(profile: Profile) -> ModelView:
+def model_view(profile: Profile, plan: bool, check: bool) -> ModelView:
     return ModelView(
         id=profile.id,
         label=profile.label,
         about=profile.about,
         needs_key=profile.client != "practice",
+        plan=plan,
+        check=check,
     )
 
 

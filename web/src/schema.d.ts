@@ -38,6 +38,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/personas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Personas */
+        get: operations["list_personas_api_personas_get"];
+        put?: never;
+        /** Add Persona */
+        post: operations["add_persona_api_personas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/personas/{persona_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Persona */
+        put: operations["change_persona_api_personas__persona_id__put"];
+        post?: never;
+        /** Delete Persona */
+        delete: operations["delete_persona_api_personas__persona_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/worlds": {
         parameters: {
             query?: never;
@@ -288,8 +324,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Write My Part */
-        post: operations["write_my_part_api_stories__story_id__drafts_post"];
+        /** Help Me Write */
+        post: operations["help_me_write_api_stories__story_id__drafts_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -342,6 +378,23 @@ export interface paths {
         put?: never;
         /** Decide Aside */
         post: operations["decide_aside_api_stories__story_id__asides__message_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/turns/{turn_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Scene Plan */
+        get: operations["read_scene_plan_api_stories__story_id__turns__turn_id__plan_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -411,6 +464,24 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/turns/{turn_id}/flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Flag Reply */
+        put: operations["flag_reply_api_stories__story_id__turns__turn_id__flag_put"];
+        post?: never;
+        /** Unflag Reply */
+        delete: operations["unflag_reply_api_stories__story_id__turns__turn_id__flag_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -563,18 +634,33 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** DraftHint */
+        /**
+         * DraftHint
+         * @description What to help with. Without text, it is what to do next.
+         */
         DraftHint: {
             /**
              * Text
              * @default
              */
             text: string;
+            /**
+             * Earlier
+             * @default []
+             */
+            earlier: string[];
         };
         /** DraftsView */
         DraftsView: {
             /** Drafts */
             drafts: string[];
+        };
+        /** HelperChange */
+        HelperChange: {
+            /** Plan */
+            plan?: boolean | null;
+            /** Check */
+            check?: boolean | null;
         };
         /** JobView */
         JobView: {
@@ -599,6 +685,11 @@ export interface components {
              * @default
              */
             meaning: string;
+            /**
+             * Type
+             * @default
+             */
+            type: string;
         };
         /** LookupView */
         LookupView: {
@@ -615,6 +706,10 @@ export interface components {
             about: string;
             /** Needs Key */
             needs_key: boolean;
+            /** Plan */
+            plan: boolean;
+            /** Check */
+            check: boolean;
         };
         MoveText: string;
         /**
@@ -646,11 +741,25 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** NewFlag */
+        NewFlag: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
         /** NewMove */
         NewMove: {
             /** Expected Turn */
             expected_turn: number;
             text: components["schemas"]["MoveText"];
+        };
+        /** NewPersona */
+        NewPersona: {
+            character: components["schemas"]["PlayerCharacter"];
+            /** Default */
+            default?: boolean | null;
         };
         /** NewSettings */
         NewSettings: {
@@ -703,6 +812,85 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** PersonView */
+        PersonView: {
+            /** Name */
+            name: string;
+            /** Wants */
+            wants: string;
+        };
+        /**
+         * PersonaView
+         * @description One of the player's own characters, to start stories with.
+         */
+        PersonaView: {
+            /** Id */
+            id: string;
+            character: components["schemas"]["PlayerCharacter"];
+            /** Default */
+            default: boolean;
+        };
+        /**
+         * PlanView
+         * @description What was planned before a reply. Sent only while spoilers are on.
+         */
+        PlanView: {
+            /** Thread */
+            thread: string;
+            /** Changes */
+            changes: string[];
+            /** People */
+            people: components["schemas"]["PersonView"][];
+            /** Explain */
+            explain: string[];
+            /** New */
+            new: string;
+            /** Open */
+            open: string[];
+        };
+        /**
+         * PlayerCharacter
+         * @description Who the player's character is, in the player's words. All of it is optional.
+         *
+         *     A story has its own copy. The player's library and the worlds hold the ones to copy from.
+         */
+        PlayerCharacter: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * About
+             * @default
+             */
+            about: string;
+            /**
+             * Abilities
+             * @default
+             */
+            abilities: string;
+            /**
+             * Personality
+             * @default
+             */
+            personality: string;
+            /**
+             * Goals
+             * @default
+             */
+            goals: string;
+            /**
+             * Background
+             * @default
+             */
+            background: string;
+            /**
+             * Speech
+             * @default
+             */
+            speech: string;
+        };
         /**
          * Problem
          * @description Something went wrong: what happened, and what to do about it.
@@ -719,6 +907,16 @@ export interface components {
         Question: {
             /** Text */
             text: string;
+        };
+        /**
+         * RepairView
+         * @description Words that spoke or decided for the player, and what stands there now.
+         */
+        RepairView: {
+            /** Before */
+            before: string;
+            /** After */
+            after: string;
         };
         /** SavedEvent */
         SavedEvent: {
@@ -740,6 +938,12 @@ export interface components {
         SettingsChange: {
             /** Default Model */
             default_model?: string | null;
+            /** Helpers */
+            helpers?: {
+                [key: string]: components["schemas"]["HelperChange"];
+            } | null;
+            /** Spoilers */
+            spoilers?: boolean | null;
             /** Job Models */
             job_models?: {
                 [key: string]: string | null;
@@ -766,6 +970,8 @@ export interface components {
             spent_usd: number;
             /** Monthly Limit Usd */
             monthly_limit_usd: number;
+            /** Spoilers */
+            spoilers: boolean;
         };
         /** SnapshotEvent */
         SnapshotEvent: {
@@ -820,11 +1026,6 @@ export interface components {
              */
             blend: string;
             /**
-             * Player Control
-             * @default expand
-             */
-            player_control: string;
-            /**
              * Length
              * @default natural
              */
@@ -834,6 +1035,23 @@ export interface components {
              * @default balanced
              */
             description: string;
+            /**
+             * Inner Voice
+             * @default light
+             */
+            inner_voice: string;
+            /**
+             * @default {
+             *       "name": "",
+             *       "about": "",
+             *       "abilities": "",
+             *       "personality": "",
+             *       "goals": "",
+             *       "background": "",
+             *       "speech": ""
+             *     }
+             */
+            character: components["schemas"]["PlayerCharacter"];
             /**
              * Guidance
              * @default
@@ -929,6 +1147,10 @@ export interface components {
             note: string;
             /** Reply */
             reply: string;
+            /** Repairs */
+            repairs: components["schemas"]["RepairView"][];
+            /** Flag */
+            flag: string | null;
         };
         /** Words */
         Words: {
@@ -954,6 +1176,8 @@ export interface components {
             tone: string;
             /** Characters */
             characters: components["schemas"]["CharacterView"][];
+            /** Protagonists */
+            protagonists: components["schemas"]["PlayerCharacter"][];
             /** Content Notes */
             content_notes: string[];
             settings: components["schemas"]["StorySettings"];
@@ -1037,6 +1261,134 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_personas_api_personas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonaView"][];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_persona_api_personas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPersona"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonaView"][];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_persona_api_personas__persona_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                persona_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPersona"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonaView"][];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_persona_api_personas__persona_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                persona_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonaView"][];
+                };
             };
             /** @description Client Error */
             "4XX": {
@@ -1610,7 +1962,7 @@ export interface operations {
             };
         };
     };
-    write_my_part_api_stories__story_id__drafts_post: {
+    help_me_write_api_stories__story_id__drafts_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -1782,6 +2134,38 @@ export interface operations {
             };
         };
     };
+    read_scene_plan_api_stories__story_id__turns__turn_id__plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+                turn_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     retry_move_api_stories__story_id__moves__move_id__retry_post: {
         parameters: {
             query?: never;
@@ -1894,6 +2278,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StreamEventBody"];
                 };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    flag_reply_api_stories__story_id__turns__turn_id__flag_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+                turn_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFlag"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    unflag_reply_api_stories__story_id__turns__turn_id__flag_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+                turn_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Client Error */
             "4XX": {

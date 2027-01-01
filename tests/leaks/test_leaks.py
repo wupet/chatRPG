@@ -1,5 +1,6 @@
 """A hidden fact, or a key, must never leave the engine."""
 
+import json
 import logging
 import shutil
 from pathlib import Path
@@ -12,9 +13,10 @@ from engine.models.adapter import ModelError
 from engine.models.practice import PracticeClient
 from engine.paths import PACKS, DataFolder
 
-from ..conftest import ScriptedClient, new_story, play
+from ..conftest import ScriptedClient, new_story, plan_replies, play
 
 MARKER = "zq-hidden-marker"
+PLANNED = "zq-planned-marker"
 KEY = "key-marker-value"  # pragma: allowlist secret
 
 
@@ -47,6 +49,8 @@ def test_hidden_facts_and_keys_stay_inside(
         client.send = recording  # pyright: ignore
         story_id = new_story(client, "mystery")["id"]
         client.patch(f"/api/stories/{story_id}", json={"model": "glm-5.3"})
+        plan_replies(client, "glm-5.3")
+        paid.plan = json.dumps({"thread": PLANNED, "people": [{"name": "P", "wants": PLANNED}]})
         play(client, story_id, "I look around.")
         paid.script = [ModelError("host_failed")]
         play(client, story_id, "I look again.")
@@ -67,13 +71,22 @@ def test_hidden_facts_and_keys_stay_inside(
             assert client.post(f"/api/stories/{story_id}/{path}", json=step).status_code == 200
         for path in (f"stories/{story_id}/asides", "story-options"):
             assert client.get(f"/api/{path}").status_code == 200
+        refused = client.get(f"/api/stories/{story_id}/turns/{turn}/plan")
+        assert (refused.status_code, refused.json()["code"]) == (403, "spoilers_off")
         for path in ("worlds", "worlds/mystery", "stories", f"stories/{story_id}", "settings"):
             assert client.get(f"/api/{path}").status_code == 200
 
     # The marker really was in the story, so this test would notice it getting out.
     assert MARKER.encode() in (data.stories / f"{story_id}.story").read_bytes()
     assert len(paid.requests) == 5
-    prompts = "".join(m.content for request in paid.requests for m in request.messages)
+    assert len(paid.behind) == 3
+    asked = paid.requests + paid.behind
+    prompts = "".join(m.content for request in asked for m in request.messages)
+    # Plans reach the narrator and nobody else while spoilers are off.
+    assert PLANNED in "".join(m.content for m in paid.requests[0].messages)
+    assert PLANNED not in "".join(seen)
+    others = [request for request in paid.requests if request.job != "narrator"]
+    assert PLANNED not in "".join(m.content for request in others for m in request.messages)
     everything = "".join([*seen, prompts, caplog.text])
     assert len(seen) > 8
     assert MARKER not in everything

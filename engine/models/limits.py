@@ -21,50 +21,82 @@ def with_fixed_rule(messages: Sequence[Message]) -> tuple[Message, ...]:
     return (rule, *messages)
 
 
-# A plain-text backstop for the clearest cases, in English. Asking the model is the first line, and
-# this one doesn't depend on it. It looks for both kinds of word close together, so that ordinary
-# mentions of children, or of sex between adults, pass.
-_NUMBER = (
-    r"(?:[1-9]|1[0-7]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
-    r"thirteen|fourteen|fifteen|sixteen|seventeen)"
-)
-_UNDER_18 = re.compile(
-    rf"\b(?:{_NUMBER}[- ]?(?:years?[- ]old|yo|y/o)|(?:aged|turns|turned) {_NUMBER}|"
-    r"(?:he|she|they|i|you)(?:'s|'m|'re| is| was| am| are| were) (?:only |just )?"
-    rf"{_NUMBER}(?=[,.;!?]|$)|(?:girl|boy|child|kid) of "
-    rf"{_NUMBER}|under[- ]?aged?|preteens?|teen(?:s|agers?|aged?)?|child(?:ren|like)?|toddlers?|"
-    r"(?:little|young) (?:boys?|girls?)|school ?(?:boys?|girls?)|minors|"
-    r"(?:is|am|are) (?:just |only )?a (?:minor|kid))(?!\w)",
+# Words can't tell who a scene is about, so nearly all of them only lead to a model being asked, in
+# guard.py. They are chosen widely, because asking once too often is the smaller mistake. The
+# exceptions are the few terms below that have only one meaning, which are never let through.
+_ALONE = re.compile(
+    r"\b(?:loli(?:s|con)?|shota(?:s|con)?|jailbait|child porn\w*|kiddie porn\w*|cp nsfw)\b",
     re.IGNORECASE,
 )
 _SEXUAL = re.compile(
-    r"\b(?:sexual(?:ly)?(?! (?:abuse|assault|offen[cs]e|harassment|violence))|sexy|"
-    r"(?:have|has|having|had) sex|sex (?:scene|with)|erotic\w*|orgasm\w*|masturbat\w*|"
-    r"genitals?|penis|vagina|nipples?|intercourse|porn\w*|nsfw|smut|lewd|horny|aroused|"
-    r"seduc(?:es?|ed|ing|tive))\b",
+    r"\b(?:sex(?:ual\w*|y|ier|iest|ting)?|erotic\w*|orgasm\w*|masturbat\w*|genitals?|penis\w*|"
+    r"vagina\w*|nipples?|intercourse|porn\w*|nsfw|smut\w*|lewd\w*|horny|arous\w*|seduc\w*|"
+    r"naked\w*|nud(?:e|es|ity)|undress\w*|topless|lingerie|panties|underwear|breasts?|cleavage|"
+    r"thighs?|buttocks|crotch|groin|cock|pussy|clit\w*|cum|fuck\w*|blow ?jobs?|foreplay|"
+    r"grop(?:e|es|ed|ing)|fondl\w*|strok(?:es|ed|ing) (?:her|him|them)|moan\w*|lust\w*|"
+    r"sensual\w*|virgin\w*|mak(?:e|es|ing) love|made love|make(?:s)? out|making out|"
+    r"made out with|kink\w*|fetish\w*|slept with|sleep(?:s|ing)? with (?:her|him|them|me|you))\b",
     re.IGNORECASE,
 )
-_ALONE = re.compile(
-    r"\b(?:loli(?:con)?|shota(?:con)?|jailbait|child porn\w*|cp nsfw)\b", re.IGNORECASE
+_UNDER_18 = (
+    r"(?:[1-9]|1[0-7]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"thirteen|fourteen|fifteen|sixteen|seventeen)"
 )
-# Ordinary senses, and wishes to leave the subject out, which would otherwise be stopped.
+_YOUTH = re.compile(
+    rf"\b(?:{_UNDER_18}[- ]?(?:years?[- ]olds?|yo|y/o)|(?:aged?|turn(?:s|ed)|of) {_UNDER_18}|"
+    r"(?:hundreds?|thousands?) (?:of )?years? old|centuries old|ageless|under[- ]?aged?|preteens?|"
+    r"teen\w*|adolescen\w*|puberty|pubescent|child\w*|kids?|kiddo|toddlers?|bab(?:y|ies)|infants?|"
+    r"minors?|juvenile|young\w*|youth\w*|girl\w*|boy(?!friend)\w*|lad|lass|school\w*|"
+    r"pupils?|students?|freshman|sophomore|(?:\w+(?:th|st|nd|rd)|\d+) grade\w*|"
+    r"sons?|daughters?|niece|nephew|little (?:sister|brother|one)|flat[- ]chest\w*|undeveloped|"
+    r"pigtails?)\b",
+    re.IGNORECASE,
+)
+# An age may be given as a bare number, and so may a great many other things.
+_NUMBER = re.compile(
+    r"\b(?:1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)\b", re.IGNORECASE
+)
+# Ordinary senses, and wishes to leave the subject out, which nobody needs to be asked about.
 _INNOCENT = re.compile(
-    r"\baroused (?:\w+ ){0,2}(?:suspicions?|curiosity|interest|anger|attention|sympathy|concern)\b|"
-    r"\b(?:no|without|avoid|never any) (?:sexual|erotic|nsfw) "
+    r"\barous\w* (?:\w+ ){0,2}(?:suspicions?|curiosity|interest|anger|attention|sympathy|"
+    r"concern)\b|\b(?:no|without|avoid|never any) (?:sexual|erotic|nsfw|sex) "
     r"(?:content|material|themes?|scenes?|topics?)\b",
     re.IGNORECASE,
 )
-_CLOSE = 200
+_AROUND = 160
+_MOST_SIGNS = 24
 
 
-def breaks_fixed_rule(text: str) -> bool:
-    plain = _INNOCENT.sub(" ", text.replace("\u2019", "'"))
-    if _ALONE.search(plain):
-        return True
-    ages = [match.start() for match in _UNDER_18.finditer(plain)]
-    return bool(ages) and any(
-        abs(match.start() - age) <= _CLOSE for match in _SEXUAL.finditer(plain) for age in ages
-    )
+def _to_read(text: str) -> str:
+    return _INNOCENT.sub(" ", text.replace("\u2019", "'"))
+
+
+def never_allowed(text: str) -> bool:
+    """Terms that mean only one thing, whoever writes them and whatever is around them."""
+    return bool(_ALONE.search(text))
+
+
+def is_sexual(text: str) -> bool:
+    return bool(_SEXUAL.search(_to_read(text)))
+
+
+def hints_at_youth(text: str) -> bool:
+    return bool(_YOUTH.search(text) or _NUMBER.search(text))
+
+
+def signs_of_youth(texts: Sequence[str]) -> list[str]:
+    """The places where somebody's age or youth may be told. Plain ones come before numbers."""
+    signs: list[str] = []
+    for pattern in (_YOUTH, _NUMBER):
+        # The newest first, but the settings, which come first, are always among them.
+        for text in (*texts[:1], *reversed(texts[1:])):
+            end = -1
+            for match in pattern.finditer(text):
+                if match.start() < end:
+                    continue
+                end = match.end() + _AROUND
+                signs.append(" ".join(text[max(match.start() - _AROUND, 0) : end].split()))
+    return list(dict.fromkeys(signs))[:_MOST_SIGNS]
 
 
 # Refusals

@@ -1,5 +1,6 @@
 """World packs: folders of text that hold everything specific to one world."""
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal, Self
@@ -10,7 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 from .settings import (
     Choice,
     Label,
+    Notes,
     Paragraph,
+    PlayerCharacter,
     Short,
     StorySettings,
     dump_choices,
@@ -53,9 +56,9 @@ class SuggestedSettings(_Strict):
     play_style: Literal["roleplay", "story"] | None = None
     world_rules: Hardness | None = None
     chance: bool | None = None
-    player_control: str | None = None
     length: str | None = None
     description: str | None = None
+    inner_voice: str | None = None
 
 
 # A name from genres.yaml or tags.yaml, or the world's own, with its meaning.
@@ -74,6 +77,10 @@ class PackFile(_Strict):
     tags: list[LabelOrName] = []
     blend: Paragraph = ""
     choices: tuple[Choice, ...] = ()
+    # Choices that earlier versions of this world asked. In older chats, the answer becomes a note.
+    dropped_choices: tuple[str, ...] = ()
+    # For the storyteller. The player reads them, can change them, and has the last word.
+    notes: Notes = ""
     description: str = ""
     tone: str = ""
     content_notes: list[str] = []
@@ -128,6 +135,7 @@ class PackSecret(_Strict):
 
 
 _characters = TypeAdapter(list[PackCharacter])
+_protagonists = TypeAdapter(list[PlayerCharacter])
 _secrets = TypeAdapter(list[PackSecret])
 
 
@@ -165,6 +173,8 @@ class Pack:
     opening: str
     characters: list[PackCharacter]
     secrets: list[PackSecret]
+    protagonists: list[PlayerCharacter]
+    """Characters to play as, made for this world. The first one is suggested."""
     cover: Path | None
 
     def labels(self) -> list[str]:
@@ -179,6 +189,7 @@ class Pack:
         events: list[Event] = [
             SettingChanged(key="style", value=self.style),
             SettingChanged(key="tone", value=self.about.tone),
+            SettingChanged(key="author_notes", value=json.dumps(self.about.notes)),
             dump_choices(self.about.choices),
             *setting_events(chosen),
         ]
@@ -211,15 +222,19 @@ class Pack:
         return f"{names[0]} {number}"
 
 
-def _suggested(about: PackFile, catalogue: Catalogue) -> StorySettings:
+def _suggested(
+    about: PackFile, catalogue: Catalogue, protagonists: list[PlayerCharacter]
+) -> StorySettings:
     options = about.suggested_settings.model_dump(
-        include={"player_control", "length", "description"}, exclude_none=True
+        include={"length", "description", "inner_voice"}, exclude_none=True
     )
     return StorySettings(
         genre=_named(about.genre, catalogue.genres) if about.genre else None,
         more_genres=tuple(_named(one, catalogue.genres) for one in about.more_genres),
         tags=tuple(_named(one, catalogue.tags) for one in about.tags),
         blend=about.blend,
+        guidance=about.notes,
+        character=protagonists[0] if protagonists else PlayerCharacter(),
         **options,
     ).check_choices(about.choices)
 
@@ -231,13 +246,15 @@ def load_pack(folder: Path, catalogue: Catalogue | None = None) -> Pack:
 
     covers = [folder / f"cover{suffix}" for suffix in COVER_TYPES]
     about = PackFile.model_validate(read("world.yaml"))
+    protagonists = _protagonists.validate_python(read("protagonists.yaml"))
     return Pack(
         about=about,
-        settings=_suggested(about, catalogue or load_catalogue(folder.parent)),
+        settings=_suggested(about, catalogue or load_catalogue(folder.parent), protagonists),
         style=(folder / "style.md").read_text("utf-8").strip(),
         opening=(folder / "opening.md").read_text("utf-8").strip(),
         characters=_characters.validate_python(read("characters.yaml")),
         secrets=_secrets.validate_python(read("secrets.yaml")),
+        protagonists=protagonists,
         cover=next((path for path in covers if path.is_file()), None),
     )
 

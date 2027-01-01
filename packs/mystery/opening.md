@@ -1,11 +1,11 @@
-Leonard Vane has been dead for a quarter of an hour, and someone has already straightened his tie.
+Leonard Vane was going to open the evening sale at seven o'clock. It is five to seven now, and he is dead.
 
-You notice it from the doorway of the viewing room, because it is the only tidy thing about him. He is sitting on the floor against the case that holds Lot 41, legs out, spectacles in his lap, with the look of a man waiting for a late train. The room smells of furniture polish and rain. On the wall behind him, the clock says five to seven.
+He is sitting on the floor of the viewing room, with his back against a glass case, his legs stretched out and his spectacles in his lap. His jacket is creased and his hair is a mess, but his tie is perfectly straight, as if somebody had tidied it for him.
 
-"I haven't touched anything," says Priya Nair. She is the head porter, and she is holding the only key. "The police say two hours. The road's under water by the lock." She lowers her voice. "They're all in the saleroom with their paddles. Mrs Harcourt wants to know whether we're starting on time."
+"I found him at twenty to," says Priya Nair, the head porter. She is standing next to you in the doorway, holding the only key to the room. "I haven't touched anything. I locked the door and rang the police, but the road is flooded, and they say it will take them about two hours to get here."
 
-Behind you, down the corridor, eleven people are being very quiet.
+She looks back along the corridor to the saleroom, where eleven people are waiting and hardly anyone is talking. "Mrs Harcourt wants to know whether the sale is still starting on time," she says. "I didn't know what to tell her."
 
-You came to check a catalogue against an insurance schedule. The schedule is still in your hand. Lot 41 is on it, third line from the bottom, and from here the case behind Vane's shoulder looks empty.
+You came here for the insurance company, to check that everything in the auction catalogue is really in the building. You are still holding your list. The glass case behind Vane has a small brass 41 on it. Lot 41 is on your list too, third from the bottom, but from where you are standing the case looks empty.
 
-"You're the insurance," Priya says. "So that's nearly the police. What do you want to do?"
+"You're from the insurance," Priya says. "That makes you the nearest thing to the police that we have. What should we do first?"

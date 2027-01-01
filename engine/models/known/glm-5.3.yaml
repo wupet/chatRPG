@@ -1,0 +1,19 @@
+id: glm-5.3
+label: GLM-5.3
+about: The strongest of the three, at up to a few cents a turn. It thinks before it writes, so the first word takes longer.
+client: openrouter
+order: 3
+model: z-ai/glm-5.3
+host: sail-research/us
+precisions: [fp8]
+ceiling_in: 1.05
+ceiling_out: 4.20
+# It refuses requests that turn reasoning off, and thinks at full effort if not told otherwise. The
+# thinking counts towards the output limit.
+max_output: 4000
+reasoning: { effort: low }
+json_mode: true
+steady: { temperature: 0 }
+steps: [check]
+# Because it always thinks first, small jobs would be slow and dear.
+helper: deepseek-v4.1-flash

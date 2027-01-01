@@ -1,6 +1,6 @@
 id: isekai
 name: The Guild Says I'm Level Nine
-version: "2"
+version: "4"
 author: The engine's authors
 license: AGPL-3.0
 summary: You were reborn at level 9,999. The guild's gauge only has room for one digit, and the power had to come from someone.
@@ -9,47 +9,25 @@ more_genres: [Fantasy, Drama]
 tags: [Isekai, Overpowered MC, Guilds and ranks, Found family]
 blend: Comedy leads, and it is deadpan. Let the drama arrive through the same people the jokes are about, a little more often as the story goes on. Never undercut a sincere moment with a joke in the same breath.
 description: |
-  You used to inspect elevators. You died pushing a stranger out of the way, and an overworked goddess sent you on to a new life with a typing mistake in it. By any honest measure you are the strongest thing that ever walked into the town of Lowmarket.
+  You died pushing a stranger out of the way, and an overworked goddess sent you on to a new life with a typing mistake in it. By any honest measure you are the strongest thing that ever walked into the town of Lowmarket.
 
   Nobody believes it. The Adventurers' Guild has graded you as a porter, the real heroes would like you to carry their bags, and the one clerk who suspects the truth has her own reasons for keeping quiet.
 
-  Whether anyone can match you is for you to choose. Either way there is plenty that a punch can't fix: people who lean on you, people who fear you, debts, promises, and the question of whose strength you are walking around with.
+  There is plenty that a punch can't fix: people who lean on you, people who fear you, debts, promises, and the question of whose strength you are walking around with.
 tone: Light and funny on the surface, warm underneath, and more serious the longer you look.
 content_notes: [Comic violence, Accidental property damage, Death and rebirth, Illness in the family]
 suggested_settings: { play_style: roleplay, world_rules: firm, chance: true }
-choices:
-  - id: strength
-    name: How strong are you, compared to everyone else?
-    about: Your number stays the same. This decides who else is out there.
-    default: above
-    options:
-      - id: above
-        name: Far above everyone
-        about: Nobody matches you. The trouble is everything else.
-        narrator: >-
-          In a contest of strength the player's character stays far above everyone. Keep such
-          contests short and let them create new problems instead of solving the story. The
-          difficulty lies where strength is no use.
-      - id: challenged
-        name: Sometimes challenged
-        about: Now and then, someone or something truly tests you.
-        narrator: >-
-          The player's character outmatches nearly everyone, but now and then someone or something
-          truly tests them, through skill, preparation or a power with rules of its own. Keep these
-          tests uncommon, let people hear of them beforehand, and let them be lost.
-      - id: equals
-        name: There are real equals
-        about: A few people can stand against you, and you will meet them.
-        narrator: >-
-          A few people in this world are a real match for the player's character, and the story will
-          bring them together. Make them people first, with names, reputations and reasons. A fight
-          with one of them is uncertain, and either side can win.
-chat_names: [Room for one digit, Grass in my hair, Porter grade, A perfectly normal number, The cracked gauge, Lunch at the arrivals desk]
+dropped_choices: [strength]
+notes: |
+  In a contest of strength, the player's character is far above everyone. Keep such contests short, and let them cause new problems instead of solving the story.
+  What is difficult here is everything that strength can't help with: people who lean on you, people who are afraid of you, debts and promises.
+  Stay with the people at the guild before bringing in anyone new.
+chat_names: [Room for one digit, Grass in my hair, Porter grade, A bit high, but fine, The cracked gauge, Lunch at the arrivals desk]
 facts:
   - id: place
     text: The story begins in Lowmarket, a crowded trading town in the kingdom of Verrane, at the front counter of the Adventurers' Guild.
   - id: player
-    text: The player's character was an elevator inspector in modern Earth, died saving a stranger, and was reborn this morning in a turnip field outside Lowmarket.
+    text: The player's character lived in modern Earth, died there saving a stranger, and was reborn this morning in a turnip field outside Lowmarket.
   - id: level
     text: The player's character is truly level 9,999, which is far more than people here believe a level can be.
     hardness: hard

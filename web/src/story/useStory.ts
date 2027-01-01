@@ -59,6 +59,7 @@ type Action =
   | { type: "settled" }
   | { type: "discarded" }
   | { type: "details"; story: Partial<Story> }
+  | { type: "flagged"; turnId: number; flag: string | null }
   | { type: "dismissed" };
 
 const follow = (move: Move, sentAt: number | null): Live => ({
@@ -150,7 +151,11 @@ function reduce(state: State, action: Action): State {
       }
       // It took longer than the words did. A newer change on this page wins over it.
       if (story?.head !== action.story.head) return state;
-      return { ...state, story: action.story };
+      return {
+        ...state,
+        story: action.story,
+        said: branchNews(story, action.story) ?? state.said,
+      };
     }
     case "blocked":
       return { ...state, blocked: action.problem, busy: false };
@@ -216,6 +221,21 @@ function reduce(state: State, action: Action): State {
       // Everything about the chat except its turns, which this page is already following.
       const { story } = state;
       return story ? { ...state, busy: false, story: { ...story, ...action.story } } : state;
+    }
+    case "flagged": {
+      const mark = (story: Story) => ({
+        ...story,
+        turns: story.turns.map((turn) =>
+          turn.id === action.turnId ? { ...turn, flag: action.flag } : turn,
+        ),
+      });
+      const { story, live } = state;
+      if (!story) return state;
+      return {
+        ...state,
+        story: mark(story),
+        live: live?.next ? { ...live, next: mark(live.next) } : live,
+      };
     }
     case "dismissed":
       return { ...state, notice: null, said: null };
@@ -390,6 +410,8 @@ export function useStory(id: string) {
         (story) => dispatch({ type: "details", story: details(story) }),
         () => undefined, // the last known details stay up
       ),
+    flagged: (turnId: number, flag: string | null) =>
+      dispatch({ type: "flagged", turnId, flag }),
     renamed: (title: string) => dispatch({ type: "details", story: { title } }),
     firstWordShown: () => {
       const sentAt = state.live?.sentAt;

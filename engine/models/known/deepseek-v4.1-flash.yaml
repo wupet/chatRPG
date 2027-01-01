@@ -1,0 +1,21 @@
+id: deepseek-v4.1-flash
+label: DeepSeek V4.1 Flash
+about: Fast and cheap, at well under a cent a turn.
+client: openrouter
+order: 1
+model: deepseek/deepseek-v4.1-flash
+host: deepinfra/fp8
+ceiling_in: 0.30
+ceiling_out: 1.20
+max_output: 1800
+reasoning: { enabled: false }
+json_mode: true
+# Its host picks at 1.0 if not told otherwise, and that is where the player met lines that made no
+# sense. In 26 replies each at 0.3, 0.6 and 1.0 (December 31, 2026) the differences were small. 0.3
+# repeated its favorite phrases more. Not tested as better for the other models.
+sampling: { temperature: 0.6 }
+steady: { temperature: 0 }
+steps: [check]
+# Judged 28 of 30 test passages as wanted on December 31, 2026. The other two were blocked without
+# need, and nothing got through that shouldn't have.
+judges: true

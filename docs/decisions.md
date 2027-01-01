@@ -101,6 +101,50 @@ Departures from the original design, with the reason for each. Add new ones at t
 | 53 | The build targets browsers that know `light-dark()` | The bundler's default targets | The bundler replaced it with variables that follow only the computer's setting, so choosing Light did nothing. The old test read the stored setting, and the screenshots switched the whole browser. The new test measures the painted colors for each setting on a dark and a light computer. |
 | 54 | The three writing samples are one run each, unedited, in random order, with the key in its own file | Not specified | Peter judges them blind |
 
+## Made while building checkpoint 2b
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 55 | A cheap call plans each scene before it is written: the thread, what changes, what people want, what the player needs to know. The open threads go on to the next plan. | The narrator decided while writing | The model writes without reasoning first, so nothing chose what a scene was about |
+| 56 | The narrator's instructions no longer ask for a new hook in most replies. Clarity and existing threads come first. | Every reply opens something new | It was the main cause of new people and loose ends |
+| 57 | A plan or check that fails or takes over 20 seconds is skipped, and the reply is saved without it | Not specified | Help with the writing must never cost the player a turn |
+| 58 | The check may only change sentences about what "you" do, and code refuses a change that would remove someone else's words. A missed line is better than a wrong repair. | The model's findings were applied | In a first trial on 32 replies, most of its repairs were wrong |
+| 59 | A repaired reply shows what was changed, before and after | The plain **revised** mark | These repairs hold no hidden facts. Repairs of facts in checkpoint 3 keep the plain mark. |
+| 60 | A plan is stored with its turn, and the server sends it only while spoilers are on | Not specified | It can give away what people want |
+| 61 | GLM's replies are planned and checked by DeepSeek unless the player chooses otherwise | The chat's model does every job | GLM always reasons, which makes small jobs slow and dear |
+| 62 | Blind comparisons live in the player's data folder, with the key in a file that the page never sends | Samples in `docs/samples` | They use real chats, and this repository is public |
+
+## Made after the first blind comparison
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 63 | Replies no longer tell the player's move again. They add what it left out, or go on from after it. The setting for control over the character is gone. | Decision 43 | Peter's notes. In our samples this rule made the biggest difference. The narrator still never decides or speaks for the player, and the check stays. |
+| 64 | The scene plan is off by default for every model, and its code stays. It gets another try when tracked facts and threads exist. | Decision 55 | In Peter's blind comparison it won 2, tied 2 and lost 4 |
+| 65 | Three layers: universal rules, optional help and model profiles. No model names in engine logic, and a model without a profile works with safe defaults. | A profile per model, in code | The engine must not become tuned to one model by accident. The rule for what may become universal is in `design.md`. |
+| 66 | DeepSeek writes at temperature 0.6. Gemma and GLM use their own defaults. Small jobs run at temperature 0 for all three. Min-p isn't used. | The app sent no sampling settings | Lower temperatures changed little, and 0.6 did no harm on DeepSeek. Min-p showed no gain, one of DeepSeek's two hosts doesn't support it, and neither does GLM's. |
+| 67 | Gemma gets one extra line of wording about how to begin a reply | Not specified | It helped only Gemma, so it is in that profile, with the numbers |
+| 68 | A short reminder right before the newest move says what to do, and two short example exchanges show it | Instructions at the start only | Models follow what is close to the end, and copy what they are shown. Each helped a little. |
+| 69 | Both openings are rewritten as examples of the wanted style. A world's voice notes hold no sample lines. | Openings written to impress | Models copy an opening's style and length, and repeated sample lines word for word |
+| 70 | The player's characters live in `app.db`, and a story copies one in. A character has a name, a description and abilities too. | A profile in each story | Peter wants to reuse them, and the narrator must know who the player is |
+| 71 | How overpowered the hero is comes from the character, world facts and notes. Existing answers became a line in that chat's notes. | A choice in the isekai world | Peter's choice. The choice system stays, because the mystery world uses it for how much the story points out. |
+| 72 | Notes for the storyteller start with the author's notes. The player's own lines win over them, and both win over tags. | A separate author's note | One place for everything a setting doesn't cover |
+| 73 | Word matches no longer block by themselves, except a few unmistakable terms. A model judges who the sexual content involves, and anything but a clear yes blocks. | Decision 52 | Words alone blocked four ordinary scenes. Replies are held back until they are judged, and blocked text isn't logged. |
+| 74 | The rule on minors is judged by the chat's model if its profile says that it was tested at this, and otherwise by one that was. The practice model can't judge, so it blocks. | Not specified | A check that can't run must not let anything through |
+| 75 | Send waits while an undo or another change is on its way | Not specified | A move sent in that moment was refused, and the page blamed another tab |
+
+## Made when grading moved to Claude
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 76 | Claude grades changes to the writing, and Peter judges by playing. No more blind comparisons unless Peter asks. | Blind comparisons by Peter | Peter's choice |
+| 77 | Each pair goes to two fresh Opus agents with the sides swapped. They don't know what changed. Two different verdicts make a tie. | Not specified | An agent that knows the change, or prefers the first reply, would spoil the result |
+| 78 | The question is which version makes the player want another turn. Clear, responsive and true to the story are a floor. Above it, the more interesting version wins, judged by what that story tries to be. Faults explain a verdict and aren't counted. | A list of faults | Peter's choice. Safe and bland isn't a win. |
+| 79 | Stretches of about 8 turns are graded too, with the same intentions for the player on both sides | Single replies only | Pacing, payoff and repetition only show over time |
+| 80 | Grade many things, but instruct few. Prefer one plain principle over several narrow rules, and add a rule only for a repeated problem when testing shows that it helps. | A rule for each complaint | Peter's choice. Long lists of rules made the writing stiff. |
+| 81 | The narrator's instructions are 389 words instead of 962, for all models. The rule on minors and the rule against deciding for the player stay as they were. | The longer instructions | Graded better overall, and hurt none of the three models clearly. A 350-word version lost on single replies, because scenes ended with nobody wanting anything, so one principle came back. Numbers are in `progress.md`. |
+| 82 | A flag is saved in `app.db` with the reply's place, its version and the version of the instructions. It is deleted with its chat. | Not specified | A flag says nothing in the story, so it doesn't belong in the story file, which can be exported |
+| 83 | The version of the instructions is a short hash of the files that shape the writing | A number raised by hand | Nobody can forget to raise it |
+
 ## Working rules
 
 These replace the matching lines in `goal-1.md`.
