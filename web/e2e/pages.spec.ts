@@ -66,7 +66,7 @@ test("a chat can be renamed from the list and from the chat", async ({ page }) =
   await expect(page.locator(".recent").getByText("Once more")).toBeVisible();
 });
 
-test("deleting asks first, and really deletes", async ({ page }) => {
+test("a deleted chat waits in the trash until it is restored or removed", async ({ page }) => {
   const id = await startNamed(page, "Short-lived");
   await page.reload();
   await page.getByRole("button", { name: "Chat details" }).click();
@@ -78,6 +78,47 @@ test("deleting asks first, and really deletes", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "My chats" })).toBeVisible();
   await expect(page.getByText("Short-lived")).toHaveCount(0);
   expect((await page.request.get(`/api/stories/${id}`)).status()).toBe(404);
+
+  await page.getByRole("link", { name: "Trash" }).click();
+  const gone = page.locator(".copies li").filter({ hasText: "Short-lived" });
+  await expect(gone).toContainText("30 days left");
+  await page.getByRole("button", { name: "Restore Short-lived" }).click();
+  await expect(gone).toHaveCount(0);
+  await page.getByRole("link", { name: "Back to My chats" }).click();
+  await expect(page.locator(".chat-row").filter({ hasText: "Short-lived" })).toBeVisible();
+
+  await page.request.delete(`/api/stories/${id}`);
+  await page.goto("/#/trash");
+  await page.getByRole("button", { name: "Remove Short-lived for good" }).click();
+  await expect(page.getByRole("dialog")).toContainText("You can’t undo it");
+  await page.getByRole("dialog").getByRole("button", { name: "Remove for good" }).click();
+  await expect(gone).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a backup brings back how the chat was", async ({ page }) => {
+  const id = await startNamed(page, "Back and forth");
+  await page.reload();
+  await send(page, "I wait.");
+  await expect(page.getByText(FIRST_REPLY_END)).toBeVisible();
+  // The turn counts once it is saved, which is when its backup is made.
+  const backups = async () =>
+    (await (await page.request.get(`/api/stories/${id}/backups`)).json()).length;
+  await expect.poll(backups).toBe(1);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".move")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Chat details" }).click();
+  await page.getByRole("button", { name: "Backups" }).click();
+  await expect(page.locator(".copies li")).toHaveCount(1);
+  await expect(page.locator(".copies li")).toContainText("While you played, 1 turn");
+  await page.getByRole("button", { name: /^Restore the backup/ }).click();
+  await expect(page.locator(".move")).toContainText("I wait.");
+  await page.goto("/#/chats");
+  await page.getByRole("button", { name: "Options for Back and forth" }).click();
+  await page.getByRole("button", { name: "Backups" }).click();
+  await expect(page.locator(".copies li")).toHaveCount(2);
+  await expect(page.locator(".copies li").first()).toContainText("Before you restored");
 });
 
 test("sizes, font, colors and the sidebar are remembered", async ({ page }) => {
@@ -133,6 +174,10 @@ test("every icon button has a name and shows it on hover", async ({ page }) => {
   await expect(page.getByText(FIRST_REPLY_END)).toBeVisible();
   for (const path of [page.url(), "/#/chats", "/"]) {
     await page.goto(path);
+    // Loading it whole leaves no older list on the page that could still change under the pointer.
+    const listed = page.waitForResponse("**/api/stories");
+    await page.reload();
+    await listed;
     await expect(page.locator(".icon-button:visible").first()).toBeVisible();
     for (const button of await page.locator(".icon-button:visible").all()) {
       await button.hover({ force: true });

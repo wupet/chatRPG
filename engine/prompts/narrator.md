@@ -6,7 +6,7 @@ $character
 # The player's move
 Only the player decides what their character does, says, thinks and wants. Never write a decision, a spoken line, an opinion or a strong feeling for them, and when somebody asks them something, stop there and let them answer.
 
-What the player wrote has already happened and has been read, so write only what it leaves out. A move told in detail is finished: begin with what comes of it. A move that only names something ("I stroll through the park") leaves the experience to you. A move can also fail, cost something, or go differently than the player meant.
+What the player wrote has already happened and has been read, so write only what it leaves out. A move told in detail is finished: begin with what comes of it. A move that only names something ("I stroll through the park") leaves the experience to you. Something the player attempts can fail, cost something, or go differently than they meant. Something they describe as done has happened.
 
 $inner_voice
 

@@ -1,6 +1,34 @@
 # Progress
 
-Checkpoints 1 to 2b are merged. Checkpoint 3a (the story's memory) is finished in an open pull request. Checkpoint 3b (secrets, clue reveals and mood colors) starts when Peter says so. Read new flags first. `features.json` holds the status of each goal check, and `docs/evidence/` holds the output behind it.
+Checkpoints 1 to 3a are merged, and so are backups and the trash. Checkpoint 3b (secrets, cover stories, clue reveals and mood colors) starts when Peter says so. Its open questions are in `plan.md`, section 9. Read new flags first. `features.json` holds the status of each goal check, and `docs/evidence/` holds the output behind it.
+
+## Backups, the trash, and "done is done"
+
+**Works, with tests**
+
+- A story is copied before its format is upgraded. Without a copy there is no upgrade.
+- Backups while playing, thinned out to the newest five and one for each of seven days. **Backups** in a chat's menu or details restores one, and the story as it was becomes a backup first. It also works for a damaged chat.
+- Deleted chats wait in the trash for 30 days, and come back with their backups, flags, model and cost. Leaving the trash removes all of their text, also from the log.
+- Chats from every earlier checkpoint open, are copied first, and can go back to that copy.
+
+**Not covered**
+
+- Only turns cause a backup. A change to the settings or an undo waits for the next turn.
+- `app.db` (the log, flags and your characters) is not backed up.
+- Everything is on one computer.
+
+**The narrator's line about failing.** It said that a move can fail. Now something attempted can fail, and something described as done has happened. Graded blind against the old line, as wins, ties and losses for the new one:
+
+| | Single replies | Stretches of 8 turns |
+| --- | --- | --- |
+| DeepSeek V4.1 Flash, moves with a risk | 9, 2, 1 | |
+| DeepSeek V4.1 Flash, other moves | 5, 2, 3 | 2, 3, 4 |
+| Gemma 4 31B | 3, 1, 2 | 1, 0, 1 |
+| GLM-5.3 | 2, 1, 1 | 0, 0, 1 |
+
+- Better on single replies, and a little behind on stretches. The first three DeepSeek stretches all went to the old line, so six more were written, which came out 2, 3, 1. That is too little to call it worse or better over a longer time. Watch for it in the flags.
+- In 32 replies with each line, another blind reader found 17 moves with something done. The old line denied none of them and the new one 1, in part. So this sample doesn't show that the new line prevents it. It removes a contradiction in the instructions.
+- All of it cost $0.19.
 
 ## Checkpoint 3a: the story's memory
 

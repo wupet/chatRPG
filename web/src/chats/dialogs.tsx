@@ -82,8 +82,8 @@ export function DeleteDialog({ chat, onClose, onDone }: Props) {
   return (
     <Dialog title={`Delete “${chat.title}”?`} onClose={onClose}>
       <p>
-        This deletes the whole chat, along with the logged prompts and replies. You can’t undo it.
-        What it cost still counts in your spending.
+        It moves to the trash, and you can restore it from there for 30 days. Only text you haven’t
+        sent is lost. After that, or when you empty the trash, the chat is removed for good.
       </p>
       {problem && <Notice problem={problem} />}
       <div className="dialog-actions">

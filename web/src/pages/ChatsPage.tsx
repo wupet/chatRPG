@@ -31,6 +31,14 @@ export function ChatsPage() {
         <p role="status">No chats match “{search.trim()}”.</p>
       )}
       <ChatList chats={found} />
+      {stories && (
+        <p className="meta">
+          <a className="link" href={to.trash}>
+            Trash
+          </a>{" "}
+          holds chats you deleted in the last 30 days.
+        </p>
+      )}
     </Page>
   );
 }

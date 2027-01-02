@@ -4,7 +4,7 @@ import asyncio
 import logging
 import sqlite3
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing
 from dataclasses import dataclass, field, replace
 from typing import Literal
@@ -97,7 +97,11 @@ def _earlier_reply(story: StoryFile, move: Move) -> str:
 
 
 class TurnRunner:
-    def __init__(self, gateway: Gateway, app_db: AppDb) -> None:
+    def __init__(
+        self, gateway: Gateway, app_db: AppDb, saved: Callable[[str], None] = lambda _: None
+    ) -> None:
+        """`saved` is told the story's ID after each turn that was saved."""
+        self._saved = saved
         self._gateway = gateway
         self._db = app_db
         self._live: dict[tuple[str, int], _Live] = {}
@@ -120,6 +124,8 @@ class TurnRunner:
                 live.notify()
             if self._live.get(key) is live:
                 del self._live[key]
+            if isinstance(live.result, TurnSaved):
+                self._saved(story_id)
 
         live.task.add_done_callback(finished)
 

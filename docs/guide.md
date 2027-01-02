@@ -41,7 +41,7 @@ You can put several things in one move, and the story goes through them in order
 
 - **Undo and redo** are at the top. They go one step at a time, all the way back, and cover changes to the story settings too.
 - **New reply** writes the newest reply again, and **With a note** lets you say what should be different. Earlier versions stay until your next move, and you can switch between them.
-- **The flag** below a reply marks it as one that went wrong. You can add a short note, or leave it at that. Press it again to change the note or take the flag away. Flags stay on this computer, no model sees them, and they are deleted with their chat.
+- **The flag** below a reply marks it as one that went wrong. You can add a short note, or leave it at that. Press it again to change the note or take the flag away. Flags stay on this computer, no model sees them, and they are removed when their chat leaves the trash.
 - **Continue** lets the story go on without a move from you.
 - The pencil beside a move changes it. If the story already went on from there, you get a new branch and the original stays whole.
 - **Branches** appear at the top once there is more than one. Each is a whole story of its own. If you undo and then do something else, what you undid is kept as a branch.
@@ -83,9 +83,19 @@ The practice model is free and works offline, but its replies are scripted. The 
 
 ## Chat details
 
-The three dots at the top of a chat show its world, number of turns, cost and text size. You can also rename or delete it there.
+The three dots at the top of a chat show its world, number of turns, cost and text size. You can also rename it, go back to a backup, or delete it there.
 
-Deleting a chat removes its story, and its prompts and replies from the log. Its cost stays in your spending total.
+## Backups and the trash
+
+The app backs up each chat while you play, at most every ten minutes. It keeps the newest five backups, and one for each of the last seven days you played. It also makes one before an update changes the format of a chat.
+
+To go back, choose **Backups** in the three dots beside a chat, or in its details. The chat as it is now becomes a backup first, so you can change your mind. This also works for a chat that can't be opened anymore.
+
+Deleting a chat moves it to the **Trash**, at the bottom of **My chats**. You can restore it from there for 30 days, with its backups and flags. Only text you hadn't sent is gone. Until the chat leaves the trash, all of its text is still on your computer, including the log of prompts and replies.
+
+After 30 days, or when you empty the trash, the chat is removed for good with its backups, its flags and its text in the log. Its cost stays in your spending total. The 30 days are checked while the app is running, so it can take until the next time you open it.
+
+Backups and the trash stay on this computer, in the same folder as your chats. They don't help if the computer itself is lost, so copy that folder somewhere safe if your stories matter to you.
 
 ## Make it comfortable
 

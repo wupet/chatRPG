@@ -27,6 +27,8 @@ export type Memory = Schemas["MemoryView"];
 export type Card = Schemas["CardView"];
 export type Fact = Schemas["FactView"];
 export type Unknown = Schemas["UnknownView"];
+export type Backup = Schemas["BackupView"];
+export type Trashed = Schemas["TrashedView"];
 export type StreamEvent = Schemas["StreamEvent"];
 
 /** An error whose message is ready to show. */
@@ -94,7 +96,16 @@ export const api = {
     call<Story>("POST", "/stories", { world_id: worldId, settings }),
   story: (id: string) => call<Story>("GET", story(id)),
   changeStory: (id: string, change: StoryChange) => call<Story>("PATCH", story(id), change),
+  /** Moves it to the trash. */
   deleteStory: (id: string) => call<void>("DELETE", story(id)),
+  backups: (id: string) => call<Backup[]>("GET", `${story(id)}/backups`),
+  restoreBackup: (id: string, backup: string) =>
+    call<void>("POST", `${story(id)}/backups/${encodeURIComponent(backup)}/restore`),
+  trash: () => call<Trashed[]>("GET", "/trash"),
+  undelete: (trashId: string) =>
+    call<void>("POST", `/trash/${encodeURIComponent(trashId)}/restore`),
+  removeForGood: (trashId: string) => call<void>("DELETE", `/trash/${encodeURIComponent(trashId)}`),
+  emptyTrash: () => call<void>("DELETE", "/trash"),
   suggestName: (id: string) => call<{ name: string }>("GET", `${story(id)}/suggested-name`),
   send: (id: string, text: string, expectedTurn: number) =>
     call<Move>("POST", `${story(id)}/moves`, {

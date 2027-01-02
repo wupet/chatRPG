@@ -20,6 +20,7 @@ from .settings import (
     offered_choices,
 )
 from .state.events import PassageOverruled
+from .story.copies import Backup, Reason, Trashed, glimpse
 from .story.file import Branch, Move, MoveKind, OocMessage, StoryFile, Turn
 from .turn.plan import ScenePlan
 from .turn.remember import unrecorded
@@ -319,6 +320,27 @@ type StreamEvent = Annotated[
     Field(discriminator="type"),
 ]
 
+
+class BackupView(BaseModel):
+    id: str
+    made_at: str
+    reason: Reason
+    turn_count: int
+    last_line: str
+
+
+class TrashedView(BaseModel):
+    """A deleted chat that can still come back."""
+
+    id: str
+    title: str
+    world: str
+    turn_count: int
+    last_line: str
+    deleted_at: str
+    days_left: int
+
+
 _RETRY = "Your move is saved. Try again, or change it first."
 
 _PROBLEMS: dict[str, tuple[str, str]] = {
@@ -393,11 +415,11 @@ _PROBLEMS: dict[str, tuple[str, str]] = {
     ),
     "story_not_found": (
         "This story isn't here",
-        "Its file may have been moved, renamed or deleted.",
+        "It may be in the trash, or its file may have been moved or renamed.",
     ),
     "story_damaged": (
         "This story can't be opened",
-        "The file is damaged. If you have a copy, put it back in the stories folder.",
+        "The file is damaged. In My chats, open its menu and choose Backups to go back to a copy.",
     ),
     "story_too_new": (
         "This story needs a newer version of the app",
@@ -420,6 +442,28 @@ _PROBLEMS: dict[str, tuple[str, str]] = {
     "persona_not_found": (
         "That character isn't in your library",
         "They may have been deleted in another tab. Your stories keep their own copies.",
+    ),
+    "backup_failed": (
+        "This story couldn't be backed up, so it wasn't opened",
+        "It needs an upgrade, and a copy is made first. Check that your disk has free space, then "
+        "try again. Nothing was changed.",
+    ),
+    "backup_not_found": (
+        "That backup isn't here anymore",
+        "Older backups make room for newer ones. Close this window and open it again.",
+    ),
+    "backup_damaged": (
+        "That backup can't be used",
+        "Its file is damaged. Nothing was changed, so you can choose another one.",
+    ),
+    "not_in_trash": (
+        "That chat isn't in the trash anymore",
+        "It may have been restored or removed in another tab.",
+    ),
+    "restore_failed": (
+        "The chat couldn't be restored",
+        "Another program may be using its file, or a chat with the same file name may be back "
+        "already. Nothing was changed.",
     ),
     "delete_failed": (
         "The chat couldn't be deleted",
@@ -520,7 +564,11 @@ def options_view(genres: list[Label], tags: list[Label]) -> OptionsView:
 
 
 def _last_line(turns: list[Turn]) -> str:
-    paragraphs = [line for line in turns[-1].reply.splitlines() if line.strip()]
+    return _last_paragraph(turns[-1].reply)
+
+
+def _last_paragraph(reply: str) -> str:
+    paragraphs = [line for line in reply.splitlines() if line.strip()]
     return _shorten(paragraphs[-1] if paragraphs else "")
 
 
@@ -656,6 +704,34 @@ def story_summary(
         last_line=_last_line(turns),
         last_opened=last_opened,
         problem=None,
+    )
+
+
+def backups_view(backups: Sequence[Backup]) -> list[BackupView]:
+    """Without those that can't be read, since nobody could go back to them."""
+    return [
+        BackupView(
+            id=one.id,
+            made_at=one.made_at.isoformat(timespec="milliseconds"),
+            reason=one.reason,
+            turn_count=seen.turn_count,
+            last_line=_last_paragraph(seen.last_reply),
+        )
+        for one in backups
+        if (seen := glimpse(one.path))
+    ]
+
+
+def trashed_view(one: Trashed, days_left: int) -> TrashedView:
+    seen = glimpse(one.path)
+    return TrashedView(
+        id=one.id,
+        title=seen.title if seen else one.story_id,
+        world=seen.world if seen else "",
+        turn_count=seen.turn_count if seen else 0,
+        last_line=_last_paragraph(seen.last_reply) if seen else "",
+        deleted_at=one.deleted_at.isoformat(timespec="milliseconds"),
+        days_left=days_left,
     )
 
 

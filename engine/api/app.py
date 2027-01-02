@@ -44,7 +44,9 @@ from ..settings import (
 )
 from ..state.events import Event
 from ..state.replay import replay
+from ..story.copies import DELETING, Clock, Trashed, utc_now
 from ..story.file import (
+    BackupFailed,
     MoveUnfinished,
     NoSuchMove,
     NothingThere,
@@ -207,6 +209,8 @@ def _problem_code(error: Exception) -> tuple[int, str]:
             return 409, "nothing_there"
         case ModelError():
             return 502, error.problem
+        case BackupFailed():
+            return 503, "backup_failed"
         case StoryDamaged():
             return 422, "story_damaged"
         case StoryTooNew():
@@ -224,18 +228,29 @@ def _problem_response(status: int, code: str) -> JSONResponse:
 
 
 class Services:
-    def __init__(self, data: DataFolder, packs: Path, clients: Mapping[str, ModelClient]) -> None:
+    def __init__(
+        self,
+        data: DataFolder,
+        packs: Path,
+        clients: Mapping[str, ModelClient],
+        clock: Clock = utc_now,
+    ) -> None:
         data.prepare()
         ensure_config(data.config)
         self.data = data
         self.packs = load_packs(packs)
         self.catalogue = load_catalogue(packs)
         self.app_db = AppDb(data.app_db)
-        self.library = Library(data.stories)
+        self.library = Library(data, clock)
         self.gateway = Gateway(clients, self.app_db)
-        self.runner = TurnRunner(self.gateway, self.app_db)
-        for story_id in self.library.deleting():  # interrupted before it was finished
-            self._forget(story_id)
+        self.runner = TurnRunner(self.gateway, self.app_db, self._back_up)
+        try:
+            self.library.copies.adopt_old_removals(data.stories)
+        except OSError as error:
+            log.warning("A deleted chat's file couldn't be moved: %s", type(error).__name__)
+        for story_id, path in self.library.copies.removing():  # interrupted before it was finished
+            self._finish_removing(story_id, path)
+        self.clear_expired()
 
     async def close(self) -> None:
         await self.runner.close()
@@ -255,15 +270,42 @@ class Services:
         for move_id in self.runner.running(story_id):
             await self.runner.stop(story_id, move_id)
         self.library.delete(story_id)
-        self._forget(story_id)
 
-    def _forget(self, story_id: str) -> None:
-        self.app_db.forget_story(story_id)
+    async def restore_backup(self, story_id: str, backup_id: str) -> None:
+        for move_id in self.runner.running(story_id):
+            await self.runner.stop(story_id, move_id)
+        self.library.restore(story_id, backup_id)
+
+    def remove_for_good(self, one: Trashed) -> None:
+        self.library.copies.begin_removing(one)
+        self._finish_removing(one.story_id, one.path.with_suffix(DELETING))
+
+    def _finish_removing(self, story_id: str, path: Path) -> None:
+        """Remove the text in the log and the backups too, unless another copy is still in use."""
+        copies = self.library.copies
+        last = story_id not in {*self.library.ids(), *(one.story_id for one in copies.trashed())}
+        if last:
+            self.app_db.forget_story(story_id)
         try:
-            self.library.finish_deleting(story_id)
+            copies.finish_removing(story_id, path, backups_too=last)
         except OSError as error:
-            # It is out of the list and the log already. The next start tries again.
+            # It is out of the trash and the log already. The next start tries again.
             log.warning("A deleted chat's file couldn't be removed yet: %s", type(error).__name__)
+
+    def clear_expired(self) -> None:
+        for one in self.library.copies.expired():
+            try:
+                self.remove_for_good(one)
+            except OSError as error:  # in use, so it is tried again later
+                log.warning("An old chat in the trash stays for now: %s", type(error).__name__)
+
+    def _back_up(self, story_id: str) -> None:
+        """After a turn. A backup that can't be made never costs the player the turn."""
+        try:
+            if self.library.copies.is_due(story_id):
+                self.library.back_up(story_id, "played")
+        except (OSError, StoryError, sqlite3.Error) as error:
+            log.warning("A story couldn't be backed up: %s", type(error).__name__)
 
     def default_model(self) -> Profile:
         return find_profile(self.app_db.setting("default_model", PRACTICE.id)) or PRACTICE
@@ -399,6 +441,7 @@ def create_app(
     packs: Path = PACKS,
     web: Path = WEB_DIST,
     clients: Mapping[str, ModelClient] | None = None,
+    clock: Clock = utc_now,
 ) -> FastAPI:
     services: Services
 
@@ -413,6 +456,7 @@ def create_app(
                 "practice": PracticeClient(float(os.environ.get("ENGINE_PACE", "1"))),
                 "openrouter": OpenRouterClient(lambda: read_key(data.config)),
             },
+            clock,
         )
         yield
         await services.close()
@@ -511,6 +555,7 @@ def create_app(
 
     @app.get("/api/stories")
     async def list_stories() -> list[view.StorySummary]:
+        services.clear_expired()
         opened = services.app_db.last_opened()
         summaries: list[view.StorySummary] = []
         for story_id in services.library.ids():
@@ -577,6 +622,64 @@ def create_app(
         except PermissionError:
             return _problem_response(409, "delete_failed")
         return None
+
+    # Backups and the trash
+
+    @app.get("/api/stories/{story_id}/backups")
+    async def list_backups(story_id: str) -> list[view.BackupView]:
+        if story_id not in services.library.ids():
+            raise FileNotFoundError(story_id)
+        return view.backups_view(services.library.copies.backups(story_id))
+
+    @app.post(
+        "/api/stories/{story_id}/backups/{backup_id}/restore", status_code=204, response_model=None
+    )
+    async def restore_backup(story_id: str, backup_id: str) -> JSONResponse | None:
+        try:
+            await services.restore_backup(story_id, backup_id)
+        except FileNotFoundError:
+            return _problem_response(404, "backup_not_found")
+        except StoryDamaged:
+            return _problem_response(422, "backup_damaged")
+        except OSError:
+            return _problem_response(409, "restore_failed")
+        return None
+
+    @app.get("/api/trash")
+    async def list_trash() -> list[view.TrashedView]:
+        services.clear_expired()
+        copies = services.library.copies
+        return [view.trashed_view(one, copies.days_left(one)) for one in copies.trashed()]
+
+    @app.post("/api/trash/{trash_id}/restore", status_code=204, response_model=None)
+    async def undelete_story(trash_id: str) -> JSONResponse | None:
+        try:
+            services.library.undelete(trash_id)
+        except FileNotFoundError:
+            return _problem_response(404, "not_in_trash")
+        except OSError:
+            return _problem_response(409, "restore_failed")
+        return None
+
+    @app.delete("/api/trash/{trash_id}", status_code=204, response_model=None)
+    async def remove_story(trash_id: str) -> JSONResponse | None:
+        try:
+            services.remove_for_good(services.library.copies.in_trash(trash_id))
+        except FileNotFoundError:
+            return _problem_response(404, "not_in_trash")
+        except OSError:
+            return _problem_response(409, "delete_failed")
+        return None
+
+    @app.delete("/api/trash", status_code=204, response_model=None)
+    async def empty_trash() -> JSONResponse | None:
+        refused = False
+        for one in services.library.copies.trashed():
+            try:
+                services.remove_for_good(one)
+            except OSError:
+                refused = True  # the others can still go
+        return _problem_response(409, "delete_failed") if refused else None
 
     # Playing
 

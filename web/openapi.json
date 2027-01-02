@@ -497,6 +497,205 @@
         }
       }
     },
+    "/api/stories/{story_id}/backups": {
+      "get": {
+        "summary": "List Backups",
+        "operationId": "list_backups_api_stories__story_id__backups_get",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BackupView"
+                  },
+                  "title": "Response List Backups Api Stories  Story Id  Backups Get"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/stories/{story_id}/backups/{backup_id}/restore": {
+      "post": {
+        "summary": "Restore Backup",
+        "operationId": "restore_backup_api_stories__story_id__backups__backup_id__restore_post",
+        "parameters": [
+          {
+            "name": "story_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Story Id"
+            }
+          },
+          {
+            "name": "backup_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Backup Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/trash": {
+      "get": {
+        "summary": "List Trash",
+        "operationId": "list_trash_api_trash_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TrashedView"
+                  },
+                  "type": "array",
+                  "title": "Response List Trash Api Trash Get"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Empty Trash",
+        "operationId": "empty_trash_api_trash_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "description": "Client Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trash/{trash_id}/restore": {
+      "post": {
+        "summary": "Undelete Story",
+        "operationId": "undelete_story_api_trash__trash_id__restore_post",
+        "parameters": [
+          {
+            "name": "trash_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Trash Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
+    "/api/trash/{trash_id}": {
+      "delete": {
+        "summary": "Remove Story",
+        "operationId": "remove_story_api_trash__trash_id__delete",
+        "parameters": [
+          {
+            "name": "trash_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Trash Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        }
+      }
+    },
     "/api/stories/{story_id}/moves": {
       "post": {
         "summary": "Send Move",
@@ -1959,6 +2158,45 @@
           "decision"
         ],
         "title": "AsideView"
+      },
+      "BackupView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "made_at": {
+            "type": "string",
+            "title": "Made At"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "played",
+              "upgrade",
+              "restore",
+              "damaged"
+            ],
+            "title": "Reason"
+          },
+          "turn_count": {
+            "type": "integer",
+            "title": "Turn Count"
+          },
+          "last_line": {
+            "type": "string",
+            "title": "Last Line"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "made_at",
+          "reason",
+          "turn_count",
+          "last_line"
+        ],
+        "title": "BackupView"
       },
       "BranchChange": {
         "properties": {
@@ -3692,6 +3930,50 @@
         "$ref": "#/components/schemas/StreamEvent",
         "title": "StreamEventBody",
         "description": "One message of the reply stream."
+      },
+      "TrashedView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "world": {
+            "type": "string",
+            "title": "World"
+          },
+          "turn_count": {
+            "type": "integer",
+            "title": "Turn Count"
+          },
+          "last_line": {
+            "type": "string",
+            "title": "Last Line"
+          },
+          "deleted_at": {
+            "type": "string",
+            "title": "Deleted At"
+          },
+          "days_left": {
+            "type": "integer",
+            "title": "Days Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "world",
+          "turn_count",
+          "last_line",
+          "deleted_at",
+          "days_left"
+        ],
+        "title": "TrashedView",
+        "description": "A deleted chat that can still come back."
       },
       "TurnView": {
         "properties": {
