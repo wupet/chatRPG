@@ -23,6 +23,8 @@ class Library:
         self._folder = data.stories
         self.copies = Copies(data, clock)
         self._open: dict[str, StoryFile] = {}
+        for left in self._folder.glob(f"*{RESTORING}*"):  # from a restore that was cut short
+            left.unlink(missing_ok=True)
 
     def ids(self) -> list[str]:
         return [path.stem for path in self._folder.glob("*.story")]

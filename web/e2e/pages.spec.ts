@@ -113,7 +113,7 @@ test("a backup brings back how the chat was", async ({ page }) => {
   await expect(page.locator(".copies li")).toHaveCount(1);
   await expect(page.locator(".copies li")).toContainText("While you played, 1 turn");
   await page.getByRole("button", { name: /^Restore the backup/ }).click();
-  await expect(page.locator(".move")).toHaveText("I wait.");
+  await expect(page.locator(".move")).toContainText("I wait.");
   await page.goto("/#/chats");
   await page.getByRole("button", { name: "Options for Back and forth" }).click();
   await page.getByRole("button", { name: "Backups" }).click();

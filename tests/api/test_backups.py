@@ -161,6 +161,14 @@ def test_a_bad_backup_changes_nothing(client: TestClient, data: DataFolder) -> N
     assert [one.name for one in data.stories.iterdir()] == [f"{story_id}.story"]
 
 
+def test_a_restore_cut_short_leaves_nothing_behind(start_app: StartApp, data: DataFolder) -> None:
+    story_id = new_story(start_app())["id"]
+    (data.stories / f"{story_id}.restoring").write_bytes(b"half")
+    (data.stories / f"{story_id}.restoring-journal").write_bytes(b"half")
+    assert start_app().get("/api/stories").json()[0]["problem"] is None
+    assert [one.name for one in data.stories.iterdir()] == [f"{story_id}.story"]
+
+
 def version(path: Path) -> int:
     with closing(sqlite3.connect(path)) as db:
         return db.execute("PRAGMA user_version").fetchone()[0]
