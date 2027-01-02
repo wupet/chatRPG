@@ -174,6 +174,10 @@ test("every icon button has a name and shows it on hover", async ({ page }) => {
   await expect(page.getByText(FIRST_REPLY_END)).toBeVisible();
   for (const path of [page.url(), "/#/chats", "/"]) {
     await page.goto(path);
+    // Loading it whole leaves no older list on the page that could still change under the pointer.
+    const listed = page.waitForResponse("**/api/stories");
+    await page.reload();
+    await listed;
     await expect(page.locator(".icon-button:visible").first()).toBeVisible();
     for (const button of await page.locator(".icon-button:visible").all()) {
       await button.hover({ force: true });
