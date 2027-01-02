@@ -1,6 +1,6 @@
 # Progress
 
-Checkpoints 1 to 3a are merged, and so are backups and the trash. Checkpoint 3b (secrets, cover stories, clue reveals and mood colors) starts when Peter says so. Its open questions are in `plan.md`, section 9. Read new flags first. `features.json` holds the status of each goal check, and `docs/evidence/` holds the output behind it.
+Checkpoints 1 to 3a are merged, and so are backups and the trash. Checkpoint 3b (secrets, cover stories, clue reveals and mood colors) starts when Peter says so. Peter's answers about it and checkpoint 4 are in `plan.md`, section 9, and in decisions 110 to 120. Read new flags first. `features.json` holds the status of each goal check, and `docs/evidence/` holds the output behind it.
 
 ## Backups, the trash, and "done is done"
 
