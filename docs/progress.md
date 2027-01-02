@@ -2,6 +2,20 @@
 
 Checkpoints 1 to 3a are merged, and so are backups and the trash. Checkpoint 3b (secrets, cover stories, clue reveals and mood colors) starts when Peter says so. Peter's answers about it and checkpoint 4 are in `plan.md`, section 9, and in decisions 110 to 120. Read new flags first. `features.json` holds the status of each goal check, and `docs/evidence/` holds the output behind it.
 
+## Two more worlds
+
+"Seven Nations Summoned the Same Hero" and "The River God Is Six Years Old", and `world-writing.md` on how worlds are made. Hidden parts of both are planned for checkpoint 3b.
+
+- Each was played on DeepSeek by three kinds of players, 10 turns each. In the hero's world one followed the opening, one used force and one broke a contract. With the river god one was caring, one was bad at it and one wanted a quiet day. All six stayed interesting, as read by Claude.
+- A fresh reader then looked at each world. Most of what they found is fixed: the sums behind the shortage, an opening that gave the secret away, moods without a scale, and too little after April. Another 9 turns of each were played after that.
+- The river god stayed a child throughout, also after a year and a half.
+
+**Still weak**
+
+- The narrator called the hero away too seldom. After the last change to the notes, calls came on time in one story of 5 turns, which is a small sample.
+- At least once in about 80 replies, the narrator wrote lines for the player.
+- Only DeepSeek was tried, with one story of each kind.
+
 ## Backups, the trash, and "done is done"
 
 **Works, with tests**
@@ -205,7 +219,7 @@ The check caught 18 of 20 planted lines, and changed nothing in 32 ordinary repl
 
 **Not done**
 
-- Neither world has secrets. They are written in checkpoint 3, as `plan.md` section 9 describes.
+- No world has secrets yet. They are written in checkpoint 3, as `plan.md` section 9 describes.
 - The code check for the fixed rule knows English only, and can't catch an age that is only implied or was stated many turns earlier.
 - The Gemma model hasn't been tried with the new instructions.
 

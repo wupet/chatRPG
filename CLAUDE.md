@@ -5,7 +5,7 @@ Start with `docs/progress.md`, then `docs/plan.md`. `docs/decisions.md` wins whe
 ## Privacy
 
 - This repository is public. Peter's chats, comparison pairs, verdicts and flags stay on this computer: never in a commit, pull request, screenshot or test.
-- Never reveal a world's secrets, clues or solutions. Peter plays both worlds.
+- Never reveal a world's secrets, clues or solutions. Peter plays all of them.
 
 ## Writing changes
 
