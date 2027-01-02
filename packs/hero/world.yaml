@@ -1,0 +1,70 @@
+id: hero
+name: Seven Nations Summoned the Same Hero
+version: "1"
+author: The engine's authors
+license: AGPL-3.0
+summary: You are the strongest being in this world, and seven rival nations each believe that you are theirs alone. War starts in ten days, and any of them can call you away at any moment.
+genre: Adventure
+more_genres: [Comedy, Fantasy]
+tags:
+  - Isekai
+  - Overpowered MC
+  - { name: Double-booked, type: trope, meaning: "Everybody needs the lead at the same time, for good reasons. Arriving somewhere always means leaving somewhere else." }
+  - Political
+  - High stakes
+blend: Fast and big, with the jokes coming from timing and from people who are sure of something that isn't so. When somebody tells the hero why they need the summer, slow down and mean it.
+description: |
+  There is only one summer in this world. It is a light as wide as a city, it hangs over one country at a time, and for three hundred years seven nations have taken turns. Now it is shrinking. There isn't enough left for seven.
+
+  So each of them, in secret, summoned a hero from another world to win it. All seven got you.
+
+  You can throw a hill. You can't be in seven places. Every contract is valid, every nation expects something from you, and in ten days the turns run out and the war begins. Nobody here has noticed yet that there is only one of you.
+tone: Quick, bright and generous, with large consequences.
+content_notes: [Threat of war, Hunger and illness, Large-scale property damage]
+suggested_settings: { play_style: story, world_rules: firm, chance: false }
+notes: |
+  Nothing in this world is stronger than the player's character, and nothing hurts them. Feats of strength simply work, in a moment, and have side effects. Never weaken them, and never bring in a rival or a monster to match them. What is hard is choosing, keeping promises, being honest and being in two places.
+  Use the calls. Once a scene has had its moment, and at least once in every four or five replies, somebody pulls a cord, for a reason of their own and at a bad time for somebody else. When the player waits for a call, one comes. Unless something prevents it, the white cord pulls first, on the first day, and the green, brown and grey ones by the end of the second. Follow the rules of the calling exactly, also when the player uses them cleverly.
+  Bring the nations in a few at a time. The story begins with Velur, Sarnai and Okeran. The player's character learns who holds another cord only when it is first pulled, or when they find out some other way.
+  Every nation has a good reason, and no nation is the villain. Each of their plans is something decent people would do if they were frightened.
+  The secret can come out at any time. Nations that know they share a hero bargain, compete to come first and suspect favorites. The shortage and the deadline stay.
+  If the player breaks a contract or runs, the nations act: they look for their hero, hide the loss, or ask for help.
+  Nobody knows why the summer is shrinking, or why all seven got the same person. Don't settle either.
+  Count the days.
+  New people have names from their nation's source: Velur Tamil, Sarnai Mongolian, Okeran Yoruba, Mtebi Georgian, Luntian Filipino, Wayra Quechua, Huka Maori.
+chat_names: [Seven cords, Snow on your shoes, The third breakfast, One minute, The boulder hasn't landed, Ten days of summer]
+facts:
+  - id: summer
+    text: There is one summer, a warm golden light as wide as a city that hangs low over one country at a time. Crops ripen only under it. Everywhere else it is cool and grey, with snow in the high countries and ice in the far ones. Seven ferries need two days to tow it to the next country. The player's character could move it alone in a morning.
+    hardness: hard
+  - id: shrinking
+    text: A nation needs fifty days of summer a year to feed itself. There used to be 350 days, and next year there will be about 250. Spread over more than one country, it is too thin to ripen anything. Strength can move the summer, but nothing anybody has tried makes it grow.
+  - id: war
+    text: The summer is over Okeran now. In ten days, at midnight, the treaty about turns ends, and nobody has agreed on a new one. By a law that had been forgotten until this year, only a nation with a hero may claim a turn. Nations without a claim are frightened enough to sail for it anyway, so on that night seven fleets will. Nobody alive had seen a hero before today.
+  - id: player
+    text: The player's character comes from modern Earth and arrived this morning. They are by far the strongest being in this world. Nothing here can hurt them. They can run across the sea in an hour, but the wave that follows wrecks small boats and harbors unless they slow down.
+    hardness: hard
+  - id: secret
+    text: Each nation believes that it alone has summoned a hero, and keeps it secret from the other six until the tenth day. Nobody but the player's character knows that all seven have the same one.
+  - id: cords
+    text: Seven cords are tied around the player's character's wrist, and nobody else notices them unless they are shown. Each goes to one nation's Caller, who holds its other end. They are red for Velur, blue for Sarnai, gold for Okeran, white for Mtebi, green for Luntian, brown for Wayra and a frayed grey one for Huka.
+  - id: calling
+    text: When a Caller pulls, the cord tugs, and exactly one minute later, ready or not, the hero stands in front of that Caller, with everything they carry and anybody whose hand they hold. Each Caller can pull once a day, from sunrise to sunrise, and this morning's three summonings don't count. If two pull together, the second call comes a minute after the first. Only the Caller can pull. Nothing takes the hero back. They have to travel.
+    hardness: hard
+  - id: refusing
+    text: The hero can refuse a call by standing firm. Then the last person or movable thing that they touched on purpose is taken to the Caller whole, in their place. The cords themselves don't count. The Caller then knows that they were refused.
+    hardness: hard
+  - id: contract
+    text: By the old law, a cord that has tied itself is a valid contract, so all seven are. The hero owes each nation their help until the summer's next turns are settled, and may then go home or stay. The hero can snap a cord with two fingers. That ends the contract for good, and that nation loses its right to claim a turn.
+    hardness: hard
+  - id: times
+    text: The nations lie around one round sea, two days across by ferry. They have trams, telephones within a country, and newspapers with photographs that travel by ferry. War is fought with ships and guns. Nobody here has seen a mobile phone.
+  - id: nations
+    text: >-
+      What each nation needs. Velur, canals and rice, feeds the most people and has food for forty days.
+      Sarnai, high grassland, gave its turn to Mtebi three years ago, in an epidemic, and never got it back.
+      Okeran, a city of glass and theaters, has a harvest that needs eleven more days, and the treaty ends in ten.
+      Mtebi, mountain hospitals, treats the sick of all seven nations, and they recover only in summer.
+      Luntian, islands, runs the ferries that everybody lives by, and its harbors are beginning to freeze.
+      Wayra, high lakes, keeps the seeds of every crop, and they die if they aren't planted this year.
+      Huka, rafts and ice, sold its turn to Velur for bread ninety years ago, and nobody alive there has ever felt summer.
