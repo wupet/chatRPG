@@ -21,6 +21,14 @@ class DataFolder:
         return self.root / "stories"
 
     @property
+    def backups(self) -> Path:
+        return self.root / "backups"
+
+    @property
+    def trash(self) -> Path:
+        return self.root / "trash"
+
+    @property
     def app_db(self) -> Path:
         return self.root / "app.db"
 
@@ -29,7 +37,8 @@ class DataFolder:
         return self.root / "config.toml"
 
     def prepare(self) -> None:
-        self.stories.mkdir(parents=True, exist_ok=True)
+        for folder in (self.stories, self.backups, self.trash):
+            folder.mkdir(parents=True, exist_ok=True)
 
 
 def default_data_folder() -> DataFolder:

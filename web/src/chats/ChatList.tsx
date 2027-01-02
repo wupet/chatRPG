@@ -6,6 +6,7 @@ import { useShelf } from "../shelf";
 import { ago } from "../ui/ago";
 import { Cover } from "../ui/Cover";
 import { Menu, type MenuItem } from "../ui/Menu";
+import { BackupsDialog } from "./Backups";
 import { DeleteDialog, RenameDialog } from "./dialogs";
 
 const turns = (count: number) =>
@@ -14,8 +15,15 @@ const turns = (count: number) =>
 /** `inWorld` leaves out what the page around it already says. */
 export function ChatList({ chats, inWorld }: { chats: StorySummary[]; inWorld?: boolean }) {
   const { reload } = useShelf();
-  const [open, setOpen] = useState<{ what: "rename" | "delete"; chat: StorySummary } | null>(null);
+  const [open, setOpen] = useState<{
+    what: "rename" | "delete" | "backups";
+    chat: StorySummary;
+  } | null>(null);
   const close = () => setOpen(null);
+  const done = () => {
+    close();
+    void reload();
+  };
   const Window = open?.what === "rename" ? RenameDialog : DeleteDialog;
 
   return (
@@ -32,6 +40,11 @@ export function ChatList({ chats, inWorld }: { chats: StorySummary[]; inWorld?: 
             icon: "edit",
             label: "Rename",
             onSelect: () => setOpen({ what: "rename", chat }),
+          };
+          const backups: MenuItem = {
+            icon: "copies",
+            label: "Backups",
+            onSelect: () => setOpen({ what: "backups", chat }),
           };
           return (
             <li key={chat.id} className="chat-row">
@@ -62,22 +75,18 @@ export function ChatList({ chats, inWorld }: { chats: StorySummary[]; inWorld?: 
               )}
               <Menu
                 label={`Options for ${chat.title}`}
-                items={chat.problem ? [remove] : [rename, remove]}
+                items={chat.problem ? [backups, remove] : [rename, backups, remove]}
               />
             </li>
           );
         })}
       </ul>
-      {open && (
-        <Window
-          chat={open.chat}
-          onClose={close}
-          onDone={() => {
-            close();
-            void reload();
-          }}
-        />
-      )}
+      {open &&
+        (open.what === "backups" ? (
+          <BackupsDialog chat={open.chat} onClose={close} onRestored={done} />
+        ) : (
+          <Window chat={open.chat} onClose={close} onDone={done} />
+        ))}
     </>
   );
 }

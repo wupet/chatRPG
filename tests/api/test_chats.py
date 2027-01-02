@@ -30,6 +30,11 @@ def calls(data: DataFolder) -> list[Any]:
         db.close()
 
 
+def left_over(data: DataFolder) -> list[Path]:
+    """Everything that is still on the disk of any chat."""
+    return [one for kind in (data.stories, data.backups, data.trash) for one in kind.iterdir()]
+
+
 def test_worlds_show_a_card_and_public_details(client: TestClient) -> None:
     cards = client.get("/api/worlds").json()
     assert {card["id"] for card in cards} == {"isekai", "mystery"}
@@ -81,7 +86,7 @@ def test_each_chat_keeps_its_own_model(start_app: StartApp, paid: ScriptedClient
     assert bad.status_code == 422
 
 
-def test_deleting_removes_the_text_and_keeps_the_cost(
+def test_emptying_the_trash_removes_the_text_and_keeps_the_cost(
     start_app: StartApp, paid: ScriptedClient, data: DataFolder
 ) -> None:
     client = start_app()
@@ -95,6 +100,8 @@ def test_deleting_removes_the_text_and_keeps_the_cost(
     assert client.delete(f"/api/stories/{gone}").status_code == 204
     assert client.get(f"/api/stories/{gone}").status_code == 404
     assert client.delete(f"/api/stories/{gone}").status_code == 404
+    assert "zebra" in calls(data)[0][1]  # until it leaves the trash, all of it can come back
+    assert client.delete("/api/trash").status_code == 204
     assert [story["id"] for story in client.get("/api/stories").json()] == [kept]
     assert client.get("/api/settings").json()["spent_usd"] == pytest.approx(0.002)  # pyright: ignore[reportUnknownMemberType]
     assert client.get(f"/api/stories/{kept}").json()["spent_usd"] == 0.001
@@ -125,7 +132,7 @@ def test_a_damaged_chat_can_be_deleted(client: TestClient, data: DataFolder) -> 
     assert client.get("/api/stories").json() == []
 
 
-def test_a_deletion_cut_short_is_finished_at_the_next_start(
+def test_a_removal_cut_short_is_finished_at_the_next_start(
     start_app: StartApp, paid: ScriptedClient, data: DataFolder
 ) -> None:
     client = start_app()
@@ -133,10 +140,26 @@ def test_a_deletion_cut_short_is_finished_at_the_next_start(
     story_id = new_story(client)["id"]
     play(client, story_id, "Go.")
     start_app()
-    Library(data.stories).delete(story_id)  # and then the app dies
+    library = Library(data)
+    library.delete(story_id)
+    library.copies.begin_removing(library.copies.trashed()[0])  # and then the app dies
     start_app()
     assert calls(data)[0][:3] == ("deleted", "", "")
-    assert list(data.stories.iterdir()) == []
+    assert left_over(data) == []
+
+
+def test_a_deletion_from_before_the_trash_is_finished_too(
+    start_app: StartApp, paid: ScriptedClient, data: DataFolder
+) -> None:
+    client = start_app()
+    client.patch("/api/settings", json={"default_model": MODEL})
+    story_id = new_story(client)["id"]
+    play(client, story_id, "Go.")
+    start_app().__exit__(None, None, None)
+    (data.stories / f"{story_id}.story").rename(data.stories / f"{story_id}.deleting")
+    assert start_app().get("/api/trash").json() == []
+    assert calls(data)[0][:3] == ("deleted", "", "")
+    assert left_over(data) == []
 
 
 def test_chats_from_checkpoint_1_still_open_and_play(
@@ -172,7 +195,9 @@ def test_chats_from_checkpoint_1_still_open_and_play(
     # Deleting them leaves no trace, not even in the free space of a database this old.
     for story_id in listed:
         assert client.delete(f"/api/stories/{story_id}").status_code == 204
+    assert client.delete("/api/trash").status_code == 204
     start_app()
+    assert left_over(data) == []
     left = data.app_db.read_bytes()
     for text in (b"I walk out along the causeway", b"Saltmere", b"I look at the case"):
         assert text in (OLD / "app.db").read_bytes()
@@ -321,7 +346,8 @@ def test_a_read_only_chat_can_be_deleted(start_app: StartApp, data: DataFolder) 
     file.write_bytes(b"nonsense" * 200)
     file.chmod(0o400)
     assert client.delete("/api/stories/backup").status_code == 204
-    assert list(data.stories.iterdir()) == []
+    assert client.delete("/api/trash").status_code == 204
+    assert left_over(data) == []
 
 
 def test_a_leftover_file_never_stops_the_app(
@@ -336,6 +362,8 @@ def test_a_leftover_file_never_stops_the_app(
     with monkeypatch.context() as patched:
         patched.setattr(Path, "unlink", refuse)
         assert client.delete("/api/stories/stuck").status_code == 204
-        assert start_app().get("/api/stories").json() == []
+        assert client.delete("/api/trash").status_code == 204
+        client = start_app()
+        assert client.get("/api/stories").json() == client.get("/api/trash").json() == []
     start_app()
-    assert list(data.stories.iterdir()) == []
+    assert left_over(data) == []

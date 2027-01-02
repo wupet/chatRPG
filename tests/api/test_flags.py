@@ -84,6 +84,7 @@ def test_flags_never_reach_a_model_and_go_with_their_chat(
     sent = [*paid.requests, *paid.behind]
     assert not any("ZQ" in message.content for request in sent for message in request.messages)
     assert client.delete(chat.url).status_code == 204
+    assert client.delete("/api/trash").status_code == 204
     assert rows(data) == []
     assert b"ZQ private note" not in data.app_db.read_bytes()
 

@@ -1,10 +1,11 @@
 export type Route =
-  | { page: "worlds" | "chats" | "characters" | "settings" | "guide" }
+  | { page: "worlds" | "chats" | "trash" | "characters" | "settings" | "guide" }
   | { page: "world" | "story"; id: string };
 
 export const to = {
   worlds: "#/",
   chats: "#/chats",
+  trash: "#/trash",
   characters: "#/characters",
   settings: "#/settings",
   guide: "#/guide",
@@ -22,7 +23,13 @@ export function readRoute(hash: string): Route {
       return { page: "worlds" };
     }
   }
-  if (!id && (page === "chats" || page === "characters" || page === "settings" || page === "guide"))
-    return { page };
+  switch (id ? undefined : page) {
+    case "chats":
+    case "trash":
+    case "characters":
+    case "settings":
+    case "guide":
+      return { page } as Route;
+  }
   return { page: "worlds" };
 }

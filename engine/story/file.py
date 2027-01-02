@@ -7,7 +7,7 @@ are versions to switch between. Changing an earlier turn makes a branch instead.
 import json
 import re
 import sqlite3
-from collections.abc import Collection, Generator, Mapping, Sequence
+from collections.abc import Callable, Collection, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
@@ -45,6 +45,10 @@ class MoveUnfinished(StoryError):
 
 class NoSuchMove(StoryError):
     pass
+
+
+class BackupFailed(StoryError):
+    """The copy that has to come before an upgrade couldn't be made."""
 
 
 class NothingThere(StoryError):
@@ -183,7 +187,10 @@ class StoryFile:
         return story
 
     @classmethod
-    def open(cls, path: Path) -> "StoryFile":
+    def open(
+        cls, path: Path, before_upgrade: Callable[[sqlite3.Connection], None] | None = None
+    ) -> "StoryFile":
+        """`before_upgrade` copies the file. If that fails, the file stays as it was."""
         if not path.is_file():
             raise FileNotFoundError(path)
         db = _connect(path)
@@ -193,6 +200,11 @@ class StoryFile:
             if db.execute("PRAGMA user_version").fetchone()[0] > len(MIGRATIONS):
                 raise StoryTooNew("This story was made by a newer version of the app.")
             story = cls(path, db)
+            if before_upgrade and story._format() < len(MIGRATIONS):
+                try:
+                    before_upgrade(db)
+                except (OSError, sqlite3.OperationalError) as error:
+                    raise BackupFailed("The story couldn't be copied first.") from error
             story._migrate()
             story.info()
             story.state()
@@ -218,8 +230,11 @@ class StoryFile:
     def close(self) -> None:
         self._db.close()
 
+    def _format(self) -> int:
+        return self._db.execute("PRAGMA user_version").fetchone()[0]
+
     def _migrate(self) -> None:
-        version = self._db.execute("PRAGMA user_version").fetchone()[0]
+        version = self._format()
         for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
             try:
                 self._db.executescript(f"BEGIN;{script};PRAGMA user_version = {number};COMMIT;")
@@ -462,6 +477,25 @@ class StoryFile:
         return _move(row) if row else None
 
     # Changing
+
+    def copy_with(self, copy: Callable[[sqlite3.Connection], None]) -> None:
+        """Lets a backup be made of the story as it is now."""
+        copy(self._db)
+
+    def last_ids(self) -> dict[str, int]:
+        """The highest number that each table has ever given out."""
+        return dict(self._db.execute("SELECT name, seq FROM sqlite_sequence").fetchall())
+
+    def skip_ids(self, used: Mapping[str, int]) -> None:
+        """Never give out these numbers. An older copy would use those of later turns again, and
+        flags, timings and open tabs know a turn only by its number."""
+        with self._transaction():
+            for table, last in {**dict.fromkeys(used, 0), **self.last_ids()}.items():
+                self._db.execute("DELETE FROM sqlite_sequence WHERE name = ?", (table,))
+                self._db.execute(
+                    "INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)",
+                    (table, max(last, used.get(table, 0))),
+                )
 
     def rename(self, title: str) -> None:
         self._db.execute("UPDATE story SET title = ?", (title,))

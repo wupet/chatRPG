@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { Story } from "../api";
+import { BackupsDialog } from "../chats/Backups";
 import { DeleteDialog, RenameDialog } from "../chats/dialogs";
 import { to } from "../routes";
 import { useShelf } from "../shelf";
@@ -26,7 +27,7 @@ export function ChatDetails({
 }) {
   const { settings, reload } = useShelf();
   const { text } = usePreferences();
-  const [open, setOpen] = useState<"rename" | "delete" | null>(null);
+  const [open, setOpen] = useState<"rename" | "backups" | "delete" | null>(null);
   useEffect(() => void refresh(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (open === "rename")
@@ -39,6 +40,14 @@ export function ChatDetails({
           setOpen(null);
           void reload();
         }}
+      />
+    );
+  if (open === "backups")
+    return (
+      <BackupsDialog
+        chat={story}
+        onClose={() => setOpen(null)}
+        onRestored={() => window.location.reload()}
       />
     );
   if (open === "delete")
@@ -88,6 +97,10 @@ export function ChatDetails({
         <button type="button" className="chip" onClick={() => setOpen("rename")}>
           <Icon name="edit" />
           Rename
+        </button>
+        <button type="button" className="chip" onClick={() => setOpen("backups")}>
+          <Icon name="copies" />
+          Backups
         </button>
         <button type="button" className="chip is-danger" onClick={() => setOpen("delete")}>
           <Icon name="trash" />

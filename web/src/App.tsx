@@ -4,6 +4,7 @@ import { CharactersPage } from "./pages/CharactersPage";
 import { ChatsPage } from "./pages/ChatsPage";
 import { GuidePage } from "./pages/GuidePage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { TrashPage } from "./pages/TrashPage";
 import { WorldPage } from "./pages/WorldPage";
 import { WorldsPage } from "./pages/WorldsPage";
 import { readRoute, type Route } from "./routes";
@@ -20,6 +21,7 @@ function subscribe(changed: () => void) {
 const TITLES = {
   worlds: "Worlds",
   chats: "My chats",
+  trash: "Trash",
   characters: "My characters",
   settings: "Settings",
   guide: "Guide",
@@ -53,6 +55,8 @@ function CurrentPage({ route }: { route: Route }) {
       return <WorldsPage />;
     case "chats":
       return <ChatsPage />;
+    case "trash":
+      return <TrashPage />;
     case "characters":
       return <CharactersPage />;
     case "settings":

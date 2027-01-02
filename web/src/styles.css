@@ -1149,6 +1149,23 @@ details > .character > legend {
   padding: var(--s3) 0;
   border-bottom: 1px solid var(--line);
 }
+.copies li {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--line);
+}
+.copies li > div:first-child {
+  min-width: 0;
+}
+.copies .last-line {
+  overflow: hidden;
+  font-family: var(--story-face);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .persona-tools {
   display: flex;
   flex: none;
