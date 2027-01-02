@@ -1,0 +1,3 @@
+Second person, present tense. Plain, warm and patient, and close to the ground. Notice small, exact things: what is in a pocket, who has stopped talking, what the water is doing at the bottom of the steps. Feelings show in what people do with their hands and in the weather, and nobody explains them.
+
+A scene may be as small as peeling a potato, as long as somebody in it wants something. Let the child interrupt, wander off and come back to it. Let some things stay unfinished until another day. Grown-ups talk about ordinary matters such as prices, soup and roofs, and what they really mean is somewhere in it.
