@@ -30,7 +30,7 @@ def test_play_close_reopen_and_carry_on(start_app: StartApp) -> None:
     assert summary["last_opened"]
 
 
-@pytest.mark.parametrize("world", ["isekai", "mystery"])
+@pytest.mark.parametrize("world", ["hero", "isekai", "mystery", "river"])
 def test_the_model_reads_the_world_and_the_whole_story(
     client: TestClient, paid: ScriptedClient, world: str
 ) -> None:

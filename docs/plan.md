@@ -406,9 +406,9 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 | 2b. Writing pass | Scene plan, plainer style, character profile, inner voice, "help me write", a check for speaking for the player, blind comparison page, writing grader, flags | None |
 | 3a. Memory | Events for facts and claims, who knows what, the check of player claims, ages as facts, recording, checks, repairs, overruled text, "Check again", world rules, memory panel, character cards, planted-error set on all three models | Branches; undo; rejected replies; new is not wrong; any genre |
 | 3a+. Safety | Backups, trash, "trying can fail, done is done" | None |
-| 3b. Secrets | Both worlds' secrets, cover stories for everything a world hides today, several routes, nudges, reveal step, mood colors, the story-test command with its first long story | Secrets |
+| 3b. Secrets | All four worlds' secrets, cover stories for everything a world hides today, several routes, nudges, reveal step, mood colors, the story-test command with its first long story | Secrets |
 | 4a. Modes and odds | Story and roleplay mode, story mode's main principle, plain odds, reroll, characters who push back, tests for all of it | Odds come first |
-| 4b. Setup | A story from your own idea, presets, settings page, session zero, final report | State is respected |
+| 4b. Setup | A story from your own idea, made the way `world-writing.md` says, presets, settings page, session zero, final report | State is respected |
 | Next: the living world | Starts with a study of NarrativeEngine-P and Talemate | Goal 2 |
 
 **There is no checkpoint 5.** The long-story test runs again after each major change, on DeepSeek, and on all three models at the end of each checkpoint. At the costs measured in 3a, 50 turns are about $0.08 on DeepSeek and $0.70 on all three.
@@ -448,7 +448,7 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 - If two names are secretly the same person, they stay two cards until you find out. Nothing about the page, the network or the IDs may hint at it, and the leak tests check that.
 - "Met" and "heard of" come from recorded events, so undo and branches cover them.
 
-**Both worlds' secrets.** They are written in the main session, not handed to another agent.
+**The worlds' secrets.** All four worlds get theirs. They are written in the main session, not handed to another agent.
 
 - The writer may know them and checks that each can be solved: an important secret can be reached by several routes that don't depend on each other, every clue can be found, and the clues of any one route are enough to work it out without a guess.
 - Everybody who hides something gets a cover story.

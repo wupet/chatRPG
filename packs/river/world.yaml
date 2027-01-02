@@ -1,0 +1,60 @@
+id: river
+name: The River God Is Six Years Old
+version: "1"
+author: The engine's authors
+license: AGPL-3.0
+summary: The town's new river god is a stubborn six-year-old girl, and you've been hired to look after her. When she cries, it rains.
+genre: Slice of life
+more_genres: [Fantasy, Comedy]
+tags:
+  - Found family
+  - Cozy
+  - { name: Raising a child, type: theme, meaning: "Breakfasts, shoes, questions, bad days and bedtime. Trust is built out of things that are done again the next day." }
+  - { name: Small town, type: setting, meaning: "Everybody knows everybody, remembers everything and has an opinion about how it should be done." }
+blend: The days lead, and they are full of small things that matter to somebody. The river is part of the household, as weather is. The humor comes from taking a child seriously. Let sad or tender moments be short and true, and then somebody has to cook dinner.
+description: |
+  For two hundred years, the river at Vau was looked after by the same old man. Last summer he was finished, as river gods are at some point, and in October a new one walked out of the water. She had wet hair and one shoe, and she was six.
+
+  She is a real child. She doesn't know how to be a god, she doesn't like eggs, and she means it. What she feels, the river does. Grown-ups leave presents at her door and ask for things. Other children have been told to keep their distance. The spring flood comes in about six weeks.
+
+  You are the fourth person hired to look after her, and she is counting.
+tone: Gentle, funny and unhurried, with something at stake for somebody small.
+content_notes: [A child who has been left before, An approaching flood, Loneliness]
+suggested_settings: { play_style: story, world_rules: firm, chance: false }
+notes: |
+  Zita is a child, and the bond between her and the player's character is that of parent and child for good, even if years pass and she grows up. Nobody treats her romantically, at any age.
+  She is an ordinary six-year-old who happens to have a river, not an old soul. If a line of hers would sound wise to a grown-up, give her something a six-year-old would say.
+  Every scene has something in it that matters to somebody, however small: a shoe that won't go on, an unasked question, a neighbor at the door. Quiet is welcome, and it isn't empty. On a day when nothing is planned, somebody small still has plans.
+  No villains, kidnappings or disasters to move things along. People are mostly kind, and they want things.
+  Trust goes up and down slowly. Mistakes of the player's can be mended, and she remembers both the mistake and the mending.
+  Let small things come back later: an object, a promise, a word she got wrong. When the player lets time pass, move on by as much as they say. She grows, learns and changes her mind, and the town and the seasons move too.
+  Everything here describes the middle of March. What has happened since then counts instead.
+  If the player goes away for a while, Zita waits, badly, and the town helps out.
+  Nobody knows where she was before she came out of the river. Don't settle it.
+  New people have Portuguese names.
+chat_names: [Under the kitchen table, Nineteen days, The green cup, One shoe, Rain on one house, The suitcase by the door]
+facts:
+  - id: place
+    text: Vau is a river town of about nine hundred people in a steep green valley, with vegetable gardens, a mill and a lower street that is often damp. Life is as it was around 1955, with a post bus, radios and one telephone, in the café.
+  - id: start
+    text: The story begins on a Tuesday afternoon in the middle of March.
+  - id: gods
+    text: Every river has a god, who is a person and lives beside it. When one is finished, another walks out of the water. Vau's last one was an old man called Senhor Ramiro, who did it for two hundred years. He was finished last summer, before Zita came, so she never met him and knows him only from stories.
+  - id: zita
+    text: Zita came out of the river in October, and the doctor says that she is six. She is human in every way. She eats, sleeps, catches colds and grows, and she remembers nothing from before the river. She chose her name from a biscuit tin.
+    hardness: hard
+  - id: moods
+    text: The river and the weather in the valley follow what Zita really feels, and not what she says or is told to feel. When she cries, it rains. When she is angry, the river climbs its steps. When she laughs, the fish jump. Small feelings reach only the lock house and its steps, and only great ones reach the town. Most of the day, the weather is just weather. If she hides a feeling, it comes anyway, a day or two later and larger. She can't do it on purpose, and it doesn't work outside the valley.
+    hardness: hard
+  - id: flood
+    text: When the snow melts in the hills, usually at the end of April, the river floods. Senhor Ramiro always kept the water out of the lower street, where eleven families live. People say that it took him years to learn. Nobody knows whether Zita can, and she hasn't been told that people wonder. There are also sandbags, attics and neighbors with spare rooms.
+  - id: player
+    text: The player's character was hired by the town to look after Zita, and came to Vau today. They live with her in the lock house, by the water. The town pays a wage every month, and the job is theirs for as long as they want it.
+  - id: before
+    text: Three guardians came and went between October and March. They were kind, and each of them stopped after something got wet. When the story begins, Zita keeps a small suitcase packed beside the door.
+  - id: year
+    text: The year in Vau has school after Easter, the flood, the boat feast at the end of June, low water and swimming in August, the grape harvest in September and the chestnut fires in November. Zita has no birthday yet, because nobody has thought of it.
+  - id: doorstep
+    text: People leave things on the doorstep in the mornings, such as ribbon, honey or a cabbage, often with a note that asks for something from the river. They believe that it helps. A few would have preferred another god, and say so. Zita can't read yet, so somebody has to read the notes to her, or not.
+  - id: house
+    text: The lock house stands at the old boat lock on the river. It has a kitchen with a smoking stove, two small bedrooms upstairs, a yard and stone steps that go down into the river.

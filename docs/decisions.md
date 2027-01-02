@@ -201,6 +201,14 @@ None of this is built yet. Where an older decision differs, these win.
 | 119 | The $4 meant for checkpoint 5 pays for long-story runs, up to $1 at a time | An open question | Peter's choice |
 | 120 | The half-cent limit is for the average turn over a normal session. About a cent after a break or a rare cache miss is fine. Real play measures how often misses happen. If they are common, less of the story is sent, or another host is suggested. | Every typical turn (decision 107) | One dear reply doesn't matter, and many do |
 
+## Two more worlds (January 2, 2027)
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 121 | `docs/world-writing.md` says how worlds are made. The feature that builds a world from the player's idea follows it too. | Not specified | Peter's choice |
+| 122 | Two worlds are added: "Seven Nations Summoned the Same Hero" and "The River God Is Six Years Old". Both have hidden parts planned for checkpoint 3b. | Two worlds | Peter's choice |
+| 123 | Until a world's secrets are written, its notes say that nobody knows the answer, and no file hints at one | Hidden facts marked "don't tell" in the world's file | The narrator and the player can read these files |
+
 ## Working rules
 
 These replace the matching lines in `goal-1.md`.

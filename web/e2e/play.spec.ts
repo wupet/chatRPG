@@ -9,7 +9,7 @@ test("with nothing here yet, the way forward is clear", { tag: "@empty" }, async
   await page.goto("/#/chats");
   await page.getByRole("link", { name: "Browse worlds" }).click();
   await expect(page.getByRole("heading", { name: "Worlds" })).toBeVisible();
-  await expect(page.locator(".world-card")).toHaveCount(2);
+  await expect(page.locator(".world-card")).toHaveCount(4);
 });
 
 test("send, stream, reload and carry on", async ({ page }) => {

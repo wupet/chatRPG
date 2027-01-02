@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice">
+<defs><radialGradient id="g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fffbe0"/><stop offset=".35" stop-color="#ffd84f"/><stop offset="1" stop-color="#ffd84f" stop-opacity="0"/></radialGradient></defs>
+<rect width="1200" height="900" fill="#5f8fa8"/><rect y="520" width="1200" height="380" fill="#1f5a73"/>
+<g fill="#86adc0"><path d="M0 520V400l90-90 70 80 90-120 120 250zM1200 520V380l-110-90-70 90-60-50-120 190z"/></g><g fill="#eef6f8"><path d="M90 310l-40 42 32-8 18 18 14-22zM250 270l-42 56 34-10 20 22 16-30zM1090 290l-36 46 30-8 24 20 14-16z"/></g>
+<circle cx="600" cy="330" r="420" fill="url(#g)"/><circle cx="600" cy="330" r="120" fill="#fff3b0"/>
+<g fill="#d9654b"><path d="M430 530v-70h40v-40h50v110zM680 530v-90h30v-36h60v126z"/></g><g fill="#a8433a"><path d="M520 530v-130l80-50 80 50v130z"/></g>
+<g fill="#ffe89a"><path d="M560 450h24v34h-24zM616 450h24v34h-24zM588 400h24v30h-24zM706 440h16v22h-16zM738 440h16v22h-16zM486 450h16v22h-16z"/></g>
+<path d="M0 530h1200" stroke="#a9d3de" stroke-width="5"/>
+<g fill="#12394a"><path d="M110 590h130l-20 34H132zM150 590v-36h40v36zM965 600h130l-20 34H987zM1005 600v-36h40v36zM250 690h100l-16 28h-68zM280 690v-28h30v28zM860 700h100l-16 28h-68zM890 700v-28h30v28z"/></g>
+<g fill="none" stroke-width="12" stroke-linecap="round"><path d="M606 652C480 590 250 610-20 560" stroke="#e5392f"/><path d="M606 655C440 650 200 690-20 680" stroke="#2f62d9"/><path d="M606 658C470 720 250 800-20 810" stroke="#f4f4ec"/><path d="M606 660C590 740 540 830 500 920" stroke="#8c8f95" stroke-dasharray="30 16"/><path d="M606 658C700 730 800 830 850 920" stroke="#8a5a34"/><path d="M606 655C780 670 1000 740 1220 760" stroke="#3aa35a"/><path d="M606 652C640 600 622 560 604 520" stroke="#ffc629"/></g>
+<g fill="#171a2e"><circle cx="660" cy="612" r="27"/><path d="M622 800l10-150c8-16 50-16 60 0l12 150h-30l-12-76-12 76z"/><path d="M640 656l-44-10 2 18 40 16z"/></g>
+<path d="M618 800h34v14h-38zM674 800h34l4 14h-38z" fill="#f4f4ec"/>
+</svg>

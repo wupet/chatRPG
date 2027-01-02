@@ -37,7 +37,7 @@ def left_over(data: DataFolder) -> list[Path]:
 
 def test_worlds_show_a_card_and_public_details(client: TestClient) -> None:
     cards = client.get("/api/worlds").json()
-    assert {card["id"] for card in cards} == {"isekai", "mystery"}
+    assert {card["id"] for card in cards} == {"hero", "isekai", "mystery", "river"}
     for card in cards:
         assert card["tags"]
         details = client.get(f"/api/worlds/{card['id']}").json()
