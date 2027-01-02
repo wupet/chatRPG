@@ -1,6 +1,6 @@
 # Goal 1 plan
 
-December 30, 2026 · Status: approved. Checkpoints 1 to 2b are merged. Checkpoint 3a (the story's memory) has an open pull request.
+December 30, 2026 · Status: approved, and changed on January 2, 2027 (decisions 97 to 109). Checkpoints 1 to 3a are merged.
 
 This plan covers goal 1 only. [Section 10](#10-what-changed-in-the-design) lists what changed in the design, and `decisions.md` records each decision with its reason.
 
@@ -20,6 +20,7 @@ This plan covers goal 1 only. [Section 10](#10-what-changed-in-the-design) lists
 | Provider | OpenRouter. Hosts are pinned and logged for story tests, and must not train on prompts. |
 | Editing an old turn | Creates a branch, but feels like one action. |
 | Dialogue | A claim, never a fact, whoever says it. A lie is not a contradiction. |
+| Trying and doing | An attempt can fail. What the player describes as done has happened. |
 | Regenerating | Keeps the same draw. Earlier replies stay as versions until the next turn is saved. |
 | Reroll | A new draw on the same odds. Offered in story mode, hidden in roleplay mode. |
 
@@ -52,7 +53,7 @@ features.json  LICENSE  .github/workflows/ci.yml  .claude/settings.json
 - **Dependency rule:** `state/` and `markup.py` import nothing else from the engine. This keeps the part that must be correct small and fast to test.
 - **Tools:** Python 3.13 with uv, FastAPI, Pydantic, httpx and the built-in `sqlite3`; ruff and pyright; pytest and Hypothesis; npm, Vitest and Playwright.
 - **One process to play:** FastAPI serves the built web page. It listens on `127.0.0.1` only, because there are no accounts to protect it on a network.
-- **Player data stays outside the repository**, in the operating system's per-user app folder: `stories/*.story` (SQLite), `app.db` and `config.toml`, which holds the API key. The app creates `config.toml` with a placeholder and you paste the key in.
+- **Player data stays outside the repository**, in the operating system's per-user app folder: `stories/*.story` (SQLite), `backups/` and `trash/` with copies of stories, `app.db` and `config.toml`, which holds the API key. The app creates `config.toml` with a placeholder and you paste the key in.
 
 ## 3. Database schema
 
@@ -102,7 +103,16 @@ I tested these in a throwaway script, including versions and rerolls. All 13 kin
 - **Claims are separate:** `claim_made` stores who said it, what they said and who heard it. No claim can change a fact.
 - **Genre-neutral status:** a pack names its own statuses and says whether each one `can_act`. The engine only knows "can't act", which covers a dead knight and a switched-off robot.
 - **Packs are copied in:** starting a story writes the pack into the root node as events, so a later pack edit can't change a running story.
-- **Versions:** each event type has a version, and old versions are upgraded when read. Stories from checkpoint 1 must still open at checkpoint 5.
+- **Versions:** each event type has a version, and old versions are upgraded when read. Stories from checkpoint 1 must always open.
+
+### Backups and the trash
+
+`engine/story/copies.py` keeps both. The file names hold the time and the reason, so there is no list that could disagree with the files.
+
+- **A backup** is made with SQLite's own copy function and gets its name once it is whole.
+- **Restoring** prepares everything on a copy and swaps it in as the last step. The restored file never gives out a turn number that was used before, because flags, timings and open tabs know a turn by its number.
+- **A story that can't be read** can be restored too. The damaged file is kept.
+- **Deleting** is one rename into the trash. Emptying renames once more, clears the log, and removes the file last, so a crash is finished at the next start.
 
 ## 4. Turn tree
 
@@ -149,7 +159,7 @@ An unchosen version is a node that no branch leads to, so it needs no special ma
 | Undo is complete | Stronger, since regenerating can now be undone until the next turn |
 | Rejected replies leave nothing in the story file | **Weaker:** true once the next turn is saved, instead of immediately |
 
-The goal 1 check "regenerating 3 times creates no extra facts" is therefore tested twice: state is right after every regeneration and switch, and the file has no leftover rows after the next turn. As before, the text of every reply also stays in the call log in `app.db`, because its cost still counts.
+The goal 1 check "regenerating 3 times creates no extra facts" is therefore tested twice: state is right after every regeneration and switch, and the file has no leftover rows after the next turn. As before, the text of every reply also stays in the call log in `app.db`, because its cost still counts. A backup can hold versions that were there when it was made.
 
 ### How branching feels
 
@@ -170,12 +180,12 @@ The goal 1 check "regenerating 3 times creates no extra facts" is therefore test
 | # | Step | Who | Notes |
 | --- | --- | --- | --- |
 | 1 | Parse | Code | Splits action, dialogue and context |
-| 2 | Referee | Cheap model | One call returns items used, new details, claims made in dialogue, who could notice each part, and whether the outcome is uncertain, with odds and stakes. Sees no secrets. |
+| 2 | Referee | Cheap model | One call returns items used, new details, claims made in dialogue, who could notice each part, and whether the outcome is uncertain. Only then does it give odds and stakes. Sees no secrets. How it joins an existing step is open, see section 9. |
 | 3 | Rule | Code | Player claims and world hardness. May pause to ask you something. |
-| 4 | Draw | Code | Saves odds, stakes and any story adjustment, then draws, then saves the number. Doesn't draw if the referee skipped it. |
+| 4 | Draw | Code | Saves plain odds and stakes, then draws, then saves the number. Skipped when nothing is uncertain. |
 | 5 | Reveal | Cheap model | Only when a clue is eligible. Returns clue IDs only. |
 | 6 | Plan | Cheap model | Since checkpoint 2b, and off by default (decision 64). Picks the thread, what changes, what people want and what the player needs to know. The turn goes on without it after 20 seconds or an error. Can be off per model. |
-| 7 | Narrate | Strong model | Streams. Gets the plan. Gets visible facts, the result and clue text, never a secret. |
+| 7 | Narrate | Strong model | Streams. Gets the plan. Gets visible facts, the result, clue text and cover stories as things people say, never a secret. |
 | 8 | Check | Code, then cheap models | See below. Since checkpoint 2b, lines that speak or decide for the player are repaired here. |
 | 9 | Save | Code | Node, events, perceptions and branch pointer in one transaction |
 
@@ -192,9 +202,9 @@ This covers the player and every other character.
 - Reported speech in narration ("she swore she had never seen it") is also a claim. Only a model can recognise it, so the planted-error set includes it.
 - The check that a speaker is able to act still applies, because it is about who speaks and not what they say.
 
-### Story-aware odds
+### Story-aware odds (not in checkpoint 4)
 
-The referee can make three adjustments, within the limit set by the story influence setting. All are saved before any draw.
+These wait until play shows that plain odds aren't enough (decision 102). The referee could then make three adjustments, within the limit set by the story influence setting. All are saved before any draw.
 
 | Adjustment | Allowed at | Needs |
 | --- | --- | --- |
@@ -249,7 +259,13 @@ Packs write each secret like this:
 - id: cellar-visit
   truth: The butler was in the cellar at midnight.
   known_by: [butler]
-  revealed_after: [damp-sleeve, missing-candle]
+  cover:                     # the narrator gets this, as what the butler says
+    claims: He was polishing silver in the pantry until one.
+    avoids: The cellar, and why he changed his shirt.
+    caught_out: He says he went down for candles and didn't want to worry anyone.
+  routes:                    # any one of them is enough
+    - [damp-sleeve, missing-candle]
+    - [cook-heard-steps, cellar-key]
   clues:
     - id: damp-sleeve
       text: The butler's left sleeve is damp to the elbow.
@@ -261,7 +277,11 @@ Packs write each secret like this:
 2. **The model** sees the move, those clues and their secrets, and answers with clue IDs. The schema has no free-text field.
 3. **Code** checks that each ID exists, was offered, hasn't been shown and still meets its conditions. Anything else is dropped and logged.
 4. **The narrator** gets the text of those clues and nothing about the secret.
-5. **Code** marks the secret as revealed once every clue in `revealed_after` has been shown.
+5. **Code** marks the secret as revealed once every clue of any one route has been shown.
+
+- **Cover stories:** everybody who hides something has one. It is given as a claim, like anything else a person says, and the narrator isn't told that it covers something.
+- **Routes:** an important secret needs at least two that share no clue and don't depend on the same person or place. The loader checks the clues. The writer checks the rest.
+- **Nudges:** code counts the turns since the last clue while one is still open. After enough of them, the reveal step may also offer a clue that points at an open route. It is a story setting, on at first, in every world. Nothing on the page says that a clue was a nudge.
 
 If the call fails or times out, the turn continues with no clue. Nothing is shown to you, because an error message would reveal that a secret was nearby. The covered log records it.
 
@@ -314,13 +334,14 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 
 - Before each call, the engine adds its worst-case cost to what has been spent this month. If that passes the limit, the call isn't made. An unknown price also blocks the call.
 - The real cost comes from OpenRouter's reply. If a call ends without one, the worst case is recorded.
-- **Agreed limits:** $10 per month, $1 of real-model runs in each of checkpoints 1 to 4, and $4 in checkpoint 5. I ask before going over. A limit can also be set per story-test run and per story. The [OpenRouter key's own monthly limit](https://openrouter.ai/docs/api/reference/limits) is the second barrier.
-- **Rough cost of the 50-turn test:** about $0.20 on DeepSeek, $0.30 on Gemma and $1.25 on GLM, so about $1.75 for all three. Checkpoint 5's $4 covers two full runs. This assumes 25,000 tokens in and 2,000 out per turn, with no retries or caching. The first real run will replace this guess.
+- **Agreed limits:** $10 per month, $1 of real-model runs in each of checkpoints 1 to 4. The $4 meant for checkpoint 5 is an open question in section 9. I ask before going over. A limit can also be set per story-test run and per story. The [OpenRouter key's own monthly limit](https://openrouter.ai/docs/api/reference/limits) is the second barrier.
+- **Limits for every later feature,** on DeepSeek: a first word within 3 seconds, and a typical turn under $0.005. A new step must replace or join an existing one, or show in a test that it is worth the wait. Each checkpoint reports both numbers, late in a long story too.
+- **Rough cost of the 50-turn test:** about $0.08 on DeepSeek, $0.34 on Gemma and $0.28 on GLM, going by the cost of a turn late in a 30-turn story in checkpoint 3a.
 
 ### Speed
 
 - Every turn logs the time from Send to the first visible word, and the time of each step. The page measures it in normal play and the server measures it in story tests. Turns that paused to ask you something are left out.
-- Each checkpoint reports the median for each model. **If one is over 5 seconds, I tell you**, with the step that causes it.
+- Each checkpoint reports the median for each model. **If DeepSeek is over 3 seconds, or another model over 5, I tell you**, with the step that causes it.
 - The referee and reveal calls run before the narrator, so they are the likely cause. The first thing to try would be skipping the referee when a turn is only dialogue, with the extractor saving your claims instead.
 
 ## 7. Settings, presets and setup
@@ -340,7 +361,9 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 | **Leaks** | Every hidden fact contains a unique marker. Tests play full stories and search every response, stream message, error and visible log for the markers. They also check that "revised" marks for hidden and visible conflicts are identical. |
 | **Claims** | The player and another character each lie, including about a hidden fact. Result: a saved claim, no repair, no "revised" mark, no fact saved, and nothing different in the network response. Repeated with a fake extractor and checker that wrongly report the lie as a fact and a conflict. |
 | **Versions** | Regenerate, reroll and switch in any order. Only the selected version affects state, a failed send loses nothing, and the next turn removes the rest from the file. |
-| **Odds** | Odds and reasons are saved before every draw. Shifts, skips and softened stakes over the limit or without a valid reason are dropped, and all of them stay covered. Reroll is refused in roleplay mode. |
+| **Odds** | Odds and stakes are saved before every draw. A move with nothing uncertain has neither. What the player describes as done is never drawn. Reroll is refused in roleplay mode. |
+| **Pushback** (checkpoint 4, real models) | Scripted requests to characters with a reason to refuse, and to others with a reason to agree. It counts who gives in without cause, and who is harsh without cause. Both are failures. |
+| **Cover stories** (checkpoint 3b) | The narrator's prompt holds the cover story and no marker of the truth. The same question asked twice, many turns apart, gets the same lie. |
 | **Overruled text** | After a failed repair, no later prompt contains the wrong passage. The correct fact appears if it is visible, and nothing appears if it is hidden. |
 | **Check again** | Late events land in an edit node at the current turn, never override later turns, and disappear with one undo |
 | **Reveal** | Invented, ineligible and already-shown clue IDs are dropped. Failed and slow calls leave a normal turn with no clue. |
@@ -353,7 +376,7 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 - **A small version arrives in checkpoint 3**, with the extractor and checker: 30 passages, 20 with an error and 10 clean. The clean ones include lies in dialogue and reported speech. It covers both tracked state and details.
 - It runs on all three models for about $0.40, so checkpoint 3's $1 covers two runs.
 - **You get the results before checkpoint 4 starts.** I'd suggest treating fewer than 80% caught, or more than 10% false alarms, as too much. With 30 passages the numbers are rough, good enough to spot a bad approach but not to rank close models.
-- Checkpoint 5 grows the set and repeats it.
+- It is repeated, and grown where it is weak, together with the long-story test.
 
 **The story-test command** takes a script, model and limit, for example `uv run storytest --script mystery-50 --model gemma --limit 0.50`. It shows a cost estimate before starting, and reports failures by type, repairs, invalid replies, median time to first word, tokens, cost and host. Optional steps can be switched off to see which ones earn their cost.
 
@@ -379,9 +402,24 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 | 2. Story controls | Parser, undo, redo, branches, edit, continue, regenerate with a note, versions, drafts, out-of-character chat, model per job | Markup; undo and branches at tree level |
 | 2b. Writing pass | Scene plan, plainer style, character profile, inner voice, "help me write", a check for speaking for the player, blind comparison page, writing grader, flags | None |
 | 3a. Memory | Events for facts and claims, who knows what, the check of player claims, ages as facts, recording, checks, repairs, overruled text, "Check again", world rules, memory panel, character cards, planted-error set on all three models | Branches; undo; rejected replies; new is not wrong; any genre |
-| 3b. Secrets | Both worlds' secrets, reveal step, mood colors | Secrets |
-| 4. Chance and setup | Odds, shifts, skipped draws and softened stakes, reroll, presets, settings page, session zero | Odds come first |
-| 5. Story tests | Story-test command, larger planted-error set, real-model results, final report | State is respected |
+| 3a+. Safety | Backups, trash, "trying can fail, done is done" | None |
+| 3b. Secrets | Both worlds' secrets, cover stories, several routes, nudges, reveal step, mood colors, the story-test command with its first long story | Secrets |
+| 4. Chance and setup | Plain odds, reroll, characters who push back and a test for it, a story from your own idea, presets, settings page, session zero, final report | Odds come first; state is respected |
+| Next: the living world | Starts with a study of NarrativeEngine-P and Talemate | Goal 2 |
+
+**There is no checkpoint 5.** The long-story test runs again after each major change, on DeepSeek, and on all three models at the end of each checkpoint. At the costs measured in 3a, 50 turns are about $0.08 on DeepSeek and $0.70 on all three.
+
+### Questions for Peter before these are built
+
+1. **Odds make the first word wait.** The record is compared beside the narrator to save time (decision 85), but odds must be known before the narrator starts. *Suggestion:* the same call also says whether something is uncertain. The narrator starts right away, and starts over with the result only if something is. A quiet move then costs no wait, and an uncertain one costs one unused start. A test has to show that this stays within 3 seconds.
+2. **"Done is done" goes around the odds.** "I try to pick the lock" can fail and "I pick the lock" can't, also in roleplay mode. *Suggestion:* leave it so. Players who want risk write attempts. Claims of a significant advantage still get the question in `design.md`.
+3. **"Done" about somebody else.** "I talk her into giving me the key" decides for her, while checkpoint 4 wants characters who can refuse. Today it counts as done. *Suggestion:* done covers what your character does, and other people still answer for themselves.
+4. **Hidden facts in a world's file.** The narrator gets them today, marked as not to be told (decision 89). *Suggestion:* in 3b they become secrets with a cover story, and the mark goes away.
+5. **Editing your own world shows its secrets.** *Suggestion:* the page hides them until you ask, as planned for the full editor.
+6. **Checkpoint 4 has become large.** *Suggestion:* 4a is odds and pushback, 4b is your own idea, presets and session zero.
+7. **The living world was planned after beliefs, character decisions and the planner.** It now comes first, and needs a small version of each, and story time (decision 24 left that out). The study should say how little is enough.
+8. **Checkpoint 5's $4.** *Suggestion:* it pays for the long-story runs. Each checkpoint otherwise keeps its $1.
+9. **Sending the whole story,** which the memory experiment recommends for DeepSeek, costs about a cent a reply at 70,000 tokens when the host's cache misses, and a twentieth of that when it hits. Misses would break the cost limit.
 
 **Where checkpoint 2's controls are:**
 
@@ -400,7 +438,8 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 
 **Both worlds' secrets.** They are written in the main session, not handed to another agent.
 
-- The writer may know them and checks that each can be solved: every secret can be reached from its clues, every clue can be found, and the clues shown are enough to work it out without a guess.
+- The writer may know them and checks that each can be solved: an important secret can be reached by several routes that don't depend on each other, every clue can be found, and the clues of any one route are enough to work it out without a guess.
+- Everybody who hides something gets a cover story.
 - They are never revealed in messages, summaries, pull requests, commits or screenshots. Commit messages say only that the files were added.
 - If a safety filter stops the work, it stops there and Peter is told. It isn't tried another way.
 - Chats started before then won't contain them, because a chat holds its own copy of its world.

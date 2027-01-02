@@ -163,10 +163,30 @@ Departures from the original design, with the reason for each. Add new ones at t
 | 95 | A reply is changed only if two looks agree, and code has the last word. Code never lets a model do sums, and leaves a number alone if the move names one. What somebody says is never repaired as if it were the player's. Old places and doings don't count against where people are now. | Repair every reported clash | In tests, 5 of 9 repairs were wrong before this. A wrong fix is worse than a small slip. |
 | 96 | The narrator gets at most about 600 tokens of recorded things, picked by who is there, what the move mentions, the place, what is recent, and what the player told the people who are there | Everything | More would cost more, and bury what matters |
 
+## Made for backups, and for what comes next (January 2, 2027)
+
+Decisions 97 to 100 are built. The others are Peter's choices for later checkpoints.
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 97 | A story is copied before its format is upgraded. If the copy fails, the story isn't upgraded or opened. | Not specified | An upgrade can't be taken back any other way |
+| 98 | While a story is played, it is backed up after a turn, at most every ten minutes. The newest five stay, one for each of the last seven days it was played, and three each from before upgrades and restores. Restoring saves the present story first. | Copying the file by hand | It covers a mistake a few minutes ago and one from last week, without growing forever |
+| 99 | A deleted chat goes to the trash for 30 days, and can be restored or removed from there. Its logged prompts and replies, flags and backups go when it leaves the trash, and no longer when it is deleted. | Decision 35 | Peter's choice. A chat that comes back needs all of it. The dialog, the trash page and the guide say that the text is still there until then. |
+| 100 | Something the player attempts can fail. Something they describe as done has happened. | "A move can also fail" | Peter's choice. The old line said both, that the move had happened and that it could fail. The numbers are in `progress.md`. |
+| 101 | Everybody who hides something gets a written cover story: what they claim, what they avoid and what they do when caught out. The narrator gets it as something they say, and never the truth. Important secrets have several independent routes, clues come up naturally, and a fair nudge can be turned off. | `revealed_after`, which needed every clue, and decision 89 once 3b is built | A narrator that knows a secret leaks it, and one that knows nothing makes up a new lie each time |
+| 102 | Checkpoint 4 starts with plain odds, set before the draw. Shifted odds, skipped draws and softened stakes wait until play shows that they are needed. | Decision 19, for now | Simpler, and nothing yet shows that they are missed |
+| 103 | A move with nothing uncertain in it has no odds step | Odds for every move | Most moves would wait for nothing |
+| 104 | Characters push back when it fits who they are: refuse, disagree, hold a grudge, lie, or beat the player. A test checks it in both directions, too agreeable and harsh without cause. | Not specified | Models tend to be too agreeable |
+| 105 | In checkpoint 4, a story can start from the player's own idea in a few sentences. It makes an editable world that only they have. The full editor still comes later. | Worlds only from files | Peter's choice |
+| 106 | Checkpoint 5 is gone. The long-story test runs again after each major change. | A checkpoint of its own | Problems show when they are made, not at the end |
+| 107 | On DeepSeek, the first word comes within 3 seconds and a typical turn costs under half a cent. A new step replaces or joins an existing one, or shows in a test that it is worth the wait. | 5 seconds for every model (decision 23), which stays for the other two | Each step alone seems cheap, and together they make the app slow |
+| 108 | The living world comes right after checkpoint 4. Before it is planned, NarrativeEngine-P and Talemate are studied, including what didn't work for them. | After beliefs, character decisions and the planner | Peter's choice |
+| 109 | Where these meet the older design, the open questions are in `plan.md`, section 9 | Not specified | They are Peter's to answer before those parts are built |
+
 ## Working rules
 
 These replace the matching lines in `goal-1.md`.
 
-- **Spending:** up to $1 on real-model runs in each of checkpoints 1 to 4, and $4 in checkpoint 5. Ask before going over. The $10 monthly limit still applies.
+- **Spending:** up to $1 on real-model runs in each of checkpoints 1 to 4. Checkpoint 5 is gone, and what happens to its $4 is open. Ask before going over. The $10 monthly limit still applies.
 - **Merging:** open each pull request and wait for Peter to merge. If Peter is away, build at most one checkpoint ahead on the unmerged branch.
 - **Stops:** Peter plays checkpoint 1 before checkpoint 2, and sees the planted-error results before checkpoint 4.
