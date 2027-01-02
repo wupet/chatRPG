@@ -183,10 +183,28 @@ Decisions 97 to 100 are built. The others are Peter's choices for later checkpoi
 | 108 | The living world comes right after checkpoint 4. Before it is planned, NarrativeEngine-P and Talemate are studied, including what didn't work for them. | After beliefs, character decisions and the planner | Peter's choice |
 | 109 | Where these meet the older design, the open questions are in `plan.md`, section 9 | Not specified | They are Peter's to answer before those parts are built |
 
+## Peter's answers about checkpoints 3b and 4 (January 2, 2027)
+
+None of this is built yet. Where an older decision differs, these win.
+
+| # | Decision | Replaces | Why |
+| --- | --- | --- | --- |
+| 110 | In story mode, the story feels alive, and the player has the final say. People and the world act for their own reasons, also against the player, without playing it safe or asking first. Surprise is a result and not a goal, and quiet moments count too. The whole principle is in `design.md`, under Modes. | "The player always wins in the end", and ignored threats being off in story mode | Peter's choice |
+| 111 | The player can overrule any of it, before or after it happens: by the world, its facts and their notes, with a note in parentheses in a move, with a note for a new reply, or outside the story. The story follows fully, without arguing, asking why, doing it halfway or bringing the old idea back. It is easy to find, and the story is never interrupted to offer it. The rule on minors stands above it. | "Always obeyed" | Peter's choice. What the player set up always beats the AI's own ideas. |
+| 112 | If an overrule conflicts with something hidden, the hidden part changes to fit, and nothing reveals that it existed | In story mode: a detail that conflicts with a hidden fact is marked as disputed | Peter's choice |
+| 113 | In both modes, the player decides what their character does, and other people answer for themselves. "I talk her into it" means that the case was made as well as possible. She can refuse if that fits, and a good argument counts. | Decision 100, where "done" covered other people too | Peter's choice |
+| 114 | In story mode, what the player's character does has happened, and trying can fail. In roleplay mode, the odds decide anything uncertain, however it was worded, and ordinary actions just happen. | Decisions 15 and 100 | Peter's choice. Wording shouldn't be a way around the odds. |
+| 115 | Odds run only in roleplay mode, unless the player turns them on. Whether a result is uncertain is asked in the call that compares the move with the record, while the narrator already writes, if a test shows that this stays within 3 seconds. | A referee before the narrator | Only an uncertain move waits, and costs one unused start |
+| 116 | Checkpoint 4 is split. 4a is the modes, odds and characters who push back, with 110 to 115. 4b is a story from the player's own idea, presets and session zero. Until 4a, the narrator's instructions stay as they are. 4a tests both sides: people and events act for reasons that make sense, and an overrule always works and lasts. | One checkpoint 4 | It had become large |
+| 117 | In 3b, a world's hidden facts become secrets with a cover story, and the "don't tell" mark goes away. The player's own worlds hide their secrets until the player asks. | Decision 89 | A narrator that knows a secret leaks it |
+| 118 | The study before the living world says how small beliefs, character decisions, the planner and story time can each be | Not specified | They were planned before it, and now come with it |
+| 119 | The $4 meant for checkpoint 5 pays for long-story runs, up to $1 at a time | An open question | Peter's choice |
+| 120 | The half-cent limit is for the average turn over a normal session. About a cent after a break or a rare cache miss is fine. Real play measures how often misses happen. If they are common, less of the story is sent, or another host is suggested. | Every typical turn (decision 107) | One dear reply doesn't matter, and many do |
+
 ## Working rules
 
 These replace the matching lines in `goal-1.md`.
 
-- **Spending:** up to $1 on real-model runs in each of checkpoints 1 to 4. Checkpoint 5 is gone, and what happens to its $4 is open. Ask before going over. The $10 monthly limit still applies.
+- **Spending:** up to $1 on real-model runs in each of checkpoints 1 to 4. The $4 meant for checkpoint 5 pays for long-story runs, up to $1 at a time. Ask before going over. The $10 monthly limit still applies.
 - **Merging:** open each pull request and wait for Peter to merge. If Peter is away, build at most one checkpoint ahead on the unmerged branch.
 - **Stops:** Peter plays checkpoint 1 before checkpoint 2, and sees the planted-error results before checkpoint 4.

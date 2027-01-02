@@ -1,6 +1,6 @@
 # Goal 1 plan
 
-December 30, 2026 · Status: approved, and changed on January 2, 2027 (decisions 97 to 109). Checkpoints 1 to 3a are merged.
+December 30, 2026 · Status: approved, and changed on January 2, 2027 (decisions 97 to 120). Checkpoints 1 to 3a are merged.
 
 This plan covers goal 1 only. [Section 10](#10-what-changed-in-the-design) lists what changed in the design, and `decisions.md` records each decision with its reason.
 
@@ -20,7 +20,7 @@ This plan covers goal 1 only. [Section 10](#10-what-changed-in-the-design) lists
 | Provider | OpenRouter. Hosts are pinned and logged for story tests, and must not train on prompts. |
 | Editing an old turn | Creates a branch, but feels like one action. |
 | Dialogue | A claim, never a fact, whoever says it. A lie is not a contradiction. |
-| Trying and doing | An attempt can fail. What the player describes as done has happened. |
+| Trying and doing | In story mode an attempt can fail, and what the player's character does has happened. In roleplay mode the odds decide anything uncertain. Other people always answer for themselves. |
 | Regenerating | Keeps the same draw. Earlier replies stay as versions until the next turn is saved. |
 | Reroll | A new draw on the same odds. Offered in story mode, hidden in roleplay mode. |
 
@@ -173,14 +173,14 @@ The goal 1 check "regenerating 3 times creates no extra facts" is therefore test
 
 **As built in checkpoint 3a** (decisions 84 to 96), where this section says otherwise:
 
-- The move is compared with the record beside the narrator, not before it. There is no referee yet; odds come in checkpoint 4.
+- The move is compared with the record beside the narrator, not before it. There is no referee yet; odds come in checkpoint 4a.
 - After the reply, three calls run at once: the check for speaking for the player, the comparison with the record, and the recording. Only if something was found, a fourth decides what to change.
 - Who heard what is saved as events. A late recording also goes in as events that name their turn.
 
 | # | Step | Who | Notes |
 | --- | --- | --- | --- |
 | 1 | Parse | Code | Splits action, dialogue and context |
-| 2 | Referee | Cheap model | One call returns items used, new details, claims made in dialogue, who could notice each part, and whether the outcome is uncertain. Only then does it give odds and stakes. Sees no secrets. How it joins an existing step is open, see section 9. |
+| 2 | Referee | Cheap model | One call returns items used, new details, claims made in dialogue, who could notice each part, and whether the outcome is uncertain. Only then does it give odds and stakes. Sees no secrets. It joins the comparison with the record, see section 9. Odds only in roleplay mode, unless turned on. |
 | 3 | Rule | Code | Player claims and world hardness. May pause to ask you something. |
 | 4 | Draw | Code | Saves plain odds and stakes, then draws, then saves the number. Skipped when nothing is uncertain. |
 | 5 | Reveal | Cheap model | Only when a clue is eligible. Returns clue IDs only. |
@@ -202,7 +202,7 @@ This covers the player and every other character.
 - Reported speech in narration ("she swore she had never seen it") is also a claim. Only a model can recognise it, so the planted-error set includes it.
 - The check that a speaker is able to act still applies, because it is about who speaks and not what they say.
 
-### Story-aware odds (not in checkpoint 4)
+### Story-aware odds (not in checkpoint 4a)
 
 These wait until play shows that plain odds aren't enough (decision 102). The referee could then make three adjustments, within the limit set by the story influence setting. All are saved before any draw.
 
@@ -287,9 +287,10 @@ If the call fails or times out, the turn continues with no clue. Nothing is show
 
 ### Player input against the state
 
+- **An overrule in story mode** is followed fully and never questioned (`design.md`, under Modes). The rest of this list is about everything else.
 - **New details become facts.** Only a real conflict triggers hardness: loose accepts and logs it, firm warns once and then obeys, and hard asks how to reconcile it and then obeys.
 - **What you claim:** one rule covers anything you say you have, know, can do or are connected to, instead of a separate item approval. It is in `design.md` under "Agreed for later".
-- **A detail that conflicts with a hidden fact** looks the same in the panel as any other detail you added, so nothing gives the secret away. Internally it is marked as disputed and isn't given to the narrator as truth.
+- **A detail that conflicts with a hidden fact** looks the same in the panel as any other detail you added, so nothing gives the secret away. Internally it is marked as disputed and isn't given to the narrator as truth. In story mode, from 4a on, an overrule changes the hidden fact instead.
 
 ### Keeping secrets off the page
 
@@ -334,8 +335,8 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 
 - Before each call, the engine adds its worst-case cost to what has been spent this month. If that passes the limit, the call isn't made. An unknown price also blocks the call.
 - The real cost comes from OpenRouter's reply. If a call ends without one, the worst case is recorded.
-- **Agreed limits:** $10 per month, $1 of real-model runs in each of checkpoints 1 to 4. The $4 meant for checkpoint 5 is an open question in section 9. I ask before going over. A limit can also be set per story-test run and per story. The [OpenRouter key's own monthly limit](https://openrouter.ai/docs/api/reference/limits) is the second barrier.
-- **Limits for every later feature,** on DeepSeek: a first word within 3 seconds, and a typical turn under $0.005. A new step must replace or join an existing one, or show in a test that it is worth the wait. Each checkpoint reports both numbers, late in a long story too.
+- **Agreed limits:** $10 per month, $1 of real-model runs in each of checkpoints 1 to 4. The $4 meant for checkpoint 5 pays for long-story runs, up to $1 at a time. I ask before going over. A limit can also be set per story-test run and per story. The [OpenRouter key's own monthly limit](https://openrouter.ai/docs/api/reference/limits) is the second barrier.
+- **Limits for every later feature,** on DeepSeek: a first word within 3 seconds, and under $0.005 for the average turn over a normal session. About a cent after a break or a rare cache miss is fine, and real play measures how often misses happen. A new step must replace or join an existing one, or show in a test that it is worth the wait. Each checkpoint reports both numbers, late in a long story too.
 - **Rough cost of the 50-turn test:** about $0.08 on DeepSeek, $0.34 on Gemma and $0.28 on GLM, going by the cost of a turn late in a 30-turn story in checkpoint 3a.
 
 ### Speed
@@ -361,8 +362,10 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 | **Leaks** | Every hidden fact contains a unique marker. Tests play full stories and search every response, stream message, error and visible log for the markers. They also check that "revised" marks for hidden and visible conflicts are identical. |
 | **Claims** | The player and another character each lie, including about a hidden fact. Result: a saved claim, no repair, no "revised" mark, no fact saved, and nothing different in the network response. Repeated with a fake extractor and checker that wrongly report the lie as a fact and a conflict. |
 | **Versions** | Regenerate, reroll and switch in any order. Only the selected version affects state, a failed send loses nothing, and the next turn removes the rest from the file. |
-| **Odds** | Odds and stakes are saved before every draw. A move with nothing uncertain has neither. What the player describes as done is never drawn. Reroll is refused in roleplay mode. |
-| **Pushback** (checkpoint 4, real models) | Scripted requests to characters with a reason to refuse, and to others with a reason to agree. It counts who gives in without cause, and who is harsh without cause. Both are failures. |
+| **Odds** | Odds and stakes are saved before every draw. A move with nothing uncertain has neither. In roleplay mode, "I pick the lock" and "I try to pick the lock" are drawn alike. In story mode nothing is drawn unless odds are on. Reroll is refused in roleplay mode. |
+| **Alive** (checkpoint 4a, real models) | Setbacks, twists and consequences have a reason that can be found in the story so far. Ones without a reason count as failures, and so does a story in which nothing ever goes against the player. |
+| **The final say** (checkpoint 4a) | Each way to overrule works, before and after something happened. Many turns later the old idea hasn't come back. Code checks that the prompts hold the overrule, and that nothing on the page or in the network shows a hidden part that changed. Real models are checked for arguing, asking why and doing it halfway. |
+| **Pushback** (checkpoint 4a, real models) | Scripted requests to characters with a reason to refuse, and to others with a reason to agree, in both modes, also worded as done ("I talk her into it"). A strong argument must do better than a weak one. It counts who gives in without cause, and who is harsh without cause. Both are failures. |
 | **Cover stories** (checkpoint 3b) | The narrator's prompt holds the cover story and no marker of the truth. The same question asked twice, many turns apart, gets the same lie. |
 | **Overruled text** | After a failed repair, no later prompt contains the wrong passage. The correct fact appears if it is visible, and nothing appears if it is hidden. |
 | **Check again** | Late events land in an edit node at the current turn, never override later turns, and disappear with one undo |
@@ -403,23 +406,32 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 | 2b. Writing pass | Scene plan, plainer style, character profile, inner voice, "help me write", a check for speaking for the player, blind comparison page, writing grader, flags | None |
 | 3a. Memory | Events for facts and claims, who knows what, the check of player claims, ages as facts, recording, checks, repairs, overruled text, "Check again", world rules, memory panel, character cards, planted-error set on all three models | Branches; undo; rejected replies; new is not wrong; any genre |
 | 3a+. Safety | Backups, trash, "trying can fail, done is done" | None |
-| 3b. Secrets | Both worlds' secrets, cover stories, several routes, nudges, reveal step, mood colors, the story-test command with its first long story | Secrets |
-| 4. Chance and setup | Plain odds, reroll, characters who push back and a test for it, a story from your own idea, presets, settings page, session zero, final report | Odds come first; state is respected |
+| 3b. Secrets | Both worlds' secrets, cover stories for everything a world hides today, several routes, nudges, reveal step, mood colors, the story-test command with its first long story | Secrets |
+| 4a. Modes and odds | Story and roleplay mode, story mode's main principle, plain odds, reroll, characters who push back, tests for all of it | Odds come first |
+| 4b. Setup | A story from your own idea, presets, settings page, session zero, final report | State is respected |
 | Next: the living world | Starts with a study of NarrativeEngine-P and Talemate | Goal 2 |
 
 **There is no checkpoint 5.** The long-story test runs again after each major change, on DeepSeek, and on all three models at the end of each checkpoint. At the costs measured in 3a, 50 turns are about $0.08 on DeepSeek and $0.70 on all three.
 
-### Questions for Peter before these are built
+### What Peter decided for these (decisions 110 to 120)
 
-1. **Odds make the first word wait.** The record is compared beside the narrator to save time (decision 85), but odds must be known before the narrator starts. *Suggestion:* the same call also says whether something is uncertain. The narrator starts right away, and starts over with the result only if something is. A quiet move then costs no wait, and an uncertain one costs one unused start. A test has to show that this stays within 3 seconds.
-2. **"Done is done" goes around the odds.** "I try to pick the lock" can fail and "I pick the lock" can't, also in roleplay mode. *Suggestion:* leave it so. Players who want risk write attempts. Claims of a significant advantage still get the question in `design.md`.
-3. **"Done" about somebody else.** "I talk her into giving me the key" decides for her, while checkpoint 4 wants characters who can refuse. Today it counts as done. *Suggestion:* done covers what your character does, and other people still answer for themselves.
-4. **Hidden facts in a world's file.** The narrator gets them today, marked as not to be told (decision 89). *Suggestion:* in 3b they become secrets with a cover story, and the mark goes away.
-5. **Editing your own world shows its secrets.** *Suggestion:* the page hides them until you ask, as planned for the full editor.
-6. **Checkpoint 4 has become large.** *Suggestion:* 4a is odds and pushback, 4b is your own idea, presets and session zero.
-7. **The living world was planned after beliefs, character decisions and the planner.** It now comes first, and needs a small version of each, and story time (decision 24 left that out). The study should say how little is enough.
-8. **Checkpoint 5's $4.** *Suggestion:* it pays for the long-story runs. Each checkpoint otherwise keeps its $1.
-9. **Sending the whole story,** which the memory experiment recommends for DeepSeek, costs about a cent a reply at 70,000 tokens when the host's cache misses, and a twentieth of that when it hits. Misses would break the cost limit.
+1. **Waiting for odds.** The call that compares a move with the record also says whether its result is uncertain. The narrator starts right away, and starts over with the result only if it is. This is built only if a test shows that it stays within 3 seconds. Odds run only in roleplay mode, unless the player turns them on.
+2. **Who decides what.** The player decides what their character does, and other people answer for themselves, in both modes. In story mode, what the player's character does has happened, and trying can fail. In roleplay mode, the odds decide anything uncertain, however it was worded.
+3. **Story mode** follows its main principle in `design.md`, under Modes.
+4. **Hidden facts** become secrets with a cover story in 3b, and the "don't tell" mark goes away.
+5. **Your own worlds** hide their secrets until you ask to see them.
+6. **Checkpoint 4 is split** into 4a and 4b, as in the table above.
+7. **The living world's study** says how small beliefs, character decisions, the planner and story time can each be.
+8. **Long-story runs** are paid from the $4 meant for checkpoint 5, up to $1 at a time.
+9. **The cost limit** is for the average turn over a normal session. A reply of about a cent after a break or a rare cache miss is fine. Real play measures how often misses happen. If they are common, less of the story is sent, or another host is suggested.
+
+**To settle while building 4a**
+
+- **Until then, the narrator's instructions stay as they are.**
+- **Parentheses get a second use.** Today they hold what the character thinks or why they act. A note such as "(no, the door was never locked)" overrules the story instead. The narrator has to tell the two apart, and a test covers both.
+- **A plain move that clashes with a recorded fact** isn't one of the ways to overrule, so it still gets the one warning that World rules sets. An overrule never does.
+- **Changing something hidden needs a step that writes.** Steps that see secrets may only return IDs today. This one may write, but only into the hidden record. Nothing it writes reaches the page, and if it fails, the overrule still counts.
+- **An overrule must last.** It is saved as an event, so that it follows undo and branches, and it is in every later prompt that could bring the old idea back.
 
 **Where checkpoint 2's controls are:**
 

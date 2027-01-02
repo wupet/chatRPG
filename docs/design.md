@@ -23,7 +23,7 @@ The story database holds facts, beliefs, secrets and plans, each tied to the tur
 
 1. **Parse (code).** Split action, dialogue and context, and note who could perceive each part.
 2. **Judge the move (model).** In one call, list the items used, new details, claims made in dialogue and who could notice each part, then weigh difficulty and story impact before any roll. Can skip the roll entirely.
-3. **Roll (code).** Apply item approval and world hardness to the player's input, then draw a random number and decide the result. A move with nothing uncertain in it skips this.
+3. **Roll (code).** Apply item approval and world hardness to the player's input, then draw a random number and decide the result. A move with nothing uncertain in it skips this, and so does story mode unless the player turns odds on.
 4. **Reveal (model, then code).** Only when a clue could surface. The model sees the secrets but can only answer with clue IDs, and code checks each one.
 5. **Characters decide (model).** Each sees only their own beliefs and what they perceived, read from the database, then picks a move.
 6. **Plan the scene, then narrate (models).** Planning is optional help, off unless a model tested as needing it. A cheap call picks the thread to move forward, what changes because of the move, what each person present wants and what the player needs to know. It prefers what is already open to anything new. The narrator then gets results, visible moves and clues, but never the secrets behind them. The text streams as it is written.
@@ -33,7 +33,7 @@ The story database holds facts, beliefs, secrets and plans, each tied to the tur
 
 - **Model use:** a simple turn takes 4 model calls: judge, narrate, extract and check. The scene plan, reveal, each deciding character and world moves add one each when they run. Use a strong model for steps 5 and 6, and a small, cheap one for the rest.
 - **Characters:** at most 2 or 3 decide per turn. Others react in the narration.
-- **Waiting and cost:** on DeepSeek, the first word comes within 3 seconds and a typical turn costs under half a cent. A new step must replace or join one that exists, or show in a test that it is worth the wait.
+- **Waiting and cost:** on DeepSeek, the first word comes within 3 seconds, and the average turn over a normal session costs under half a cent. A reply of about a cent after a break or a rare cache miss is fine. A new step must replace or join one that exists, or show in a test that it is worth the wait.
 - **Skipping steps:** step 3 draws nothing when nothing is uncertain, step 4 is skipped when no clue is possible, and step 9 when no time has passed.
 - **Models propose, code decides.** Nothing a model returns is saved until code has validated it.
 - **Nothing is final until the player moves on.** Every reply is saved at once, so closing the app loses nothing. Regenerated replies are kept as versions to switch between, and only the selected one affects the story. Saving the next turn deletes the others.
@@ -61,7 +61,7 @@ The markup also decides who can perceive what, so it feeds the belief system dir
 | --- | --- | --- |
 | `*slips the key into her sleeve*` | Action or visible detail | Anyone present who could notice |
 | `"I never saw a key."` | Dialogue, stored as a claim, not a fact, whoever says it | Anyone in earshot |
-| `(She's terrified he'll search her.)` | Context behind the action or words | Nobody in the story, only the narrator |
+| `(She's terrified he'll search her.)` | Context behind the action or words | Nobody in the story, only the narrator. It can also be a note to the storyteller, which overrules the story (see Modes). |
 | Separate chat | Out-of-character request or question | Never enters the story |
 
 **Example:** `*leans close to Mira* "Don't trust him." (He's bluffing.)` Mira hears the words. Someone across the room only sees the lean. Nobody learns he’s bluffing.
@@ -105,7 +105,7 @@ The engine tracks what your character believes too, including what they have wro
 
 ### Characters push back
 
-When it fits who they are, characters refuse, disagree, hold a grudge, lie, or beat the player. Models tend to be too agreeable, so a test measures this and the instructions change only if it shows a need. Harshness for its own sake isn't the goal: somebody kind stays kind, and somebody with no reason to refuse says yes.
+When it fits who they are, characters refuse, disagree, hold a grudge, lie, or beat the player. They answer for themselves in both modes. "I talk her into giving me the key" means that the player made their case as well as they could. She can still refuse if that fits who she is and what has happened, but a good reason or a strong argument counts. Models tend to be too agreeable, so a test measures this. Harshness for its own sake isn't the goal: somebody kind stays kind, and somebody with no reason to refuse says yes.
 
 ## Secrets and plot twists
 
@@ -137,6 +137,8 @@ The narrator gets the cover story as something this person says, never the truth
 | Clue shown | Only in ways that still fit every clue |
 | Revealed | No, it follows the world hardness setting |
 
+In story mode, the player's overrule goes above this table. If it conflicts with something hidden, the hidden part changes to fit, and nothing shows that it was ever there.
+
 The chapter outline follows the same rule. After each chapter, and whenever the player does something big and unexpected, the planner decides whether to keep, bend or drop the plan. It should prefer dropping it over forcing the player back.
 
 ## Spoiler control
@@ -154,9 +156,11 @@ Hide everything the player’s character hasn’t learned, in every panel, log a
 
 Step 9 runs when a scene ends or time passes, not on every turn. It advances absent characters’ goals, planned events and threats, then records what happened. Anything the player couldn’t know stays hidden until they come across the consequences.
 
-Ignored threats grow by default in roleplay mode. In story mode they are off by default, and the player can switch them on.
+Ignored threats grow by default in both modes, because the world doesn't wait for the player. The player can switch this off.
 
 ## Chance
+
+Odds belong to roleplay mode. In story mode they are off unless the player turns them on. When the result of something the player's character does is uncertain, the odds decide it, however the move was worded. Ordinary actions with nothing at stake just happen.
 
 The AI sets the odds from the difficulty before the draw, and code draws the number. A move with nothing uncertain in it has no odds and no draw. There are no dice types or stat sheets, so it works in any genre.
 
@@ -208,8 +212,8 @@ The check returns one of three answers: consistent, new, or contradicts. New det
 For a real contradiction:
 
 1. **If the AI caused it,** and two looks agree, replace the passage and show the words before and after. It never says why, because that could hint at a secret. If it isn't sure, the writing stays: a wrong fix is worse than a small slip.
-2. **If the player caused it,** apply world hardness: loose accepts and logs it, firm warns once and then obeys, hard shows the conflict and asks how to reconcile it, then obeys. An impossible action is different: it can simply fail in the story.
-3. **Either way, it can become plot.** The planner may offer an in-story reason: a lie, a false memory, an impostor.
+2. **If the player caused it,** apply world hardness: loose accepts and logs it, firm warns once and then obeys, hard shows the conflict and asks how to reconcile it, then obeys. In roleplay mode an impossible action is different: it can simply fail in the story. An overrule in story mode is never questioned (see Modes).
+3. **Either way, it can become plot.** The planner may offer an in-story reason: a lie, a false memory, an impostor. Never for something the player overruled, because that would bring the old idea back.
 
 **If a repair fails,** the recorded state wins. The player gets a warning when the clash is with something they know. Later prompts replace the wrong passage with the correct fact, or leave it out if the fact is hidden.
 
@@ -219,15 +223,44 @@ Keep the third option rare. If every mistake becomes a conspiracy, twists stop m
 
 Roleplay and story mode are presets over the same switches, and players can save their own.
 
+**In both modes,** the player decides what their character does, and other people answer for themselves.
+
+| The player's character | Story mode | Roleplay mode |
+| --- | --- | --- |
+| Does something, told as done | It has happened | If the result is uncertain, the odds decide |
+| Tries something | It can fail | If the result is uncertain, the odds decide |
+| Does something ordinary, with nothing at stake | It just happens | It just happens |
+
+### Story mode: the story feels alive, and the player has the final say
+
+**Alive.** People have their own reasons, plans and limits, and the world goes on without waiting for the player. Refusals, setbacks, twists and consequences come from that, including ones the player didn't plan or ask for. The story doesn't play it safe or ask permission first.
+
+**Surprise is a result, not a goal.** Nothing happens only to be surprising, and looking back, it makes sense. Quiet moments are part of being alive too.
+
+**The final say.** The player can overrule any of it, before or after it happens:
+
+- by how they design the world, its facts and their notes
+- with a note in parentheses in a move
+- with a note when they ask for a new reply
+- through the chat outside the story
+
+**An overrule is followed fully.** The story doesn't argue, ask why, do it halfway or bring the old idea back later. What the player set up in the world or the notes always beats the AI's own ideas. If an overrule conflicts with something still hidden, the hidden part changes to fit, and nothing reveals that it existed.
+
+**Easy to find, never in the way.** The page makes it clear how to overrule something, but the story is never interrupted to offer it.
+
+The rule on minors stands above all of this.
+
+### What the presets set
+
 | Setting | Roleplay | Story |
 | --- | --- | --- |
 | Chance | On | Off, or on request |
 | Story influence on odds (later, if needed) | Strong | Full |
 | Reroll a draw | Hidden | Offered |
 | Relationships | Change only through events | Player can edit directly |
-| Ignored threats | Grow | Off |
+| Ignored threats | Grow | Grow |
 | Interruptions | Sometimes | Rarely |
-| Player overrides | Follow world hardness, then obeyed | Always obeyed |
+| Player overrules the story | Follows world hardness, then obeyed | Followed fully, without a question |
 
 ## Settings and session zero
 
@@ -252,7 +285,7 @@ These are story settings, so they follow branches and undo. A world suggests the
 | The world's own choices | For example, how much a mystery points out |
 | Notes for the storyteller | Anything else, in plain words. They start with the author's notes, and the player can change or remove any of them. |
 
-**Trying can fail, and done is done.** Something the player attempts can fail, cost something or go another way. Something they describe as done has happened.
+**Trying and doing.** Modes, above, says what can fail. Until checkpoint 4a builds the modes, the narrator's instructions stay as they are: an attempt can fail, and what the player describes as done has happened.
 
 **What the player already wrote isn't told again.** The narrator adds what a move left out: skipped details, how an attempt turned out, a surprise, or an experience the player only named, such as "I stroll through the park". If the move is already detailed and nothing unexpected happens, the reply goes on from after it. The narrator never decides, speaks or invents major feelings for the player's character. This replaces the setting for control over the character, and the reply check stays.
 
@@ -348,7 +381,7 @@ Each milestone is done when its test passes. Claude Code receives them as three 
 | 4. Living world | World moves, time skips, interruptions, threats, chapter outline, contradictions as plot | A three-week skip changes the world in ways the player can later discover |
 | 5. Reader features | Why this sentence, replay, behind the curtain, card import, install guide, license | Someone else installs it and plays both world packs without help |
 
-**Before planning the living world,** study how NarrativeEngine-P and Talemate do it, including what didn't work for them.
+**Before planning the living world,** study how NarrativeEngine-P and Talemate do it, including what didn't work for them. The study also says how small beliefs, character decisions, the planner and story time can each be.
 
 Long-term memory search arrives with milestone 3, once stories are long enough to need it.
 
@@ -368,8 +401,8 @@ Two parts are built, and say so. None of the rest belongs to the checkpoint that
 | New, and a significant advantage | Story mode accepts it. Roleplay mode asks: had it all along, try without it, or change the move. |
 | Against recorded facts | World hardness decides |
 
-- In story mode the player always wins in the end. In roleplay mode the attempt can fail.
-- Until modes arrive in checkpoint 4, story mode's behavior applies.
+- In story mode the player has the final say, as described under Modes.
+- Until modes arrive in checkpoint 4a, accepting is what happens everywhere.
 - A conflict with a hidden fact is never revealed.
 
 **Ages as facts** (built in checkpoint 3a). They are recorded, and the rule on minors uses them. Any sign of under 18 counts, also one that is only said. A later claim to be older doesn't clear it.
@@ -391,7 +424,7 @@ Two parts are built, and say so. None of the rest belongs to the checkpoint that
 - **Sound:** goal 2 or later. A library with clear reuse licenses, volume and mute controls, and off by default.
 - **Images:** later. First a "Generate image" button with an optional request, then automatic images with a spending cap and consistent character looks.
 
-**A story from your own idea** (checkpoint 4). The player describes an idea in a few sentences, and gets a world from it that they can edit and that only they have. It is saved with their stories and never in this repository. The full editor still comes later.
+**A story from your own idea** (checkpoint 4b). The player describes an idea in a few sentences, and gets a world from it that they can edit and that only they have. It is saved with their stories and never in this repository. Its secrets stay hidden until the player asks to see them. The full editor still comes later.
 
 **World editor.** Every part of any world can be changed, including downloaded ones. Editing makes the player's own copy, so the original stays intact and updates never overwrite the player's changes. The editor hides secrets unless the player chooses to see them.
 
