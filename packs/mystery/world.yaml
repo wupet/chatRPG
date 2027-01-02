@@ -1,6 +1,6 @@
 id: mystery
 name: The Last Lot
-version: "4"
+version: "5"
 summary: An auctioneer dies minutes before the sale. Nobody has left the building, and everyone wanted something in the catalogue.
 author: The engine's authors
 license: AGPL-3.0
@@ -53,6 +53,7 @@ facts:
     text: The canal has flooded the road, so the police expect to take about two hours to arrive.
   - id: doors
     text: The front door has been locked since 6.30 pm. Eleven people are still in the building.
+    known_by: [others]
   - id: world
     text: This is the ordinary modern world. Nothing supernatural exists in it.
     hardness: hard

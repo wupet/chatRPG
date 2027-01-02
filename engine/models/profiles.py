@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 FOLDER = Path(__file__).with_name("known")
 
-type Step = Literal["plan", "check"]
+type Step = Literal["plan", "check", "memory", "facts"]
 
 
 class Profile(BaseModel):
@@ -36,6 +36,9 @@ class Profile(BaseModel):
     precisions: tuple[str, ...] = ()
     ceiling_in: float | None = None
     ceiling_out: float | None = None
+    price_in: float | None = None
+    price_out: float | None = None
+    """What its pinned host asks. Only used to say beforehand what something may cost."""
     max_output: int = 4000
     """Has room for thinking, which counts towards it."""
     reasoning: dict[str, Any] = {}
@@ -48,10 +51,10 @@ class Profile(BaseModel):
     """The same for jobs with a right answer, where a surprising word is never wanted."""
     wording: str = ""
     """An extra line for the narrator that only this model needs. Say in the file what showed it."""
-    steps: tuple[Step, ...] = ("check",)
-    """Optional steps that a test showed it needs. An untested model gets the check, to be safe."""
+    steps: tuple[Step, ...] = ("check", "memory", "facts")
+    """Optional steps that a test showed it needs. An untested model gets these, to be safe."""
     helper: str = ""
-    """The model that plans and checks for this one. Empty means that it does so itself."""
+    """The model that does the small jobs around a reply. Empty means that it does so itself."""
     judges: bool = False
     """Whether it was tested for judging the rule on minors."""
 

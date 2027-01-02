@@ -86,8 +86,7 @@ def test_a_call_without_a_known_cost_counts_at_its_worst_case(
     story_id = set_up(client, 5)
     paid.script = script
     play(client, story_id, "Go.")
-    [plan, (saved_status, cost)] = rows(data, "SELECT status, cost_usd FROM calls")
-    assert plan == ("ok", 0)
+    [(saved_status, cost)] = rows(data, "SELECT status, cost_usd FROM calls WHERE job = 'narrator'")
     assert saved_status == status
     assert (cost > 0) is counted
 
@@ -96,24 +95,24 @@ def test_the_worst_case_is_on_the_books_before_the_model_is_called(
     client: TestClient, paid: ScriptedClient, data: DataFolder, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     story_id = set_up(client, 5)
-    seen: list[Any] = []
+    seen: list[tuple[Any, Any]] = []
     original = paid.stream
 
     def spy(request: Any) -> Any:
         newest = "SELECT status, cost_usd, cost_is_estimate FROM calls ORDER BY id DESC LIMIT 1"
-        seen.extend(rows(data, newest))
+        [row] = rows(data, newest)
+        seen.append((request, row))
         return original(request)
 
     monkeypatch.setattr(paid, "stream", spy)
     play(client, story_id, "Go.")
-    [plan, check] = paid.behind
-    for (status, reserved, estimate), request in zip(
-        seen, [plan, paid.requests[0], check], strict=True
-    ):
+    asked = [*paid.behind, *paid.requests, *paid.memory]
+    assert len(seen) == len(asked) == 6
+    for request, (status, reserved, estimate) in seen:
         assert (status, estimate) == ("started", 1)
         assert reserved == pytest.approx(gateway.worst_case_usd(request))  # pyright: ignore[reportUnknownMemberType]
     settled = rows(data, "SELECT status, cost_usd, cost_is_estimate FROM calls")
-    assert settled == [("ok", 0, 0), ("ok", 0.001, 0), ("ok", 0, 0)]
+    assert sorted(settled) == [*[("ok", 0, 0)] * 5, ("ok", 0.001, 0)]
 
 
 def test_a_model_without_a_price_is_never_called(
@@ -133,9 +132,11 @@ def test_spending_survives_a_restart_and_every_call_is_logged(
     assert start_app().get("/api/settings").json()["spent_usd"] == 0.001
     sql = "SELECT job, model, host, tokens_in, tokens_out, prompt, reply, saw_hidden FROM calls"
     logged = rows(data, sql)
-    assert [row[0] for row in logged] == ["plan", "narrator", "check"]
+    jobs = [row[0] for row in logged]
+    assert sorted(jobs) == ["check", "clash", "facts", "narrator", "plan", "record"]
     assert all(row[5] and row[6] and not row[7] for row in logged)
-    job, model, host, tokens_in, tokens_out, prompt, reply, saw_hidden = logged[1]
+    narrated = logged[jobs.index("narrator")]
+    job, model, host, tokens_in, tokens_out, prompt, reply, saw_hidden = narrated
     assert (job, model, host) == ("narrator", "deepseek/deepseek-v4.1-flash", "test-host")
     assert (tokens_in, tokens_out, reply, saw_hidden) == (100, 10, "The door opens.", 0)
     last = json.loads(prompt)[-1]

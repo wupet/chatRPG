@@ -1,6 +1,6 @@
 id: isekai
 name: The Guild Says I'm Level Nine
-version: "4"
+version: "5"
 author: The engine's authors
 license: AGPL-3.0
 summary: You were reborn at level 9,999. The guild's gauge only has room for one digit, and the power had to come from someone.
@@ -34,15 +34,19 @@ facts:
   - id: gauge
     text: The guild's crystal gauge can only show one digit, so it reads the player's character as level 9. People assume that all levels are single digits. The highest reading before today was 8.
     hardness: hard
+    known_by: [nobody]
   - id: grade
     text: The guild has filed the player's character as porter grade, the lowest there is, until the gauge can be recalibrated.
   - id: windows
     text: People in this world can call up a small pane of light, a status window, about themselves. They can see someone else's only if that person allows it.
+    known_by: [others]
   - id: control
     text: The player's character has all of the strength and very little practice. Handles, gates and furniture suffer for it.
   - id: brisa
     text: Brisa Fenn is the guild's counter clerk. She noticed the crack in the gauge and has told nobody.
   - id: aldous
     text: Aldous Fenn is Brisa's older brother and the town's level 8 hero. He has not come to work today.
+    known_by: [others]
   - id: ilvane
     text: Ilvane is the goddess of arrivals. She is far away, at her desk, and not part of ordinary scenes.
+    known_by: [nobody]

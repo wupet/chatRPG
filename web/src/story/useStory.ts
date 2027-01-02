@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent, useReducer, useRef } from "react";
 
 import {
   api,
@@ -19,6 +19,8 @@ export interface Live {
   alreadySeen: number;
   /** Set once the reply is saved. The words may still be appearing on the page. */
   saved: Turn | null;
+  /** Every word is there, and the checks are still running. */
+  written: boolean;
   connected: boolean;
   /** When Send was pressed on this page, for timing. */
   sentAt: number | null;
@@ -42,6 +44,10 @@ interface State {
   notice: Problem | null;
   said: Said | null;
   busy: boolean;
+  /** A move that is sent once the reply before it is saved. */
+  queued: string | null;
+  /** A queued move that couldn't be sent, on its way back into the box. */
+  returned: { text: string } | null;
   /** Counts the jumps to another place in the story, which bring the newest turn into view. */
   jumps: number;
 }
@@ -57,6 +63,8 @@ type Action =
   | { type: "stream"; moveId: number; event: StreamEvent }
   | { type: "connection"; connected: boolean }
   | { type: "settled" }
+  | { type: "queued"; text: string }
+  | { type: "unqueued"; back: boolean }
   | { type: "discarded" }
   | { type: "details"; story: Partial<Story> }
   | { type: "flagged"; turnId: number; flag: string | null }
@@ -67,6 +75,7 @@ const follow = (move: Move, sentAt: number | null): Live => ({
   text: "",
   alreadySeen: 0,
   saved: null,
+  written: false,
   connected: true,
   sentAt,
   next: null,
@@ -118,6 +127,10 @@ function settle(state: State): State {
   };
 }
 
+/** Nothing typed is lost: a move that can't be sent goes back into the box. */
+const giveBack = (state: State) =>
+  state.queued === null ? state.returned : { text: state.queued };
+
 function reduce(state: State, action: Action): State {
   switch (action.type) {
     case "opened": {
@@ -130,6 +143,8 @@ function reduce(state: State, action: Action): State {
         notice: action.notice ?? null,
         said: null,
         busy: false,
+        queued: null,
+        returned: giveBack(state),
         jumps: state.jumps,
       };
     }
@@ -141,6 +156,8 @@ function reduce(state: State, action: Action): State {
         notice: null,
         said: action.said,
         busy: false,
+        queued: null,
+        returned: giveBack(state),
         jumps: state.jumps + (action.jump ? 1 : 0),
       };
     case "fresh": {
@@ -193,6 +210,8 @@ function reduce(state: State, action: Action): State {
             ...state,
             live: { ...live, connected: true, text: live.text + event.text },
           };
+        case "written":
+          return { ...state, live: { ...live, connected: true, written: true } };
         case "saved":
           return {
             ...state,
@@ -202,6 +221,8 @@ function reduce(state: State, action: Action): State {
           return {
             ...state,
             live: null,
+            queued: null,
+            returned: giveBack(state),
             story: { ...story, open_move: event.move },
           };
       }
@@ -213,6 +234,10 @@ function reduce(state: State, action: Action): State {
         : state;
     case "settled":
       return settle(state);
+    case "queued":
+      return { ...state, queued: action.text, notice: null };
+    case "unqueued":
+      return { ...state, queued: null, returned: action.back ? giveBack(state) : state.returned };
     case "discarded":
       return state.story
         ? { ...state, busy: false, story: { ...state.story, open_move: null } }
@@ -258,6 +283,8 @@ export function useStory(id: string) {
     notice: null,
     said: null,
     busy: false,
+    queued: null,
+    returned: null,
     jumps: 0,
   });
   const firstWordMs = useRef<number | null>(null);
@@ -354,11 +381,30 @@ export function useStory(id: string) {
 
   const head = state.live?.next?.head ?? state.live?.saved?.id ?? state.story?.head ?? 0;
 
+  // The reply is saved, so the move that waited for it can go.
+  const { queued, live } = state;
+  const sendQueued = useEffectEvent(async (text: string) => {
+    if (await write(() => api.send(id, text, head))) dispatch({ type: "unqueued", back: false });
+    else dispatch({ type: "unqueued", back: true });
+  });
+  const canSend = queued !== null && live?.saved != null;
+  useEffect(() => {
+    if (canSend) void sendQueued(queued);
+  }, [canSend, queued]);
+
   return {
     ...state,
     head,
     open,
-    send: (text: string) => write(() => api.send(id, text, head)),
+    send: (text: string) => {
+      if (live && !live.saved && live.written) {
+        dispatch({ type: "queued", text });
+        return Promise.resolve(true);
+      }
+      return write(() => api.send(id, text, head));
+    },
+    unqueue: () => dispatch({ type: "unqueued", back: true }),
+    sendAnyway: (move: Move, how: string) => write(() => api.sendAnyway(id, move.id, how)),
     retry: (move: Move) => write(() => api.retry(id, move.id)),
     continue: () => write(() => api.continue(id, head)),
     again: (turnId: number, how: { text?: string; note?: string }) =>

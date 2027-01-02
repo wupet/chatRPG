@@ -17,6 +17,7 @@ SOURCES = (
     *sorted((ENGINE / "models" / "known").glob("*.yaml")),
     ENGINE / "settings.yaml",
     ENGINE / "turn" / "narrate.py",
+    ENGINE / "turn" / "recall.py",
 )
 
 

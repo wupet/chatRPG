@@ -15,27 +15,18 @@ from ..models.adapter import Delta, ModelError
 from ..models.gateway import Gateway
 from ..models.limits import is_refusal, undecided_from
 from ..models.profiles import Profile
-from ..settings import read_settings
 from ..state.replay import State
-from ..story.file import Move, Repair, StoryFile, Turn
+from ..story.file import Clash, Move, StoryFile, Turn
 from . import narrate
-from .check import Findings, check_request, repair
+from .check import Findings, repair
 from .plan import ScenePlan, plan_request
+from .remember import Call, Helpers, Outcome, look_at_move, look_back, may_clash
 
 log = logging.getLogger(__name__)
 
 SAVE_PARTIAL_SECONDS = 0.5
-# A reply never waits longer than this for its plan or its check, and does without instead.
-PLAN_SECONDS = 20
-CHECK_SECONDS = 20
-
-
-@dataclass(frozen=True)
-class Helpers:
-    """The models that plan a reply before it is written and check it after. None skips the step."""
-
-    plan: Profile | None = None
-    check: Profile | None = None
+NO_HELP = Helpers()
+PLAN_SECONDS = 20  # a reply never waits longer than this for its plan
 
 
 @dataclass(frozen=True)
@@ -51,6 +42,11 @@ class TextAdded:
 
 
 @dataclass(frozen=True)
+class TextDone:
+    """Every word is there. What follows are the checks, and the next move may wait for them."""
+
+
+@dataclass(frozen=True)
 class TurnSaved:
     turn: Turn
 
@@ -60,12 +56,14 @@ class TurnStopped:
     move: Move
 
 
-type Progress = TextSoFar | TextAdded | TurnSaved | TurnStopped
+type Progress = TextSoFar | TextAdded | TextDone | TurnSaved | TurnStopped
 
 
 @dataclass
 class _Live:
     text: str = ""
+    written: bool = False
+    clashes: list[Clash] = field(default_factory=lambda: list[Clash]())
     result: TurnSaved | TurnStopped | None = None
     task: asyncio.Task[None] | None = None
     changed: asyncio.Event = field(default_factory=asyncio.Event)
@@ -110,7 +108,7 @@ class TurnRunner:
         story: StoryFile,
         move: Move,
         profile: Profile,
-        helpers: Helpers = Helpers(),
+        helpers: Helpers = NO_HELP,
     ) -> None:
         key = (story_id, move.id)
         live = self._live[key] = _Live()
@@ -164,11 +162,15 @@ class TurnRunner:
             return
         sent = len(live.text)
         yield TextSoFar(live.text)
+        told = False
         while True:
             changed = live.changed
             if len(live.text) > sent:
                 text, sent = live.text[sent:], len(live.text)
                 yield TextAdded(text)
+            elif live.written and not told:
+                told = True
+                yield TextDone()
             elif live.result:
                 yield live.result
                 return
@@ -182,7 +184,10 @@ class TurnRunner:
         try:
             async with asyncio.timeout(PLAN_SECONDS):
                 return await self._gateway.structured(
-                    plan_request(profile, state, turns, move),
+                    replace(
+                        plan_request(profile, state, turns, move),
+                        ages=narrate.recorded_ages(state),
+                    ),
                     ScenePlan,
                     story_id=story_id,
                     move_id=move.id,
@@ -190,27 +195,6 @@ class TurnRunner:
         except (ModelError, TimeoutError) as error:
             log.warning("A reply was written without a plan: %s", type(error).__name__)
             return None
-
-    async def _check(
-        self, story_id: str, profile: Profile, state: State, move: Move, reply: str
-    ) -> tuple[str, list[Repair]]:
-        settings = read_settings(state.settings)
-        found = Findings()
-        try:
-            async with asyncio.timeout(CHECK_SECONDS):
-                found = await self._gateway.structured(
-                    check_request(profile, settings, move, reply),
-                    Findings,
-                    story_id=story_id,
-                    move_id=move.id,
-                )
-        except (ModelError, TimeoutError) as error:
-            log.warning("A reply was checked by code alone: %s", type(error).__name__)
-        except asyncio.CancelledError:
-            # The reply is whole by now, so stopping keeps it instead of throwing it away.
-            if task := asyncio.current_task():
-                task.uncancel()
-        return repair(reply, found, move)
 
     async def _run(
         self,
@@ -224,16 +208,46 @@ class TurnRunner:
         started = time.monotonic()
         first_word_ms: int | None = None
         cut_off = False
-        held = ""
+        # `written` is what the model wrote so far, and `held` what could still be a refusal.
+        written = held = ""
+        looking: asyncio.Task[list[Clash]] | None = None
 
         def stop(status: Literal["interrupted", "failed"], problem: str) -> None:
             # A refusal, or text that breaks the fixed rule, never becomes part of the story.
-            text = "" if problem in ("refused", "fixed_rule", "unchecked") else live.text.strip()
+            unusable = problem in ("refused", "fixed_rule", "unchecked")
+            text = "" if unusable else (live.text or written).strip()
             live.result = _stop(story, move, status, text, problem)
+
+        def show() -> None:
+            """Nothing shows while the player's move may still turn out to clash."""
+            nonlocal first_word_ms
+            if len(written) == len(live.text) or (looking and not looking.done()):
+                return
+            if first_word_ms is None:
+                first_word_ms = round((time.monotonic() - started) * 1000)
+            live.text = written
+            live.notify()
+
+        writing = asyncio.current_task()
+
+        def looked(task: asyncio.Task[list[Clash]]) -> None:
+            if task.cancelled() or live.written:
+                return
+            if error := task.exception():
+                log.error("Comparing a move with the record failed", exc_info=error)
+                return
+            live.clashes = task.result()
+            if live.clashes and writing:
+                writing.cancel("clash")
 
         try:
             state, turns = story.before(move)
+            call = Call(self._gateway, story_id, move.id, narrate.recorded_ages(state))
             replaced = _earlier_reply(story, move)
+            # A move that is only written again went through once, so it isn't questioned.
+            if helpers.facts and not replaced and may_clash(state, move):
+                looking = asyncio.create_task(look_at_move(call, helpers.facts, state, move))
+                looking.add_done_callback(looked)
             plan = (
                 await self._plan(story_id, helpers.plan, state, turns, move)
                 if helpers.plan
@@ -247,6 +261,7 @@ class TurnRunner:
                 earlier_reply=replaced,
                 attempt=len(story.versions()) if move.replaces else 0,
                 plan=plan.told() if plan else "",
+                memory=helpers.memory is not None,
             )
             last_save = started
             stream = self._gateway.stream(prompt.request, story_id=story_id, move_id=move.id)
@@ -255,41 +270,50 @@ class TurnRunner:
                     if not isinstance(item, Delta):
                         cut_off = item.reason == "length"
                         continue
-                    text = held + item.text if live.text else (held + item.text).lstrip()
+                    text = held + item.text if written else (held + item.text).lstrip()
                     # Nothing shows while it could still be a refusal.
-                    ready = max(undecided_from(live.text + text) - len(live.text), 0)
+                    ready = max(undecided_from(written + text) - len(written), 0)
                     text, held = text[:ready], text[ready:]
-                    if not text:
-                        continue
+                    written += text
+                    show()
                     now = time.monotonic()
-                    if first_word_ms is None:
-                        first_word_ms = round((now - started) * 1000)
-                    live.text += text
-                    live.notify()
-                    if now - last_save > SAVE_PARTIAL_SECONDS:
+                    if live.text and now - last_save > SAVE_PARTIAL_SECONDS:
                         story.save_partial(move.id, live.text)
                         last_save = now
-            reply = (live.text + held).strip()
+            if looking:
+                await asyncio.wait([looking])  # if it fails, the turn goes on without it
+                await asyncio.sleep(0)  # a clash stops the reply here
+            reply = (written + held).strip()
             if is_refusal(reply):
                 raise ModelError("refused", "said so in words")
-            if held:
-                live.text += held
-                live.notify()
+            written += held
+            show()
             if cut_off:
                 reply = narrate.finish_at_sentence(reply)
             if not reply:
                 raise ModelError("empty_reply")
-            written = time.monotonic()
-            repairs: list[Repair] = []
-            if helpers.check:
-                reply, repairs = await self._check(story_id, helpers.check, state, move, reply)
+            all_written = time.monotonic()
+            live.written = True
+            live.notify()
+            try:
+                outcome = await look_back(call, helpers, state, turns, move, reply)
+            except asyncio.CancelledError:
+                # The reply is whole by now, so stopping keeps it instead of throwing it away.
+                if writing:
+                    writing.uncancel()
+                outcome = Outcome(*repair(reply, Findings(), move))
+            except Exception:
+                log.exception("The checks after a reply failed")
+                outcome = Outcome(reply)
             live.result = TurnSaved(
                 story.finish_move(
                     move.id,
-                    reply,
+                    outcome.reply,
                     prompt.facts_given,
+                    outcome.events,
                     plan=plan.model_dump_json() if plan else None,
-                    repairs=repairs,
+                    repairs=outcome.repairs,
+                    left_out=prompt.left_out,
                 )
             )
             self._db.add_timing(
@@ -297,11 +321,15 @@ class TurnRunner:
                 move.id,
                 profile.model or profile.id,
                 first_word_ms,
-                round((written - started) * 1000),
+                round((all_written - started) * 1000),
                 instructions_version(),
+                round((time.monotonic() - all_written) * 1000),
             )
         except asyncio.CancelledError as cancelled:
-            if live.result is None:
+            if live.result is None and live.clashes and "clash" in cancelled.args:
+                story.warn(move.id, live.clashes)
+                live.result = TurnStopped(story.move(move.id))
+            elif live.result is None:
                 stop("interrupted", "stopped" if "stopped" in cancelled.args else "closed")
         except ModelError as error:
             stop("failed", error.problem)
@@ -310,4 +338,6 @@ class TurnRunner:
             if live.result is None:
                 stop("failed", "internal")
         finally:
+            if looking and not looking.done():
+                looking.cancel()
             live.notify()

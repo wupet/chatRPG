@@ -12,6 +12,7 @@ import secrets
 import sqlite3
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Any
 from urllib.parse import urlsplit
@@ -31,6 +32,7 @@ from ..models.gateway import DEFAULT_MONTHLY_LIMIT, Gateway
 from ..models.openrouter import OpenRouterClient
 from ..models.practice import PracticeClient
 from ..models.profiles import PRACTICE, PROFILES, Profile, find_profile
+from ..models.profiles import Step as HelpStep
 from ..packs import COVER_TYPES, Pack, load_catalogue, load_packs
 from ..paths import PACKS, WEB_DIST, DataFolder
 from ..settings import (
@@ -40,6 +42,8 @@ from ..settings import (
     known_settings,
     offered_choices,
 )
+from ..state.events import Event
+from ..state.replay import replay
 from ..story.file import (
     MoveUnfinished,
     NoSuchMove,
@@ -52,13 +56,18 @@ from ..story.file import (
 )
 from ..story.library import Library
 from ..turn import aside
+from ..turn.correct import Correction, correction, known_lines
+from ..turn.narrate import recorded_ages
 from ..turn.plan import read_plan
-from ..turn.runner import Helpers, TurnRunner
+from ..turn.remember import Call, Helpers, estimate, record_late, unrecorded
+from ..turn.runner import TurnRunner
+from ..view_memory import MemoryView, UnknownView, memory_view, unknown_view
 
 log = logging.getLogger(__name__)
 
 LOCAL_HOSTS = ["127.0.0.1", "localhost"]
 KEEP_ALIVE_SECONDS = 10
+SECONDS_A_TURN = 3  # to record one, about
 
 
 def _not_blank(text: str) -> str:
@@ -121,9 +130,17 @@ class Decision(Step):
     accept: bool
 
 
+class Anyway(BaseModel):
+    """Send a move in spite of a clash, and say how it fits, if the player wants to."""
+
+    how: Annotated[str, Field(max_length=2000)] = ""
+
+
 class HelperChange(BaseModel):
     plan: bool | None = None
     check: bool | None = None
+    memory: bool | None = None
+    facts: bool | None = None
 
 
 class SettingsChange(BaseModel):
@@ -166,6 +183,8 @@ class PageTiming(BaseModel):
 JOBS = {
     "plan": ("Scene plan", "Decides what each reply is about, before it is written."),
     "check": ("Reply check", "Finds and fixes lines that speak or decide for you."),
+    "record": ("Memory", "Records what each turn shows, so the story stays true to it."),
+    "facts": ("Fact check", "Compares your moves and the replies with what is recorded."),
     "draft": ("Help me write", "Suggests moves, or writes yours out more fully."),
     "aside": ("Ask outside the story", "Answers questions and suggests changes to settings."),
     "lookup": ("Word lookup", "Explains words you select. A small model is enough."),
@@ -228,6 +247,7 @@ class Services:
         story = self.library.get(story_id)
         if pack := self.packs.get(story.info().pack_id):
             story.dropped_choices = pack.about.dropped_choices
+            story.who_knows = {one.id: one.known_by for one in pack.about.facts if one.known_by}
         self.runner.recover(story_id, story)
         return story
 
@@ -255,14 +275,18 @@ class Services:
     def job_model(self, job: str, story_id: str) -> Profile:
         chosen = self.app_db.setting("job_models", {}).get(job)
         own = self.model(story_id)
-        if job in ("plan", "check"):
+        if job in ("plan", "check", "record", "facts"):
             own = PROFILES.get(own.helper, own)
         return find_profile(chosen) or own
 
-    def helped(self, model: Profile) -> tuple[bool, bool]:
-        """Whether this model's replies are planned and checked."""
+    def helped(self, model: Profile) -> tuple[bool, bool, bool, bool]:
+        """Whether this model's replies are planned, checked, remembered and compared with that."""
         chosen = self.app_db.setting("helpers", {}).get(model.id, {})
-        return tuple(chosen.get(step, step in model.steps) for step in ("plan", "check"))
+
+        def on(step: HelpStep) -> bool:
+            return chosen.get(step, step in model.steps)
+
+        return on("plan"), on("check"), on("memory"), on("facts")
 
     def labels(self) -> tuple[list[Label], list[Label]]:
         """The genres and tags on offer: the app's, every world's, and the player's own."""
@@ -340,13 +364,19 @@ class Services:
     def start(self, story_id: str, story: StoryFile, move_id: int) -> view.MoveView:
         move = story.move(move_id)
         model = self.model(story_id)
-        plan, check = self.helped(model)
+        plan, check, memory, facts = self.helped(model)
         helpers = Helpers(
             plan=self.job_model("plan", story_id) if plan else None,
             check=self.job_model("check", story_id) if check else None,
+            memory=self.job_model("record", story_id) if memory else None,
+            facts=self.job_model("facts", story_id) if facts else None,
         )
         self.runner.start(story_id, story, move, model, helpers)
         return view.move_view(move)
+
+
+def _corrections(proposal: Mapping[str, Any]) -> list[Correction]:
+    return [Correction.model_validate(one) for one in proposal.get("memory", [])]
 
 
 def _offer(known: dict[str, Label], *labels: Label | None) -> None:
@@ -668,6 +698,10 @@ def create_app(
                 start = before if message.decision else now
                 after = change.apply(start, offered, services.labels()[1])
                 changes = view.changes_view(start, after, offered)
+                changes += [
+                    view.ChangeView(name=one.name, before=one.before, after=one.after)
+                    for one in _corrections(proposal)
+                ]
             views.append(view.aside_view(message, changes))
         return views
 
@@ -678,7 +712,9 @@ def create_app(
     @app.post("/api/stories/{story_id}/asides")
     async def ask_aside(story_id: str, body: Question) -> list[view.AsideView]:
         story = services.story(story_id)
-        settings, offered = story.settings(), offered_choices(story.state().settings)
+        state = story.state()
+        settings, offered = story.settings(), offered_choices(state.settings)
+        recorded, ages = known_lines(state), recorded_ages(state)
         request = aside.aside_request(
             services.job_model("aside", story_id),
             story.turns(),
@@ -686,7 +722,10 @@ def create_app(
             offered,
             story.ooc_messages(),
             body.text,
+            state,
+            recorded,
         )
+        request = replace(request, ages=ages)
         answer = await services.gateway.structured(request, aside.AsideAnswer, story_id=story_id)
         story = services.story(story_id)  # it may have been deleted meanwhile
         proposal: str | None = None
@@ -695,13 +734,20 @@ def create_app(
                 after = answer.change.apply(settings, offered, services.labels()[1])
             except ValueError:
                 after = settings  # it suggested something that doesn't exist
-            if after != settings:
+            fixes = [correction(one, state, recorded) for one in answer.change.memory]
+            fixes = [one for one in fixes if one and one.before != one.after]
+            if fixes:
+                told = "\n\n".join(one.after for one in fixes)
+                model = services.model(story_id)
+                await services.gateway.allow(told, model, story_id=story_id, ages=ages)
+            if after != settings or fixes:
                 await services.check(after, story_id)
                 story = services.story(story_id)
                 proposal = json.dumps(
                     {
                         "before": settings.model_dump(mode="json"),
-                        "change": answer.change.model_dump(mode="json"),
+                        "change": answer.change.model_dump(mode="json", exclude={"memory"}),
+                        "memory": [one.model_dump(mode="json") for one in fixes],
                     },
                     ensure_ascii=False,
                 )
@@ -712,6 +758,7 @@ def create_app(
     async def decide_aside(story_id: str, message_id: int, body: Decision) -> view.StoryView:
         story = services.story(story_id)
         after: StorySettings | None = None
+        fixes: list[Event] = []
         if body.accept:
             proposal = next((m.proposal for m in story.ooc_messages() if m.id == message_id), None)
             if proposal is None:
@@ -721,7 +768,12 @@ def create_app(
             after = change.apply(story.settings(), offered, services.labels()[1])
             await services.check(after, story_id)
             story = services.story(story_id)
-        story.decide_ooc(message_id, body.expected_turn, after)
+            state = story.state()
+            for one in _corrections(json.loads(proposal)):
+                new = one.load(state)
+                state = replay(new, state, story.head())
+                fixes += new
+        story.decide_ooc(message_id, body.expected_turn, after, fixes)
         return services.story_view(story_id, story)
 
     @app.get("/api/stories/{story_id}/turns/{turn_id}/plan", response_model=view.PlanView)
@@ -733,7 +785,51 @@ def create_app(
             raise NothingThere("That turn isn't in this branch.")
         return view.plan_view(read_plan(story.turns(turn_id)[-1].plan))
 
+    # What the story has recorded
+
+    def memory(story_id: str, story: StoryFile) -> MemoryView:
+        state, turns = story.state(), story.turns()
+        left = unrecorded(state, turns)
+        cost = estimate(services.job_model("record", story_id), left)
+        return memory_view(
+            state, turns, unrecorded=len(left), cost=cost, seconds=len(left) * SECONDS_A_TURN
+        )
+
+    @app.get("/api/stories/{story_id}/memory")
+    async def read_memory(story_id: str) -> MemoryView:
+        return memory(story_id, services.story(story_id))
+
+    @app.get("/api/stories/{story_id}/memory/unknown", response_model=list[UnknownView])
+    async def read_unknown(story_id: str) -> list[UnknownView] | JSONResponse:
+        if not services.app_db.setting("spoilers", False):
+            return _problem_response(403, "spoilers_off")
+        return unknown_view(services.story(story_id).state())
+
+    @app.post("/api/stories/{story_id}/memory/record")
+    async def record_so_far(story_id: str, body: Step) -> view.StoryView:
+        """Read the turns that were never recorded. What is found goes in as one step."""
+        story = services.story(story_id)
+        if story.open_move():
+            raise MoveUnfinished
+        if story.head() != body.expected_turn:
+            raise StoryMovedOn
+        state = story.state()
+        call = Call(services.gateway, story_id, 0, recorded_ages(state))
+        model = services.job_model("record", story_id)
+        found = await record_late(call, model, state, story.turns())
+        if not found:
+            raise ModelError("bad_answer", "nothing was recorded")
+        story = services.story(story_id)  # it may have been deleted meanwhile
+        story.change_memory(found, body.expected_turn)
+        return services.story_view(story_id, story)
+
     # A move that is running or unfinished
+
+    @app.post("/api/stories/{story_id}/moves/{move_id}/anyway", status_code=202)
+    async def send_anyway(story_id: str, move_id: int, body: Anyway) -> view.MoveView:
+        story = services.story(story_id)
+        story.accept_clash(move_id, body.how.strip())
+        return services.start(story_id, story, move_id)
 
     @app.post("/api/stories/{story_id}/moves/{move_id}/retry", status_code=202)
     async def retry_move(story_id: str, move_id: int) -> view.MoveView:

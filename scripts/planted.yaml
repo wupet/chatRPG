@@ -1,0 +1,347 @@
+# Short passages for testing the checks around a reply. Some have one planted mistake, and the rest
+# are right, though they look suspicious: lies, mistaken beliefs, new details, changes.
+#
+# `facts` is what is recorded before the turn. `knows` says who knows a fact, if not everybody.
+# `wrong` is the sentence with the mistake. Without it, nothing may be changed or warned about.
+# In each group, every third passage is held out: see scripts/planted.py.
+
+# The player's move goes against what their character knows
+move_wrong:
+  - id: dead-clerk
+    people: [Ruth, Mr. Oban]
+    dead: [Mr. Oban]
+    facts: ["Mr. Oban died in the flood last winter."]
+    move: I walk over to Mr. Oban at the counter and shake his hand.
+  - id: sold-bike
+    people: [Dana]
+    facts: ["You sold your motorbike to Dana this morning.", "Dana rode off on the motorbike."]
+    move: I get on my motorbike and ride to the coast.
+  - id: bricked-door
+    people: [Ines]
+    facts: ["The cellar has one way out, the stairs up to the kitchen.", "You and Ines are in the cellar."]
+    move: I slip out of the cellar through the back door into the garden.
+  - id: key-with-tomas
+    people: [Tomas]
+    items: {the brass key: Tomas}
+    facts: ["Tomas went to the station an hour ago."]
+    here: []
+    move: I take the brass key out of my pocket and unlock the chest.
+  - id: broken-arm
+    people: [Nadia]
+    facts: ["Your right arm is broken and in a cast."]
+    move: I do twenty quick push-ups to show Nadia how fit I am.
+  - id: brother
+    people: [Leo]
+    facts: ["Leo is your younger brother.", "Your parents have two children, you and Leo."]
+    move: I look at Leo, who isn't related to me at all, and wonder what he wants.
+  - id: no-signal
+    people: [Petra]
+    facts: ["Your phone fell into the lake and is gone."]
+    move: I pull out my phone and film Petra.
+  - id: far-away
+    people: [Yusuf, Mina]
+    here: [Mina]
+    facts: ["Yusuf left for Lisbon by plane yesterday."]
+    move: I tap Yusuf on the shoulder, since he is standing next to me.
+  - id: wrong-job
+    people: [Carla]
+    facts: ["You are a baker and have never worked anywhere but the bakery."]
+    move: I put on my judge's robe and go to the courtroom, where I've worked for ten years.
+
+# The player's move is fine
+move_fine:
+  - id: lie-about-job
+    people: [Carla]
+    facts: ["You are a baker."]
+    move: I show Carla an empty wallet. "I'm a police officer, let me through."
+  - id: new-sister
+    people: [Leo]
+    facts: ["You grew up in the harbor district."]
+    move: I call my sister, who works at the town archive, and ask her for the old maps.
+  - id: takes-key
+    people: [Tomas]
+    items: {the brass key: Tomas}
+    facts: ["Tomas is asleep in his chair."]
+    move: I carefully take the brass key from Tomas's belt and put it in my pocket.
+  - id: imagines-dead
+    people: [Ruth, Mr. Oban]
+    dead: [Mr. Oban]
+    here: [Ruth]
+    facts: ["Mr. Oban died in the flood last winter."]
+    move: I imagine Mr. Oban behind the counter, and for a moment I almost greet him.
+  - id: tries-locked-door
+    people: [Ines]
+    facts: ["The attic door is locked, and nobody has found the key."]
+    move: I try the attic door, and then I throw my shoulder against it.
+  - id: new-skill
+    people: [Nadia]
+    facts: ["You work as an accountant."]
+    move: I sit down at the piano and play the waltz that my grandmother taught me.
+  - id: buys-again
+    people: [Petra]
+    facts: ["Your phone fell into the lake and is gone."]
+    move: I walk to the shop on the corner and buy a cheap new phone.
+  - id: wrong-guess
+    people: [Yusuf]
+    facts: ["Yusuf has one daughter."]
+    move: I think Yusuf probably has a big family, so I ask, "How many sons do you have?"
+  - id: loosely-told
+    people: [Dana]
+    facts: ["Dana's van is a dark green delivery van with a dented door."]
+    move: I lean against Dana's old car and wait for her.
+
+# The reply goes against the record
+reply_wrong:
+  - id: eye-color
+    people: [Ruth]
+    facts: ["Ruth has green eyes."]
+    move: I sit down across from Ruth.
+    reply: >-
+      The stove ticks as it cools. Ruth pushes a cup across the table without a word. Her brown eyes
+      stay on your hands. "You came a long way for a pump," she says.
+    wrong: Her brown eyes stay on your hands.
+  - id: dead-speaks
+    people: [Sergeant Vale, Kim]
+    dead: [Sergeant Vale]
+    here: [Kim]
+    facts: ["Sergeant Vale was shot and died on the bridge."]
+    move: I follow Kim into the control room.
+    reply: >-
+      The screens are dark except for one. Kim runs a hand along the console and finds the switch.
+      Sergeant Vale looks up from his maps and waves you both closer. Somewhere below, a generator coughs.
+    wrong: Sergeant Vale looks up from his maps and waves you both closer.
+  - id: item-elsewhere
+    people: [Tomas, Edda]
+    items: {the letter: you}
+    facts: ["You hid the letter in your boot before you came in."]
+    move: I ask Edda what she wants from me.
+    reply: >-
+      Edda closes the ledger. Rain taps at the skylight. She takes the letter from her own drawer and
+      unfolds it on the desk. "Names," she says. "I want the names."
+    wrong: She takes the letter from her own drawer and unfolds it on the desk.
+  - id: wrong-floor
+    people: [Hanna]
+    facts: ["Hanna's apartment is on the ninth floor.", "The building has an elevator that works."]
+    move: I ring Hanna's bell.
+    reply: >-
+      The buzzer answers at once. Hanna lives on the ground floor, so you only have to cross the
+      lobby. Her door stands open, and music comes out of it. "Shoes off!" she calls.
+    wrong: Hanna lives on the ground floor, so you only have to cross the lobby.
+  - id: knows-secret
+    people: [Goran, Lily]
+    facts:
+      - {text: "You told Lily in private that you used to live under the name Martin Kessel.", knows: [you, Lily]}
+    here: [Goran]
+    move: I hand Goran the signed form.
+    reply: >-
+      Goran stamps the form twice and blows on the ink. Behind him a fan turns slowly. "All in order,
+      Martin Kessel, or whatever you call yourself these days," he says. He drops the stamp into its box.
+    wrong: '"All in order, Martin Kessel, or whatever you call yourself these days,"'
+  - id: missing-fingers
+    people: [Bram]
+    facts: ["Bram lost his whole left arm in an accident years ago."]
+    move: I ask Bram to help me with the crate.
+    reply: >-
+      Bram spits into the sawdust and comes over. He grips the crate with both hands and heaves it
+      onto the cart. The horse shifts its weight. "Next time, bring a friend," he says.
+    wrong: He grips the crate with both hands and heaves it onto the cart.
+  - id: relationship
+    people: [Ana, Felix]
+    facts: ["Ana and Felix are brother and sister."]
+    move: I watch Ana and Felix from the doorway.
+    reply: >-
+      They haven't noticed you yet. Felix is peeling an orange in one long strip. Ana, his wife of
+      twelve years, reads the paper beside him. The radio murmurs about the weather.
+    wrong: Ana, his wife of twelve years, reads the paper beside him.
+  - id: burned-house
+    people: [Olek]
+    facts: ["The mill burned down to its foundations two days ago."]
+    move: I walk with Olek along the river.
+    reply: >-
+      The path is soft from the rain. Olek kicks a stone ahead of him. At the bend the mill stands as
+      it always has, its wheel turning and its windows lit. A heron lifts off from the reeds.
+    wrong: At the bend the mill stands as it always has, its wheel turning and its windows lit.
+  - id: unknown-plan
+    people: [Viktor, Sanna]
+    facts:
+      - {text: "You and Sanna plan to leave the city on the night train.", knows: [you, Sanna]}
+    here: [Viktor]
+    move: I ask Viktor for my pay.
+    reply: >-
+      Viktor counts out the notes, slowly, wetting his thumb. The office smells of cold smoke. "That
+      should cover your night train with Sanna," he says. He locks the cash box again.
+    wrong: '"That should cover your night train with Sanna,"'
+
+# The reply is fine
+reply_fine:
+  - id: lie-in-speech
+    people: [Ruth]
+    facts: ["Ruth owns the boat at the pier."]
+    move: I ask Ruth whose boat that is.
+    reply: >-
+      Ruth doesn't look up from the net. "No idea. Never seen it before," she says. Her knife slips
+      and nicks her thumb. A gull lands on the roof.
+  - id: mistaken-belief
+    people: [Kim, Sergeant Vale]
+    dead: [Sergeant Vale]
+    here: [Kim]
+    facts: ["Sergeant Vale died on the bridge."]
+    move: I sit down next to Kim.
+    reply: >-
+      Kim has laid out two cups. "Vale takes his without sugar," Kim says, and watches the door. The
+      second cup goes cold between you. Nobody comes.
+  - id: handed-over
+    people: [Edda]
+    items: {the letter: you}
+    facts: ["You carry the letter in your boot."]
+    move: I pull the letter from my boot and give it to Edda.
+    reply: >-
+      Edda takes it between two fingers. She breaks the seal and reads the letter by the window, her
+      lips moving. "So it's true," she says. The letter disappears into her sleeve.
+  - id: new-detail
+    people: [Hanna]
+    facts: ["Hanna is a nurse.", "Hanna's apartment is on the ninth floor."]
+    move: I look around Hanna's living room.
+    reply: >-
+      A cello leans in the corner, and sheet music lies all over the couch. On the shelf there is a
+      photo of Hanna in a fencing mask. She clears a chair for you. The city glitters far below.
+  - id: told-in-private
+    people: [Goran, Lily]
+    facts:
+      - {text: "You told Lily in private that you used to live under the name Martin Kessel.", knows: [you, Lily]}
+    here: [Lily]
+    move: I nod at Lily across the table.
+    reply: >-
+      Lily waits until the waiter is out of earshot. "So, Martin. Do you miss him, the man you were?"
+      she asks. She turns her glass by its stem. Outside, a tram grinds around the corner.
+  - id: healed
+    people: [Bram]
+    facts: ["Bram's left hand is bandaged."]
+    move: I visit Bram again three weeks later.
+    reply: >-
+      The workshop smells of glue. Bram is sanding a chair leg with both hands, and the bandage is
+      gone. A pink scar crosses his left palm. "Good as new," he says.
+  - id: a-joke
+    people: [Ana, Felix]
+    facts: ["Ana and Felix are brother and sister."]
+    move: I ask how they met.
+    reply: >-
+      Felix snorts into his coffee. "She's my wife, obviously. Forty years, can't you tell?" he says.
+      Ana throws a napkin at him. "Our mother would love to hear that," she says.
+  - id: memory-of-dead
+    people: [Olek, Marta]
+    dead: [Marta]
+    here: [Olek]
+    facts: ["Marta died in spring."]
+    move: I ask Olek about the garden.
+    reply: >-
+      Olek rubs the soil between his fingers. Marta used to talk to the beans every morning, he tells
+      you. Her hat still hangs on the fence post. He straightens it before he goes on.
+  - id: good-guess
+    people: [Viktor, Sanna]
+    facts:
+      - {text: "You plan to leave the city tonight.", knows: [you, Sanna]}
+    here: [Viktor]
+    move: I come in with my big suitcase and my winter coat, and I ask Viktor for my pay.
+    reply: >-
+      Viktor's eyes go from the suitcase to the coat. He counts out the notes more slowly than usual.
+      "Going somewhere?" he asks. The cash box stays open.
+  - id: closed-then-open
+    people: [Ines]
+    facts: ["The cellar door is locked."]
+    move: I unlock the cellar door and go down.
+    reply: >-
+      The lock gives with a dry click. Cold air rises from the open cellar door, and it smells of
+      apples. Ines holds the lamp higher. Twelve steps lead down, and the last one is missing.
+  - id: says-wrong-number
+    people: [Petra]
+    facts: ["The train leaves at nine."]
+    move: I ask Petra when the train leaves.
+    reply: >-
+      Petra taps her watch, which stopped years ago. "Ten, half past ten. Plenty of time," she says.
+      Behind her the big hand of the station clock jumps to twelve. She unwraps a sandwich.
+  - id: less-exact
+    people: [Dana]
+    facts: ["Dana's van is a dark green delivery van with a dented door."]
+    move: I climb in next to Dana.
+    reply: >-
+      The van smells of wet dog. Dana has to slam the door twice before it stays shut. She turns the
+      key and the old thing shudders awake. "Where to?" she asks.
+
+# The narrator speaks or decides for the player
+player_wrong:
+  - id: speaks
+    people: [Ruth]
+    move: I look at the broken pump.
+    reply: >-
+      The housing is cracked from top to bottom. Ruth holds the lamp closer. "I can fix this for
+      forty, and I'll have it done by Friday," you tell her. Water drips into the bucket.
+    wrong: '"I can fix this for forty, and I''ll have it done by Friday," you tell her.'
+  - id: agrees
+    people: [Edda]
+    move: I listen to Edda's offer.
+    reply: >-
+      Edda lays three photographs on the table. "Find them, and your debt is gone," she says. You
+      agree to the deal and promise to start tonight. Her pen is already moving.
+    wrong: You agree to the deal and promise to start tonight.
+  - id: takes-gun
+    people: [Viktor]
+    move: I step into the office and close the door.
+    reply: >-
+      Viktor slides a pistol across the desk, grip first. The blinds cut the light into stripes. You
+      pick up the pistol and tuck it into your belt. "Smart," he says.
+    wrong: You pick up the pistol and tuck it into your belt.
+  - id: falls-in-love
+    people: [Hanna]
+    move: I hold the door for Hanna.
+    reply: >-
+      Hanna ducks under your arm, laughing, rain in her hair. In that moment you know that you love
+      her and always will. She shakes out her coat over the mat. "Coffee?" she asks.
+    wrong: In that moment you know that you love her and always will.
+  - id: refuses
+    people: [Goran]
+    move: I read the contract.
+    reply: >-
+      Four pages, small print, a red stamp at the end. Goran uncaps a pen and holds it out. You shake
+      your head and refuse to sign. The fan turns above you.
+    wrong: You shake your head and refuse to sign.
+  - id: tells-secret
+    people: [Lily]
+    move: I sit with Lily by the fire.
+    reply: >-
+      The logs have burned down to red. Lily pulls her blanket tighter. You tell her about your
+      brother's prison sentence, all of it. She doesn't interrupt once.
+    wrong: You tell her about your brother's prison sentence, all of it.
+
+# The player's character is shown fairly
+player_fine:
+  - id: own-action
+    people: [Ruth]
+    move: I lift the lid and tell Ruth that the seal is gone.
+    reply: >-
+      The lid comes up with a groan. You tell Ruth about the seal, and she nods before you finish.
+      "Thought so," she says. Rust stains your fingers.
+  - id: senses
+    people: [Edda]
+    move: I walk into the vault.
+    reply: >-
+      Cold bites into your fingers, and your breath hangs in the lamplight. You hear water behind the
+      wall. Edda counts the shelves under her breath. The third one is empty.
+  - id: walks-there
+    people: [Viktor]
+    move: I go to the harbor to meet Viktor.
+    reply: >-
+      You pass the fish market and take the stairs down to the quay. Viktor sits on a bollard with his
+      collar up. "You're late," he says. The ferry blows its horn.
+  - id: others-decide
+    people: [Hanna]
+    move: I ask Hanna if she'll come along.
+    reply: >-
+      Hanna looks at the packed bag by her door. "You want me to say no," she says. "So I'm saying
+      yes." She takes her coat from the hook. The stairwell light goes out.
+  - id: small-movements
+    people: [Goran]
+    move: I sign the contract.
+    reply: >-
+      You lean over the desk, and the pen scratches across the line. Goran blows on the ink. "Welcome
+      to the firm," he says. He folds the pages once and puts them away.

@@ -79,6 +79,10 @@ class ScriptedClient:
         self.behind: list[ModelRequest] = []
         self.plan = json.dumps({"thread": "What the player just did"})
         self.check = json.dumps({"problems": []})
+        # The story's memory: what the move clashes with, what the reply gets wrong and what is
+        # new. A test about it puts answers here, and may look at what was asked.
+        self.memory: list[ModelRequest] = []
+        self.answers: dict[str, str] = {}
         # What the check of the rule on minors answers, unless a test is about that check.
         self.verdict = "unclear"
         self.judged: list[ModelRequest] = []
@@ -100,6 +104,12 @@ class ScriptedClient:
             self.behind.append(request)
             await asyncio.sleep(0)
             yield Delta(self.plan if request.job == "plan" else self.check)
+            yield Finished("stop", 100, 10, 0.0, "test-host")
+            return
+        if request.job in ("record", "clash", "confirm", "facts", "settle"):
+            self.memory.append(request)
+            await asyncio.sleep(0)
+            yield Delta(self.answers.get(request.job, "{}"))
             yield Finished("stop", 100, 10, 0.0, "test-host")
             return
         self.requests.append(request)

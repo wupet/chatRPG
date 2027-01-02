@@ -3,7 +3,7 @@
 No type here has a field for a hidden fact, so nothing hidden can be sent by accident.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -19,9 +19,12 @@ from .settings import (
     built_in,
     offered_choices,
 )
+from .state.events import PassageOverruled
 from .story.file import Branch, Move, MoveKind, OocMessage, StoryFile, Turn
 from .turn.plan import ScenePlan
-from .turn.runner import Progress, TextAdded, TextSoFar, TurnSaved
+from .turn.remember import unrecorded
+from .turn.runner import Progress, TextAdded, TextDone, TextSoFar, TurnSaved
+from .view_memory import NameOnCard, names_view
 
 
 class Problem(BaseModel):
@@ -57,6 +60,8 @@ class TurnView(BaseModel):
     note: str
     reply: str
     repairs: list[RepairView]
+    overruled: list[str]
+    """Recorded facts that this reply goes against and that couldn't be worked into it."""
     flag: str | None
     """The player's note on a reply they flagged, which may be empty."""
 
@@ -77,6 +82,13 @@ class PlanView(BaseModel):
     open: list[str]
 
 
+class ClashView(BaseModel):
+    """What the player wrote, and what their character knows that rules it out."""
+
+    move: str
+    fact: str
+
+
 class MoveView(BaseModel):
     """A move with no saved reply yet. `problem` is empty while it is being written."""
 
@@ -89,6 +101,10 @@ class MoveView(BaseModel):
     """The turn being written again, if it isn't a new one."""
     partial: str
     problem: Problem | None
+    clashes: list[ClashView]
+    """Why it waits for the player, if that is the problem."""
+    asks_how: bool
+    """Whether the world is strict enough to ask how the clash fits."""
 
 
 class CoverView(BaseModel):
@@ -144,6 +160,10 @@ class StoryView(BaseModel):
     branches: list[BranchView]
     settings: StorySettings
     choices: list[ChoiceView]
+    names: list[NameOnCard]
+    """Names in the story that open a card."""
+    unrecorded: int
+    """Turns that the story's memory doesn't cover yet."""
 
 
 class StorySummary(BaseModel):
@@ -213,6 +233,10 @@ class ModelView(BaseModel):
     """Whether replies are planned before they are written."""
     check: bool
     """Whether replies are checked for speaking or deciding for the player."""
+    memory: bool
+    """Whether turns are recorded, and the record is given to the narrator."""
+    facts: bool
+    """Whether moves and replies are compared with the record."""
 
 
 class OptionsView(BaseModel):
@@ -274,6 +298,12 @@ class DeltaEvent(BaseModel):
     text: str
 
 
+class WrittenEvent(BaseModel):
+    """Every word is there, and the checks are still running."""
+
+    type: Literal["written"] = "written"
+
+
 class SavedEvent(BaseModel):
     type: Literal["saved"] = "saved"
     turn: TurnView
@@ -285,7 +315,8 @@ class StoppedEvent(BaseModel):
 
 
 type StreamEvent = Annotated[
-    SnapshotEvent | DeltaEvent | SavedEvent | StoppedEvent, Field(discriminator="type")
+    SnapshotEvent | DeltaEvent | WrittenEvent | SavedEvent | StoppedEvent,
+    Field(discriminator="type"),
 ]
 
 _RETRY = "Your move is saved. Try again, or change it first."
@@ -332,6 +363,10 @@ _PROBLEMS: dict[str, tuple[str, str]] = {
         "This couldn't be checked, so it wasn't written",
         "Some words in it need a quick check that everyone involved is an adult, and the check "
         "didn't work. Try again. It needs a real model, so the practice model can't do it.",
+    ),
+    "clash": (
+        "This goes against something you know",
+        "Nothing is written yet. Send the move anyway and it counts from now on, or change it.",
     ),
     "bad_answer": (
         "The model's answer couldn't be used",
@@ -408,7 +443,9 @@ def _parts(text: str) -> list[PartView]:
     ]
 
 
-def turn_view(turn: Turn, flag: str | None = None) -> TurnView:
+def turn_view(
+    turn: Turn, flag: str | None = None, overruled: Sequence[PassageOverruled] = ()
+) -> TurnView:
     written = turn.player_input or ""
     return TurnView(
         id=turn.node_id,
@@ -420,6 +457,7 @@ def turn_view(turn: Turn, flag: str | None = None) -> TurnView:
         note=turn.note,
         reply=turn.reply,
         repairs=[RepairView(before=one.before, after=one.after) for one in turn.repairs],
+        overruled=[one.instead for one in overruled if one.instead],
         flag=flag,
     )
 
@@ -449,6 +487,10 @@ def move_view(move: Move) -> MoveView:
         replaces=move.replaces,
         partial=move.partial_reply,
         problem=problem(move.problem or "internal") if unfinished else None,
+        clashes=[ClashView(move=one.move, fact=one.fact) for one in move.clashes]
+        if move.problem == "clash"
+        else [],
+        asks_how=any(one.hard for one in move.clashes),
     )
 
 
@@ -578,7 +620,10 @@ def story_view(
         model=model,
         started=info.created_at,
         spent_usd=spent_usd,
-        turns=[turn_view(turn, flags.get(turn.node_id)) for turn in turns],
+        turns=[
+            turn_view(turn, flags.get(turn.node_id), state.overruled.get(turn.node_id, ()))
+            for turn in turns
+        ],
         open_move=move_view(move) if move else None,
         head=current.head,
         undo=undo,
@@ -591,6 +636,8 @@ def story_view(
         ],
         settings=story.settings(),
         choices=[choice_view(one) for one in offered_choices(state.settings)],
+        names=names_view(state),
+        unrecorded=len(unrecorded(state, turns)),
     )
 
 
@@ -631,8 +678,6 @@ def world_details(pack: Pack, start_with: StorySettings) -> WorldDetailsView:
     settings: list[SettingView] = []
     if suggested.play_style:
         settings.append(SettingView(name="Play style", value=suggested.play_style.capitalize()))
-    if suggested.world_rules:
-        settings.append(SettingView(name="World rules", value=suggested.world_rules.capitalize()))
     if suggested.chance is not None:
         settings.append(SettingView(name="Chance", value="On" if suggested.chance else "Off"))
     return WorldDetailsView(
@@ -665,7 +710,7 @@ def world_view(pack: Pack) -> WorldView:
     )
 
 
-def model_view(profile: Profile, plan: bool, check: bool) -> ModelView:
+def model_view(profile: Profile, plan: bool, check: bool, memory: bool, facts: bool) -> ModelView:
     return ModelView(
         id=profile.id,
         label=profile.label,
@@ -673,17 +718,21 @@ def model_view(profile: Profile, plan: bool, check: bool) -> ModelView:
         needs_key=profile.client != "practice",
         plan=plan,
         check=check,
+        memory=memory,
+        facts=facts,
     )
 
 
 def stream_event(
     progress: Progress,
-) -> SnapshotEvent | DeltaEvent | SavedEvent | StoppedEvent:
+) -> SnapshotEvent | DeltaEvent | WrittenEvent | SavedEvent | StoppedEvent:
     match progress:
         case TextSoFar(text):
             return SnapshotEvent(text=text)
         case TextAdded(text):
             return DeltaEvent(text=text)
+        case TextDone():
+            return WrittenEvent()
         case TurnSaved(turn):
             return SavedEvent(turn=turn_view(turn))
         case _:

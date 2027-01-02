@@ -186,7 +186,7 @@ The check returns one of three answers: consistent, new, or contradicts. New det
 
 For a real contradiction:
 
-1. **If the AI caused it,** replace the passage on the page with a plain “revised” mark. The text has already streamed, so this can’t be invisible. The mark never says why, because that could hint at a secret.
+1. **If the AI caused it,** and two looks agree, replace the passage and show the words before and after. It never says why, because that could hint at a secret. If it isn't sure, the writing stays: a wrong fix is worse than a small slip.
 2. **If the player caused it,** apply world hardness: loose accepts and logs it, firm warns once and then obeys, hard shows the conflict and asks how to reconcile it, then obeys. An impossible action is different: it can simply fail in the story.
 3. **Either way, it can become plot.** The planner may offer an in-story reason: a lie, a false memory, an impostor.
 
@@ -262,7 +262,7 @@ Build two packs from the start: an isekai comedy with an overpowered hero, and a
 - **Why this sentence?** Click a passage to see the facts, beliefs and random draws the narrator was given. Hidden items appear as “1 hidden fact”. It shows what was in the prompt, not proof of what the model used.
 - **Replay as someone else.** Rewrites a past scene using only what another character perceived and believed. It’s saved as a side text and never changes the story. It can expose secrets, so it asks first when spoilers are off.
 - **Behind the curtain.** At the end of a story, or on request, shows the secrets, the dropped plans, what each character got wrong, and events the player never found.
-- **Panels.** A paragraph with every line in square brackets shows as a panel: a status window, a phone screen or a ship's console. The engine doesn't know which. Until checkpoint 3 a panel shows whatever the narrator wrote. From then on, any number the engine tracks must come from recorded state.
+- **Panels.** A paragraph with every line in square brackets shows as a panel: a status window, a phone screen or a ship's console. The engine doesn't know which. Any number in one that the engine tracks comes from recorded state.
 - **Character card import.** Reads SillyTavern cards and turns their text into starting facts and beliefs for review.
 
 ## Data model
@@ -275,7 +275,6 @@ Build two packs from the start: an isekai comedy with an overpowered hero, and a
 | `moves` | What the player did and how it was judged, kept apart from the reply so versions can share it |
 | `rolls` | Difficulty odds, story adjustment and reason, stakes, number drawn or skipped, result |
 | `events` | Every change, tied to a node |
-| `perceptions` | Which character saw or heard which part of a turn |
 | `branches` | Name, current turn and furthest turn |
 | `ooc_messages` | The out-of-character chat |
 
@@ -325,11 +324,11 @@ Long-term memory search arrives with milestone 3, once stories are long enough t
 
 ## Agreed for later
 
-None of this is built yet, and none of it belongs to the checkpoint that comes next.
+Two parts are built, and say so. None of the rest belongs to the checkpoint that comes next.
 
 **Session zero** can also help write the character, world facts, tags and notes, not only settings.
 
-**What the player claims** (checkpoint 3). Item approval is no longer separate. One rule covers anything the player claims to have, know, be able to do or be connected to, judged against the character, the world and the notes.
+**What the player claims** (built in checkpoint 3a, with story mode's behavior). Item approval is no longer separate. One rule covers anything the player claims to have, know, be able to do or be connected to, judged against the character, the world and the notes.
 
 | The claim is | What happens |
 | --- | --- |
@@ -341,7 +340,7 @@ None of this is built yet, and none of it belongs to the checkpoint that comes n
 - Until modes arrive in checkpoint 4, story mode's behavior applies.
 - A conflict with a hidden fact is never revealed.
 
-**Ages as facts** (checkpoint 3). They are recorded, and the rule on minors uses them.
+**Ages as facts** (built in checkpoint 3a). They are recorded, and the rule on minors uses them. Any sign of under 18 counts, also one that is only said. A later claim to be older doesn't clear it.
 
 **Story threads** (unscheduled). Track the open questions, promises, threats and goals a reader would expect to matter. Color isn't a thread.
 
@@ -356,7 +355,7 @@ None of this is built yet, and none of it belongs to the checkpoint that comes n
 
 **Scene cues.** After a reply, the AI may choose a mood, a background sound, a one-off sound, and whether the moment deserves an image. It picks from fixed lists, and code does the rest. Cues use only what the player can already see, so they never hint at a secret. Each type can be turned off.
 
-- **Mood colors:** checkpoint 3, as part of the extractor's call. Text must stay readable against its background, and reduced-motion settings are respected. A mood may change only the story colors in `web/src/tokens.css`.
+- **Mood colors:** checkpoint 3b, as part of the extractor's call. Text must stay readable against its background, and reduced-motion settings are respected. A mood may change only the story colors in `web/src/tokens.css`.
 - **Sound:** goal 2 or later. A library with clear reuse licenses, volume and mute controls, and off by default.
 - **Images:** later. First a "Generate image" button with an optional request, then automatic images with a spending cap and consistent character looks.
 

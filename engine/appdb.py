@@ -76,6 +76,10 @@ MIGRATIONS = [
         PRIMARY KEY (story_id, turn_id)
     ) STRICT;
     """,
+    # How long the checks took after the last word.
+    """
+    ALTER TABLE timings ADD COLUMN checks_ms INTEGER;
+    """,
 ]
 
 
@@ -200,11 +204,12 @@ class AppDb:
         first_word_ms: int | None,
         total_ms: int,
         instructions: str,
+        checks_ms: int | None = None,
     ) -> None:
         self._db.execute(
             "INSERT INTO timings (created_at, story_id, move_id, model, server_first_word_ms, "
-            "total_ms, instructions) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (_now(), story_id, move_id, model, first_word_ms, total_ms, instructions),
+            "total_ms, instructions, checks_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (_now(), story_id, move_id, model, first_word_ms, total_ms, instructions, checks_ms),
         )
 
     def set_page_timing(self, story_id: str, move_id: int, first_word_ms: int) -> None:

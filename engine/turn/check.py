@@ -6,7 +6,7 @@ change that would touch what somebody else says or does. A wrong repair is worse
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from string import Template
 from typing import Annotated
 
@@ -77,8 +77,20 @@ def says_without_words(move: str) -> bool:
 
 
 # "You" as the one who acts, and not as the one something is done to.
+_NEXT_TO_YOU = (
+    *("of", "to", "at", "for", "from", "with", "without", "on", "by", "near", "beside", "behind"),
+    *("before", "around", "above", "below", "under", "over", "past", "toward", "towards", "in"),
+    *("against", "between", "through", "into", "onto", "after", "like", "about", "opposite"),
+)
+_NOT_A_PLACE = "".join(rf"(?<!\b{one} )" for one in _NEXT_TO_YOU)
+_OPENING = (
+    r"(?:in|at|for|on|after|before|without|with|by|this|still|now|somehow|suddenly|finally|\w+ly)"
+)
 _YOU_ACT = re.compile(
-    r"(?:^|[.!?;:,\u2014\u2013-]\s*|\b(?:and|but|then|so|or)\s+)you\b", re.IGNORECASE
+    r"(?:^|[.!?;:,\u2014\u2013-]\s*|\b(?:and|but|then|so|or)\s+)you\b"
+    # "In that moment you know", but not "In front of you stands".
+    rf"|^{_OPENING}\b(?:\s+[\w\u2019'-]+){{0,5}}?\s+{_NOT_A_PLACE}you\b",
+    re.IGNORECASE,
 )
 
 
@@ -90,15 +102,32 @@ def _within(words: Sequence[str], text: Sequence[str]) -> bool:
     return f" {' '.join(words)} " in f" {' '.join(text)} "
 
 
+def _outside_speech(reply: str) -> Iterator[re.Match[str]]:
+    """Somebody else may say "before you ask", and that gives the player no line."""
+    spoken = [one.span() for one in re.finditer(_LINE, reply)]
+    at = 0
+    while match := _SPOKEN.search(reply, at):
+        inside = any(start < match.start() < end for start, end in spoken)
+        at = match.start() + 1 if inside else match.end()
+        if not inside:
+            yield match
+
+
 def lines_for_the_player(reply: str, written: str) -> list[str]:
     """Spoken lines given to "you" whose words aren't in what the player wrote."""
     mine = _words(written)
     found: list[str] = []
-    for match in _SPOKEN.finditer(reply):
+    for match in _outside_speech(reply):
         said = " ".join(re.findall(_LINE, match.group()))
         if _words(said) and not _within(_words(said), mine):
             found.append(match.group().strip())
     return found
+
+
+def _in_speech(place: str, text: str) -> bool:
+    """Whether these words are part of what somebody says. "You" is the one they talk to there."""
+    at, end = text.index(place), text.index(place) + len(place)
+    return any(one.start() < at and end < one.end() for one in re.finditer(_LINE, text))
 
 
 def _is_the_players(place: str, instead: str) -> bool:
@@ -145,7 +174,7 @@ def repair(reply: str, found: Findings, move: Move) -> tuple[str, list[Repair]]:
     for one in found.problems[:MOST_REPAIRS]:
         covered = one.move_says.strip(" .\"'").lower() not in ("", "nothing", "none")
         place = None if covered else _find(one.quote, text)
-        if place and _is_the_players(place, one.instead):
+        if place and not _in_speech(place, text) and _is_the_players(place, one.instead):
             change(place, one.instead)
     if not says_without_words(move.raw_input):
         for line in lines_for_the_player(text, move.raw_input):

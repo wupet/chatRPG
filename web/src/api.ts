@@ -23,6 +23,10 @@ export type Part = Schemas["PartView"];
 export type Aside = Schemas["AsideView"];
 export type Repair = Schemas["RepairView"];
 export type Plan = Schemas["PlanView"];
+export type Memory = Schemas["MemoryView"];
+export type Card = Schemas["CardView"];
+export type Fact = Schemas["FactView"];
+export type Unknown = Schemas["UnknownView"];
 export type StreamEvent = Schemas["StreamEvent"];
 
 /** An error whose message is ready to show. */
@@ -128,6 +132,10 @@ export const api = {
       earlier,
     }),
   plan: (id: string, turnId: number) => call<Plan>("GET", `${story(id)}/turns/${turnId}/plan`),
+  memory: (id: string) => call<Memory>("GET", `${story(id)}/memory`),
+  unknown: (id: string) => call<Unknown[]>("GET", `${story(id)}/memory/unknown`),
+  recordSoFar: (id: string, head: number) =>
+    call<Story>("POST", `${story(id)}/memory/record`, { expected_turn: head }),
   lookUp: (id: string, turnId: number, words: string) =>
     call<{ text: string }>("POST", `${story(id)}/lookup`, {
       turn_id: turnId,
@@ -141,6 +149,8 @@ export const api = {
       expected_turn: head,
     }),
   retry: (id: string, moveId: number) => call<Move>("POST", `${move(id, moveId)}/retry`),
+  sendAnyway: (id: string, moveId: number, how: string) =>
+    call<Move>("POST", `${move(id, moveId)}/anyway`, { how }),
   stop: (id: string, moveId: number) => call<void>("POST", `${move(id, moveId)}/stop`),
   discard: (id: string, moveId: number) => call<void>("DELETE", move(id, moveId)),
   flag: (id: string, turnId: number, note: string) =>

@@ -163,7 +163,7 @@ test("typed text is written out more fully, and comes back in one click", async 
 test("a line that speaks for the player is taken out, and it says so", async ({ page }) => {
   await start(page);
   await send(page, "I wait. [speak]");
-  await page.getByText("1 line changed").click();
+  await page.getByText("1 line put right").click();
   await expect(page.locator(".behind del")).toHaveText('"Fine, I agree," you say.');
   await expect(page.locator(".turn .reply").last()).not.toContainText("I agree");
 });
@@ -277,8 +277,8 @@ test("the plan shows only with spoilers on", { tag: "@settings" }, async ({ page
   await expect(page.getByText("Plan behind this reply")).toHaveCount(0);
   const story = page.url();
   await page.goto("/#/settings");
-  await page.getByLabel(/^Show the plan behind each reply/).check();
-  await page.getByText("Planning and checking replies").click();
+  await page.getByLabel(/^Show what my character doesn’t know/).check();
+  await page.getByText("Planning, checking and remembering").click();
   const planned = page.getByLabel(/^Plan replies by Practice/);
   await expect(planned).not.toBeChecked(); // off unless somebody wants it
   await planned.check();
@@ -289,8 +289,8 @@ test("the plan shows only with spoilers on", { tag: "@settings" }, async ({ page
   await page.getByText("Plan behind this reply").last().click();
   await expect(page.getByText("Finding out who is behind the door")).toBeVisible();
   await page.goto("/#/settings");
-  await page.getByLabel(/^Show the plan behind each reply/).uncheck();
-  await page.getByText("Planning and checking replies").click();
+  await page.getByLabel(/^Show what my character doesn’t know/).uncheck();
+  await page.getByText("Planning, checking and remembering").click();
   await planned.uncheck();
 });
 

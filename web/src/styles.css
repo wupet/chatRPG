@@ -1415,3 +1415,40 @@ input:is([type="range"], [type="radio"], [type="checkbox"]) {
     animation: none;
   }
 }
+
+/* What the story remembers */
+.name {
+  cursor: pointer;
+  text-decoration: underline dotted transparent;
+  text-underline-offset: 0.2em;
+}
+.name:is(:hover, :focus-visible) {
+  text-decoration-color: currentColor;
+}
+.memory {
+  display: grid;
+  gap: 1.25rem;
+}
+.memory h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+.memory :is(.facts, .card-names),
+.clashes {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clashes {
+  margin-bottom: 0.75rem;
+}
+.queued {
+  flex-wrap: nowrap;
+}
+.queued .meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

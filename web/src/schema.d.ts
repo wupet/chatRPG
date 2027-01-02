@@ -401,6 +401,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stories/{story_id}/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Memory */
+        get: operations["read_memory_api_stories__story_id__memory_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/memory/unknown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Unknown */
+        get: operations["read_unknown_api_stories__story_id__memory_unknown_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/memory/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record So Far
+         * @description Read the turns that were never recorded. What is found goes in as one step.
+         */
+        post: operations["record_so_far_api_stories__story_id__memory_record_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stories/{story_id}/moves/{move_id}/anyway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Anyway */
+        post: operations["send_anyway_api_stories__story_id__moves__move_id__anyway_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stories/{story_id}/moves/{move_id}/retry": {
         parameters: {
             query?: never;
@@ -540,6 +611,17 @@ export interface components {
              */
             note: string;
         };
+        /**
+         * Anyway
+         * @description Send a move in spite of a clash, and say how it fits, if the player wants to.
+         */
+        Anyway: {
+            /**
+             * How
+             * @default
+             */
+            how: string;
+        };
         /** AsideView */
         AsideView: {
             /** Id */
@@ -576,6 +658,27 @@ export interface components {
             /** Splits After */
             splits_after: number | null;
         };
+        CardKind: ("person" | "place" | "item") | "you";
+        /** CardView */
+        CardView: {
+            /** Id */
+            id: string;
+            kind: components["schemas"]["CardKind"];
+            /** Name */
+            name: string;
+            /** Here */
+            here: boolean;
+            /** First Met */
+            first_met: number | null;
+            /** Last Met */
+            last_met: number | null;
+            /** Between You */
+            between_you: components["schemas"]["FactView"][];
+            /** Facts */
+            facts: components["schemas"]["FactView"][];
+            /** Says */
+            says: components["schemas"]["FactView"][];
+        };
         /** ChangeView */
         ChangeView: {
             /** Name */
@@ -602,6 +705,16 @@ export interface components {
             about: string;
             /** Options */
             options: components["schemas"]["OptionView"][];
+        };
+        /**
+         * ClashView
+         * @description What the player wrote, and what their character knows that rules it out.
+         */
+        ClashView: {
+            /** Move */
+            move: string;
+            /** Fact */
+            fact: string;
         };
         /**
          * CoverView
@@ -655,12 +768,27 @@ export interface components {
             /** Drafts */
             drafts: string[];
         };
+        /** FactView */
+        FactView: {
+            /** Text */
+            text: string;
+            /** Turn */
+            turn: number;
+            /** Turn Id */
+            turn_id: number;
+            /** Words */
+            words: string;
+        };
         /** HelperChange */
         HelperChange: {
             /** Plan */
             plan?: boolean | null;
             /** Check */
             check?: boolean | null;
+            /** Memory */
+            memory?: boolean | null;
+            /** Facts */
+            facts?: boolean | null;
         };
         /** JobView */
         JobView: {
@@ -696,6 +824,23 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** MemoryView */
+        MemoryView: {
+            /** Place */
+            place: string;
+            /** Cards */
+            cards: components["schemas"]["CardView"][];
+            /** Facts */
+            facts: components["schemas"]["FactView"][];
+            /** Left Out */
+            left_out: number;
+            /** Unrecorded */
+            unrecorded: number;
+            /** Record Cost Usd */
+            record_cost_usd: number | null;
+            /** Record Seconds */
+            record_seconds: number;
+        };
         /** ModelView */
         ModelView: {
             /** Id */
@@ -710,6 +855,10 @@ export interface components {
             plan: boolean;
             /** Check */
             check: boolean;
+            /** Memory */
+            memory: boolean;
+            /** Facts */
+            facts: boolean;
         };
         MoveText: string;
         /**
@@ -735,6 +884,17 @@ export interface components {
             /** Partial */
             partial: string;
             problem: components["schemas"]["Problem"] | null;
+            /** Clashes */
+            clashes: components["schemas"]["ClashView"][];
+            /** Asks How */
+            asks_how: boolean;
+        };
+        /** NameOnCard */
+        NameOnCard: {
+            /** Name */
+            name: string;
+            /** Card */
+            card: string;
         };
         /** NameView */
         NameView: {
@@ -1041,6 +1201,11 @@ export interface components {
              */
             inner_voice: string;
             /**
+             * World Rules
+             * @default firm
+             */
+            world_rules: string;
+            /**
              * @default {
              *       "name": "",
              *       "about": "",
@@ -1119,8 +1284,12 @@ export interface components {
             settings: components["schemas"]["StorySettings"];
             /** Choices */
             choices: components["schemas"]["ChoiceView"][];
+            /** Names */
+            names: components["schemas"]["NameOnCard"][];
+            /** Unrecorded */
+            unrecorded: number;
         };
-        StreamEvent: components["schemas"]["SnapshotEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["SavedEvent"] | components["schemas"]["StoppedEvent"];
+        StreamEvent: components["schemas"]["SnapshotEvent"] | components["schemas"]["DeltaEvent"] | components["schemas"]["WrittenEvent"] | components["schemas"]["SavedEvent"] | components["schemas"]["StoppedEvent"];
         /**
          * StreamEventBody
          * @description One message of the reply stream.
@@ -1149,8 +1318,20 @@ export interface components {
             reply: string;
             /** Repairs */
             repairs: components["schemas"]["RepairView"][];
+            /** Overruled */
+            overruled: string[];
             /** Flag */
             flag: string | null;
+        };
+        /**
+         * UnknownView
+         * @description Something true that the player's character doesn't know. Only with spoilers on.
+         */
+        UnknownView: {
+            /** Text */
+            text: string;
+            /** Known By */
+            known_by: string[];
         };
         /** Words */
         Words: {
@@ -1203,6 +1384,17 @@ export interface components {
             /** Tags */
             tags: string[];
             cover: components["schemas"]["CoverView"];
+        };
+        /**
+         * WrittenEvent
+         * @description Every word is there, and the checks are still running.
+         */
+        WrittenEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "written";
         };
     };
     responses: never;
@@ -2153,6 +2345,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_memory_api_stories__story_id__memory_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_unknown_api_stories__story_id__memory_unknown_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnknownView"][];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    record_so_far_api_stories__story_id__memory_record_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Step"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryView"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    send_anyway_api_stories__story_id__moves__move_id__anyway_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                story_id: string;
+                move_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Anyway"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveView"];
                 };
             };
             /** @description Client Error */

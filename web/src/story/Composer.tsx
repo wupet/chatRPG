@@ -11,6 +11,11 @@ interface Props {
   /** Text to put back in the box, such as a move being changed. */
   restored: { text: string } | null;
   writing: boolean;
+  /** Every word of the reply is there. A move sent now waits until the reply is saved. */
+  written: boolean;
+  /** The move that is waiting. */
+  queued: string | null;
+  onUnqueue: () => void;
   /** Something else has to be settled before a new move, and this says what. */
   waitingFor: string | null;
   /** Another change, such as an undo, is on its way. A move sent now would miss it. */
@@ -34,6 +39,7 @@ const touch = () => window.matchMedia("(pointer: coarse)").matches;
 
 export function Composer(props: Props) {
   const { storyId, restored, writing, waitingFor, busy, onSend, onStop, children } = props;
+  const { written, queued, onUnqueue } = props;
   const [text, setText] = useState(() => readDraft(storyId));
   const [lastRestored, setLastRestored] = useState(restored);
   const [sending, setSending] = useState(false);
@@ -78,7 +84,8 @@ export function Composer(props: Props) {
     if (!touch()) box.current?.focus({ preventScroll: true });
   }, [restored]);
 
-  const ready = text.trim() !== "" && !writing && !waitingFor && !busy && !sending && !helping;
+  const open = !writing || (written && queued === null);
+  const ready = text.trim() !== "" && open && !waitingFor && !busy && !sending && !helping;
 
   async function send() {
     if (!ready) return;
@@ -148,6 +155,14 @@ export function Composer(props: Props) {
           </button>
         </Notice>
       )}
+      {queued !== null && (
+        <div className="helped queued" role="status">
+          <span className="meta">Sent as soon as this reply is finished: {queued}</span>
+          <button type="button" className="link" onClick={onUnqueue}>
+            Take it back
+          </button>
+        </div>
+      )}
       {(helping || helped) && (
         <div className="helped" role="status">
           {helping ? (
@@ -211,7 +226,7 @@ export function Composer(props: Props) {
             </span>
           </button>
         )}
-        {writing ? (
+        {writing && !(written && queued === null && text.trim()) ? (
           <IconButton
             key="stop"
             icon="stop"

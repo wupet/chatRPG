@@ -10,6 +10,14 @@ import { INTERFACE, setPreferences, TEXT, usePreferences } from "../ui/preferenc
 import { Range } from "../ui/Range";
 import { Loading, Page, TryAgain } from "./Page";
 
+/** What can be turned on or off for each model, as screen readers say it. */
+const STEPS = {
+  plan: "Plan replies by",
+  check: "Check replies by",
+  memory: "Remember turns by",
+  facts: "Check the facts for",
+};
+
 export function SettingsPage() {
   const look = usePreferences();
   const { settings, problem, reload, change } = useShelf();
@@ -81,19 +89,23 @@ export function SettingsPage() {
                 onChange={(event) => void save({ spoilers: event.target.checked })}
               />
               <span>
-                <strong>Show the plan behind each reply</strong>
-                <span>It says what each person wants, so it can give things away.</span>
+                <strong>Show what my character doesn’t know</strong>
+                <span>
+                  This is the plan behind each reply, and what the story has recorded that your
+                  character hasn’t found out.
+                </span>
               </span>
             </label>
           </section>
           <section aria-labelledby="advanced">
             <h2 id="advanced">Advanced</h2>
             <details>
-              <summary>Planning and checking replies</summary>
+              <summary>Planning, checking and remembering</summary>
               <p className="meta">
                 The check fixes lines that speak or decide for you, after the reply is written. A plan
                 is made before it, and makes you wait a few seconds longer. In our comparison, replies
-                without a plan were better, so it starts turned off. Both cost a little.
+                without a plan were better, so it starts turned off. Memory records what each turn shows,
+                and the fact check compares your moves and the replies with it. Each costs a little.
               </p>
               <table className="helpers">
                 <thead>
@@ -101,21 +113,19 @@ export function SettingsPage() {
                     <th scope="col">Model</th>
                     <th scope="col">Plan</th>
                     <th scope="col">Check</th>
+                    <th scope="col">Memory</th>
+                    <th scope="col">Fact check</th>
                   </tr>
                 </thead>
                 <tbody>
                   {settings.models.map((model) => (
                     <tr key={model.id}>
                       <th scope="row">{model.label}</th>
-                      {(["plan", "check"] as const).map((step) => (
+                      {(Object.keys(STEPS) as (keyof typeof STEPS)[]).map((step) => (
                         <td key={step}>
                           <input
                             type="checkbox"
-                            aria-label={
-                              step === "plan"
-                                ? `Plan replies by ${model.label}`
-                                : `Check replies by ${model.label}`
-                            }
+                            aria-label={`${STEPS[step]} ${model.label}`}
                             checked={model[step]}
                             onChange={(event) =>
                               void save({ helpers: { [model.id]: { [step]: event.target.checked } } })
@@ -132,7 +142,7 @@ export function SettingsPage() {
               <summary>Models for the other jobs</summary>
               <p className="meta">
                 Each one uses the chat’s own model unless you choose another here. For slow models,
-                planning and checking use a faster one.
+                everything around the reply uses a faster one.
               </p>
               {settings.jobs.map((job) => (
                 <div className="setting" key={job.id}>

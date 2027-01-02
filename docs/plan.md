@@ -1,6 +1,6 @@
 # Goal 1 plan
 
-December 30, 2026 · Status: approved. Checkpoints 1, 1b and 2 are merged. Checkpoint 2b (writing) has an open pull request.
+December 30, 2026 · Status: approved. Checkpoints 1 to 2b are merged. Checkpoint 3a (the story's memory) has an open pull request.
 
 This plan covers goal 1 only. [Section 10](#10-what-changed-in-the-design) lists what changed in the design, and `decisions.md` records each decision with its reason.
 
@@ -160,6 +160,12 @@ The goal 1 check "regenerating 3 times creates no extra facts" is therefore test
 - Branches kept automatically after an undo are listed separately, so they don't bury the ones you made.
 
 ## 5. One turn
+
+**As built in checkpoint 3a** (decisions 84 to 96), where this section says otherwise:
+
+- The move is compared with the record beside the narrator, not before it. There is no referee yet; odds come in checkpoint 4.
+- After the reply, three calls run at once: the check for speaking for the player, the comparison with the record, and the recording. Only if something was found, a fourth decides what to change.
+- Who heard what is saved as events. A late recording also goes in as events that name their turn.
 
 | # | Step | Who | Notes |
 | --- | --- | --- | --- |
@@ -372,7 +378,8 @@ Every request sends `data_collection: "deny"`, `zdr: true` and `require_paramete
 | 1b. Design pass | Worlds, world details, My chats, chat and Settings pages; model per chat; rename and delete; text and interface size; generated covers; panels; the isekai world | None |
 | 2. Story controls | Parser, undo, redo, branches, edit, continue, regenerate with a note, versions, drafts, out-of-character chat, model per job | Markup; undo and branches at tree level |
 | 2b. Writing pass | Scene plan, plainer style, character profile, inner voice, "help me write", a check for speaking for the player, blind comparison page, writing grader, flags | None |
-| 3. World state | Character cards, both worlds' secrets, events for facts and claims, referee's check of player claims, ages as facts, extractor, checker, repairs, overruled text, "Check again", hardness, reveal step, state panel, both worlds, small planted-error set on all three models | Branches; undo; rejected replies; new is not wrong; secrets; any genre |
+| 3a. Memory | Events for facts and claims, who knows what, the check of player claims, ages as facts, recording, checks, repairs, overruled text, "Check again", world rules, memory panel, character cards, planted-error set on all three models | Branches; undo; rejected replies; new is not wrong; any genre |
+| 3b. Secrets | Both worlds' secrets, reveal step, mood colors | Secrets |
 | 4. Chance and setup | Odds, shifts, skipped draws and softened stakes, reroll, presets, settings page, session zero | Odds come first |
 | 5. Story tests | Story-test command, larger planted-error set, real-model results, final report | State is respected |
 

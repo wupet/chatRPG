@@ -47,7 +47,12 @@ class Gateway:
         older, recent = messages[:-3], "\n\n".join(messages[-3:])
         for passage, rest in ((first, ()), (recent, (first, *older))):
             await self.allow(
-                passage, request.profile, story_id=story_id, move_id=move_id, rest=rest
+                passage,
+                request.profile,
+                story_id=story_id,
+                move_id=move_id,
+                rest=rest,
+                ages=request.ages,
             )
         rest = (first, *older)
 
@@ -55,7 +60,7 @@ class Gateway:
             if never_allowed(written):
                 return True
             known = self._allowed.get(story_id, frozenset())
-            return guard.case(f"{recent}\n\n{written}", rest, known) is not None
+            return guard.case(f"{recent}\n\n{written}", rest, known, request.ages) is not None
 
         async def vet(written: str) -> None:
             await self.allow(
@@ -64,6 +69,7 @@ class Gateway:
                 story_id=story_id,
                 move_id=move_id,
                 rest=rest,
+                ages=request.ages,
             )
 
         items = self._call(request, story_id=story_id, move_id=move_id, suspect=suspect, vet=vet)
@@ -79,12 +85,13 @@ class Gateway:
         story_id: str,
         move_id: int = 0,
         rest: Sequence[str] = (),
+        ages: str = "",
     ) -> None:
         """Raise an error unless a passage keeps to the rule on minors. Unsure is a no."""
         if never_allowed(passage):
             raise ModelError("fixed_rule", billed=False)
         known = self._allowed.get(story_id, frozenset())
-        case = guard.case(passage, rest, known)
+        case = guard.case(passage, rest, known, ages)
         if case is None:
             return
         answer = ""

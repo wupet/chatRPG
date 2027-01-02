@@ -1,0 +1,14 @@
+$ uv run pytest -v -p no:cacheprovider tests/api/test_proofs.py tests/rules/test_rules.py -k genre
+commit checkpoint-1-80-gb3e1670-dirty, 2027-01-01T10:11:17+00:00, exit code 0
+
+============================= test session starts =============================
+platform win32 -- Python 3.13.5, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\code\chatRPG
+configfile: pyproject.toml
+plugins: anyio-4.17.0, hypothesis-6.179.0, platformdirs-4.16.0, xdist-3.9.0
+collected 13 items / 10 deselected / 3 selected
+
+tests\api\test_proofs.py ..                                              [ 66%]
+tests\rules\test_rules.py .                                              [100%]
+
+====================== 3 passed, 10 deselected in 0.51s =======================

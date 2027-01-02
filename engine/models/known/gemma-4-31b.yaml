@@ -7,11 +7,13 @@ model: google/gemma-4-31b-it
 host: deepinfra/fp8
 ceiling_in: 0.30
 ceiling_out: 0.60
+price_in: 0.2
+price_out: 0.4
 max_output: 1800
 reasoning: { enabled: false }
 json_mode: true
 steady: { temperature: 0 }
-steps: [check]
+steps: [check, memory, facts]
 # It opened many replies by telling the player's move again, with the universal instructions too:
 # 0.56 times a reply in 9 replies to detailed moves, and 0.11 times with this line (December 31,
 # 2026). The other two hardly did it by then, so they don't get the line.

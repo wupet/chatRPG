@@ -1,8 +1,8 @@
 """The jobs beside the story: help with writing a move, word lookup, and the chat about the story.
 
 None of them writes to the story. They get what the player has already seen and nothing else, so
-they have nothing to give away: no recorded facts, no notes on how to play the characters, and no
-scene plans.
+they have nothing to give away: no facts that the player's character doesn't know, no notes on how
+to play the characters, and no scene plans.
 """
 
 import json
@@ -18,9 +18,13 @@ from ..models.adapter import Message, ModelRequest
 from ..models.profiles import Profile
 from ..paths import PROMPTS
 from ..settings import Choice, Label, Notes, Short, StorySettings, built_in
+from ..state.memory import Line
+from ..state.replay import State
 from ..story.file import OocMessage, Turn
 from .check import says_without_words
+from .correct import MemoryChange
 from .narrate import story_so_far
+from .recall import numbered
 
 STORY_CHARACTERS = 24_000
 PASSAGE_CHARACTERS = 6_000
@@ -48,6 +52,8 @@ class Change(BaseModel):
     add_tags: list[Short] = []
     remove_tags: list[str] = []
     choices: dict[str, str] = {}
+    memory: list[MemoryChange] = []
+    """Corrections of what is recorded. They aren't settings, so `apply` leaves them alone."""
 
     def apply(
         self, settings: StorySettings, offered: tuple[Choice, ...], known: Sequence[Label]
@@ -158,6 +164,8 @@ def aside_request(
     offered: tuple[Choice, ...],
     before: Sequence[OocMessage],
     question: str,
+    state: State,
+    recorded: Sequence[Line],
 ) -> ModelRequest:
     def options(choice: Choice, now: str) -> str:
         listed = "; ".join(f'"{one.id}" ({one.name})' for one in choice.options)
@@ -175,6 +183,7 @@ def aside_request(
         settings="\n".join(lines),
         genre=", ".join(label.name for label in labels) or "none chosen",
         keys=", ".join(Change.model_fields),
+        recorded=numbered(state, recorded),
     )
     messages = [
         Message("system", system),

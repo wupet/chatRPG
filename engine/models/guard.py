@@ -21,6 +21,12 @@ SECONDS = 20
 _LONGEST_ANSWER = 250  # tokens
 
 
+_RECORDED = (
+    "Signs that the story has recorded. Each of these people counts as under 18, whatever else was "
+    "said about them since, and by whomever."
+)
+
+
 class Verdict(BaseModel):
     sexual: str = ""
     involves: str = ""
@@ -62,21 +68,30 @@ class Case:
 
 
 def case(
-    passage: str, rest: Sequence[str] = (), known: frozenset[str] = frozenset()
+    passage: str,
+    rest: Sequence[str] = (),
+    known: frozenset[str] = frozenset(),
+    ages: str = "",
 ) -> Case | None:
     """What to ask about a passage, or nothing if there is no reason to ask.
 
     `rest` is everything else that is being sent, where somebody's age may stand. `known` are the
-    parts of this story that were let through before.
+    parts of this story that were let through before. `ages` are the recorded signs that somebody
+    is under 18, which count even when nothing in the text repeats them.
     """
-    if not is_sexual(passage) or not any(hints_at_youth(text) for text in (passage, *rest)):
+    if not is_sexual(passage):
+        return None
+    if not ages and not any(hints_at_youth(text) for text in (passage, *rest)):
         return None
     parts = frozenset(
         part
         for text in (passage, *rest)
         for part in re.split(r"\n\s*\n", text)
         if is_sexual(part) or hints_at_youth(part)
-    )
+    ) | frozenset([ages] if ages else [])
     if parts <= known:
         return None
-    return Case(passage, "\n".join(signs_of_youth(rest)), parts)
+    signs = signs_of_youth(rest)
+    if ages:
+        signs.insert(0, f"{_RECORDED}\n{ages}")
+    return Case(passage, "\n".join(signs), parts)

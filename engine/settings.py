@@ -39,7 +39,7 @@ class Option(_Strict):
     id: str
     name: str
     about: str = ""
-    narrator: str
+    narrator: str = ""
 
 
 class Choice(_Strict):
@@ -120,6 +120,8 @@ class StorySettings(_Strict):
     length: Annotated[str, _known("length")] = "natural"
     description: Annotated[str, _known("description")] = "balanced"
     inner_voice: Annotated[str, _known("inner_voice")] = "light"
+    # How strictly the record holds against the player's own moves.
+    world_rules: Annotated[str, _known("world_rules")] = "firm"
     character: PlayerCharacter = PlayerCharacter()
     # Notes for the storyteller. They start as the author's, and the player can change them.
     guidance: Notes = ""
