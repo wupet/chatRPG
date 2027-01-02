@@ -277,7 +277,7 @@ def test_beside_the_story_refusals_are_named_too(chat: Chat, paid: ScriptedClien
     assert chat.client.get(f"{chat.url}/asides").json() == []
 
 
-@pytest.mark.parametrize("world", ["isekai", "mystery"])
+@pytest.mark.parametrize("world", ["hero", "isekai", "mystery", "river"])
 def test_the_fixed_rule_goes_with_every_call(
     client: TestClient, paid: ScriptedClient, world: str
 ) -> None:

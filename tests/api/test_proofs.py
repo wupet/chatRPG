@@ -95,9 +95,9 @@ def test_new_is_not_wrong(chat: Chat, paid: ScriptedClient) -> None:
     assert chat.say("I write with my right hand.")["move"]["problem"]["code"] == "clash"
 
 
-@pytest.mark.parametrize("world", ["isekai", "mystery"])
+@pytest.mark.parametrize("world", ["hero", "isekai", "mystery", "river"])
 def test_any_genre_works(client: TestClient, paid: ScriptedClient, world: str) -> None:
-    """Both worlds run on the same engine, which tests/rules keeps free of words of any genre."""
+    """All worlds run on the same engine, which tests/rules keeps free of words of any genre."""
     chat = Chat(client, world)
     client.patch(chat.url, json={"model": PAID})
     assert chat.say("I look around.")["type"] == "saved"

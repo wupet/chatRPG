@@ -61,7 +61,7 @@ def test_a_story_has_a_copy_of_its_own(client: TestClient, paid: ScriptedClient)
     assert '"You" are Ada Quill.' in last
 
 
-@pytest.mark.parametrize("world", ["isekai", "mystery"])
+@pytest.mark.parametrize("world", ["hero", "isekai", "mystery", "river"])
 def test_worlds_offer_characters_and_suggest_the_first(client: TestClient, world: str) -> None:
     found = client.get(f"/api/worlds/{world}").json()
     assert len(found["protagonists"]) >= 2

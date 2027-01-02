@@ -112,7 +112,7 @@ def test_worst_case_is_never_less_than_the_price_of_the_longest_reply() -> None:
 
 def test_every_pack_loads() -> None:
     packs = load_packs(PACKS)
-    assert set(packs) == {"isekai", "mystery"}
+    assert set(packs) == {"hero", "isekai", "mystery", "river"}
     for pack in packs.values():
         ids = [fact.id for fact in pack.about.facts]
         assert len(ids) == len(set(ids))

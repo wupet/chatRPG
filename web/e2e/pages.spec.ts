@@ -28,14 +28,14 @@ test("search opens from an icon and narrows the list", async ({ page }) => {
   await startNamed(page, "Quince and thunder", "mystery");
   await page.goto("/");
   await page.getByRole("button", { name: "Search worlds" }).click();
-  for (const words of ["last lot", "comedy", "auctioneer"]) {
+  for (const words of ["last lot", "level nine", "auctioneer"]) {
     await page.getByRole("searchbox").fill(words);
     await expect(page.locator(".world-card")).toHaveCount(1);
   }
   await page.getByRole("searchbox").fill("zzz");
   await expect(page.getByText("No worlds match “zzz”.")).toBeVisible();
   await page.getByRole("button", { name: "Close search" }).click();
-  await expect(page.locator(".world-card")).toHaveCount(2);
+  await expect(page.locator(".world-card")).toHaveCount(4);
 
   await page.goto("/#/chats");
   await page.getByRole("button", { name: "Search chats" }).click();
@@ -207,7 +207,7 @@ test("on a phone, tabs lead between pages and a chat has a way back", async ({ p
   await expect(page.getByRole("link", { name: "Worlds" })).toBeHidden();
   await page.getByRole("link", { name: "My chats" }).click();
   await page.getByRole("link", { name: "Worlds" }).click();
-  await expect(page.locator(".world-card")).toHaveCount(2);
+  await expect(page.locator(".world-card")).toHaveCount(4);
 });
 
 test("choosing a model by keyboard never sends the draft", async ({ page }) => {

@@ -165,7 +165,7 @@ def test_a_world_suggests_settings_and_the_player_decides(
     world = client.get("/api/worlds/isekai").json()
     settings = world["settings"]
     assert settings["genre"]["name"] == "Comedy" and settings["genre"]["meaning"]
-    for one in ("isekai", "mystery"):
+    for one in ("hero", "isekai", "mystery", "river"):
         choices = client.get(f"/api/worlds/{one}").json()["choices"]
         assert "narrator" not in json.dumps(choices)
     settings["genre"] = {
